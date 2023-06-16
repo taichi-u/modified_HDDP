@@ -15,14 +15,14 @@ Already a pro? Just edit this README.md and make it your own. Want to make it ea
 
 ```
 cd existing_repo
-git remote add origin http://sce.isas.jaxa.jp/gitlab/destiny-flight-dynamics/hybriddifferentialdynamicprogramming.jl.git
+git remote add origin https://github.com/naoyaozaki/HybridDifferentialDynamicProgramming.jl.git
 git branch -M main
 git push -uf origin main
 ```
 
 ## Integrate with your tools
 
-- [ ] [Set up project integrations](http://sce.isas.jaxa.jp/gitlab/destiny-flight-dynamics/hybriddifferentialdynamicprogramming.jl/-/settings/integrations)
+- [ ] [Set up project integrations](https://github.com/naoyaozaki/HybridDifferentialDynamicProgramming.jl/-/settings/integrations)
 
 ## Collaborate with your team
 
