@@ -1,0 +1,111 @@
+module DifferentialDynamicProgramming
+using ValueHistories
+
+export HDDP
+export solve
+
+include("forward_sweep.jl")
+include("backward_sweep.jl")
+
+"""
+Initialization function of the DifferentialDynamicProgramming module, 
+    which is called immediately after the module is loaded (e.g., by import, 
+    using, or require) at runtime for the first time (i.e., __init__ is only 
+    called once, and only after all statements in the module have been executed).
+"""
+function __init__()
+    # Initialization
+end
+
+"""
+# Hybrid Differential Dynamic Programming
+
+HDDP{K}(x0, u_guess; kwargs...) 
+
+# Arguments
+- `x0`: Initial state.
+- `u_guess`: Initial guess of the control input.
+- `kwargs`: Keyword arguments.
+
+# Keyword Arguments
+- `id_center`: ID of the center body.
+- `ref_frame`: Reference frame.
+- `lsf`: Length scale factor.
+- `tsf`: Time scale factor.
+- `msf`: Mass scale factor.
+- `need_stm`: Whether the STM is needed.
+"""
+struct HDDP{K}
+    # Fields
+    x0::Array{Float64,1}
+    u_guess::Array{Float64,2}
+    kwargs::K
+
+    # Constructor of the Struct
+    function HDDP(x0, u_guess, kwargs...)
+
+        # Merge keyword argments
+        defaults = (;
+            Δ_trust_region_ini=1.0e-2, # Initial value of trust region radius
+            ν_trust_region_scaling=1.0e+1, # Scaling parameter of trust-region raduis
+        )
+        kwargs_ = merge(defaults, kwargs)
+
+        # Substitute the value to the fields
+        new{typeof(kwargs_)}(x0, u_guess, kwargs_)
+    end
+end
+
+"""
+   solve(prob, kwargs...)
+
+Solve Hybrid Differential Dynamic Programming (HDDP) problem.
+
+# Arguments
+- `prob`: HDDP definition
+- `kwargs`: Keyword arguments.
+"""
+function solve(prob::HDDP; kwargs...)
+    # Merge keyword argments
+    defaults = (;
+        max_major_iter=100, # maximum major iterations
+        max_minor_iter=100, # maximum minor iterations
+        reltol=1.0e-10, # Relative Tolerance
+        abstol=1.0e-10 # Absolute Tolerance
+    )
+    kwargs_ = merge(defaults, kwargs)
+
+    # Trace of optimization steps
+    trace = MVHistory()
+
+    # Step 0: Forward sweep propagate trajectory
+    forward_sweep_propagate()
+
+    is_converged = false
+    for iter = 1:kwargs_.max_minor_iter
+
+        # Step 1: Forward sweep = Differentiate dynamics and cost along new trajectory
+        forward_sweep_diff()
+
+        # Step 2: Backward sweep = Compute optimal control law and cost-to-go function
+        backward_sweep()
+
+        # Step 3: Convergence test
+        if is_converged
+            break
+        else
+        end
+
+        # Step 4: Forward-sweep and trust-region update
+        forward_sweep_propagate()
+
+        # Step 5: Accept (or reject) and update reference trajectory, draw graphics
+        push!(trace, :iter, iter, iter)
+
+    end
+
+    return trace
+
+end
+
+end # module
