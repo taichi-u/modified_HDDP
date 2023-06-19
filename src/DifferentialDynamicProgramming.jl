@@ -37,6 +37,10 @@ HDDP{K}(x0, u_guess; kwargs...)
 """
 struct HDDP{K}
     # Fields
+    nₓ::Integer # Dimension of the state vector
+    nᵤ::Integer # Dimension of the control vector
+    n_stage::Integer # Number of stages
+    m_phase::Integer # Number of phases
     x0::Array{Float64,1}
     u_guess::Array{Float64,2}
     kwargs::K
@@ -47,12 +51,17 @@ struct HDDP{K}
         # Merge keyword argments
         defaults = (;
             Δ_trust_region_ini=1.0e-2, # Initial value of trust region radius
-            ν_trust_region_scaling=1.0e+1, # Scaling parameter of trust-region raduis
+            ν_trust_region_scaling=1.0e+1 # Scaling parameter of trust-region raduis
         )
         kwargs_ = merge(defaults, kwargs)
 
+        # Calculate the dimensions of the state/control vector and the number of time steps
+        nₓ_ = length(x0)
+        nᵤ_ = size(u_guess, 2)
+        n_stage_ = size(u_guess, 1)
+
         # Substitute the value to the fields
-        new{typeof(kwargs_)}(x0, u_guess, kwargs_)
+        new{typeof(kwargs_)}(nₓ_, nᵤ_, n_stage_, 1, x0, u_guess, kwargs_)
     end
 end
 
