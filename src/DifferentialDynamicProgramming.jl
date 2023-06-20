@@ -46,7 +46,7 @@ struct HDDP{K}
     kwargs::K
 
     # Constructor of the Struct
-    function HDDP(x0, u_guess, kwargs...)
+    function HDDP(iniguess, kwargs...)
 
         # Merge keyword argments
         defaults = (;
@@ -55,10 +55,15 @@ struct HDDP{K}
         )
         kwargs_ = merge(defaults, kwargs)
 
+        # Getting Initial Guess Data
+        x0 = iniguess["phase"][1]["state_node"]
+        u_guess = hcat(iniguess["phase"][1]["control_fwd"])
+
         # Calculate the dimensions of the state/control vector and the number of time steps
         nₓ_ = length(x0)
         nᵤ_ = size(u_guess, 2)
         n_stage_ = size(u_guess, 1)
+
 
         # Substitute the value to the fields
         new{typeof(kwargs_)}(nₓ_, nᵤ_, n_stage_, 1, x0, u_guess, kwargs_)
