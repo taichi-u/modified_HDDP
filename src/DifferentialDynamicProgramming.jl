@@ -41,9 +41,14 @@ struct HDDP{K}
     nᵤ::Integer # Dimension of the control vector
     n_stage::Integer # Number of stages
     m_phase::Integer # Number of phases
-    x0::Array{Float64,1}
-    u_guess::Array{Float64,2}
-    kwargs::K
+    x0::Array{Float64,1} # Initial state
+    u_guess::Array{Float64,2} # Initial guess of control inputs
+    control_policy_α::Array{Float64,2} # Open loop control policy obtained by DDP backward sweep
+    control_policy_β::Array{Float64,3} # Linear closed loop control policy obtained by DDP backward sweep
+    expected_cost::Array{Float64,2} # Expected Cost
+    dv_dx::Array{Float64,2} # 1st order derivative of cost-to-go function
+    dv_dxx::Array{Float64,3} # 2nd order derivative of cost-to-go function
+    kwargs::K # Keyword arguments
 
     # Constructor of the Struct
     function HDDP(iniguess, kwargs...)
@@ -64,9 +69,29 @@ struct HDDP{K}
         nᵤ_ = size(u_guess, 2)
         n_stage_ = size(u_guess, 1)
 
+        # Initialization of fields
+        control_policy_α_ = zeros(n_stage_, nᵤ_)
+        control_policy_β_ = zeros(n_stage_, nᵤ_, nₓ_)
+        expected_cost_ = zeros(n_stage_, 2)
+        dv_dx_ = zeros(n_stage_ + 1, nₓ_)
+        dv_dxx_ = zeros(n_stage_ + 1, nₓ_, nₓ_)
+        # df_dx = zeros(n_stage_ + 1, nₓ_, nₓ_)
+        # df_dxx = zeros(n_stage_ + 1, nₓ_, nₓ_, nₓ_)
 
         # Substitute the value to the fields
-        new{typeof(kwargs_)}(nₓ_, nᵤ_, n_stage_, 1, x0, u_guess, kwargs_)
+        new{typeof(kwargs_)}(
+            nₓ_,
+            nᵤ_,
+            n_stage_,
+            1,            #= m_phase_ =#
+            x0,
+            u_guess,
+            control_policy_α_,
+            control_policy_β_,
+            expected_cost_,
+            dv_dx_,
+            dv_dxx_,
+            kwargs_)
     end
 end
 
