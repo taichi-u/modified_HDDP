@@ -165,4 +165,4 @@ function phase_constraint_func(xf, p; xf_target=[0.0, 0.0], need_diff=false)
     end
 end
 
-end
+end # module DoubleIntegrator

@@ -6,8 +6,9 @@
 - f: forward dynamics `x(k+1)  = f(x(k), u(k), k)`
 - `cnew = costfun(xnew, unew)`
 """
-function forward_sweep_propagate()
+function forward_sweep_propagate(x0, u_all, p)
     # println("Forward Sweep Called!!")
+    return NaN, NaN, NaN, NaN, NaN
 end
 
 """

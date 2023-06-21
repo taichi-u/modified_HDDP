@@ -26,26 +26,31 @@ end
 HDDP{K}(x0, u_guess; kwargs...) 
 
 # Arguments
-- `x0`: Initial state.
-- `u_guess`: Initial guess of the control input.
-- `kwargs`: Keyword arguments.
-
-# Keyword Arguments
-- `id_center`: ID of the center body.
-- `ref_frame`: Reference frame.
-- `lsf`: Length scale factor.
-- `tsf`: Time scale factor.
-- `msf`: Mass scale factor.
-- `need_stm`: Whether the STM is needed.
+- `nₓ` : Dimension of the state vector
+- `nᵤ` : Dimension of the control vector
+- `nₚ` : Dimension of the static parameter vector
+- `n_stage` : Number of stages
+- `m_phase` : Number of phases
+- `x0` : Initial state
+- `u_guess` : Initial guess of control inputs
+- `p` : Static parameters
+- `control_policy_α` : Open loop control policy obtained by DDP backward sweep
+- `control_policy_β` : Linear closed loop control policy obtained by DDP backward sweep
+- `expected_cost` : Expected Cost
+- `dv_dx` : 1st order derivative of cost-to-go function
+- `dv_dxx` : 2nd order derivative of cost-to-go function
+- `kwargs` : Keyword arguments
 """
 struct HDDP{K}
     # Fields
     nₓ::Integer # Dimension of the state vector
     nᵤ::Integer # Dimension of the control vector
+    nₚ::Integer # Dimension of the static parameter vector
     n_stage::Integer # Number of stages
     m_phase::Integer # Number of phases
     x0::Array{Float64,1} # Initial state
-    u_guess::Array{Float64,2} # Initial guess of control inputs
+    u_all::Array{Float64,2} # Initial guess of control inputs
+    p::Array{Float64,1} # Static parameters
     control_policy_α::Array{Float64,2} # Open loop control policy obtained by DDP backward sweep
     control_policy_β::Array{Float64,3} # Linear closed loop control policy obtained by DDP backward sweep
     expected_cost::Array{Float64,2} # Expected Cost
@@ -64,13 +69,15 @@ struct HDDP{K}
         kwargs_ = merge(defaults, kwargs)
 
         # Getting Initial Guess Data
-        x0 = iniguess["phase"][1]["state_node"]
-        u_guess = hcat(iniguess["phase"][1]["control_fwd"])
+        x0_ = iniguess["phase"][1]["state_node"]
+        u_all_ = hcat(iniguess["phase"][1]["control_fwd"])
+        p_ = iniguess["phase"][1]["static_param"]
 
         # Calculate the dimensions of the state/control vector and the number of time steps
-        nₓ_ = length(x0)
-        nᵤ_ = size(u_guess, 2)
-        n_stage_ = size(u_guess, 1)
+        nₓ_ = length(x0_)
+        nᵤ_ = size(u_all_, 2)
+        nₚ_ = length(p_)
+        n_stage_ = size(u_all_, 1)
 
         # Initialization of fields
         control_policy_α_ = zeros(n_stage_, nᵤ_)
@@ -85,10 +92,12 @@ struct HDDP{K}
         new{typeof(kwargs_)}(
             nₓ_,
             nᵤ_,
+            nₚ_,
             n_stage_,
             1,            #= m_phase_ =#
-            x0,
-            u_guess,
+            x0_,
+            u_all_,
+            p_,
             control_policy_α_,
             control_policy_β_,
             expected_cost_,
@@ -121,7 +130,7 @@ function solve(prob::HDDP; kwargs...)
     trace = MVHistory()
 
     # Step 0: Forward sweep propagate trajectory
-    forward_sweep_propagate()
+    x_all, u_all, l_cost_all, ϕ_cost, ψ_constr = forward_sweep_propagate(prob.x0, prob.u_all, prob.p)
 
     is_converged = false
     for iter = 1:kwargs_.max_minor_iter
@@ -139,7 +148,7 @@ function solve(prob::HDDP; kwargs...)
         end
 
         # Step 4: Forward-sweep and trust-region update
-        forward_sweep_propagate()
+        x_all, u_all, l_cost_all, ϕ_cost, ψ_constr = forward_sweep_propagate(prob.x0, prob.u_all, prob.p)
 
         # Step 5: Accept (or reject) and update reference trajectory, draw graphics
         push!(trace, :iter, iter, iter)
@@ -150,4 +159,4 @@ function solve(prob::HDDP; kwargs...)
 
 end
 
-end # module
+end # module DifferentialDynamicProgramming
