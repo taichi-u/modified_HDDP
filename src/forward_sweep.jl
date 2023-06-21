@@ -1,12 +1,18 @@
 using LinearAlgebra
 
 """
-xnew,unew,cnew,sigmanew = forward_sweep_propagate(traj_new, x0,u,x,α,f,costfun,lims,diff)
+Forward Sweep Propagation (without Computaion of Derivatives)
 # Arguments
-- α: step size (αk is applied to old trajectory)
-- diff: function to determine difference `diff(xnew[:,i], x[:,i])`
-- f: forward dynamics `x(k+1)  = f(x(k), u(k), k)`
-- `cnew = costfun(xnew, unew)`
+- `prob`: DDP problem definition.
+- `x_all`: All state vectors along trajectory.
+- `u_all`: All control vectors along trajectory.
+- `α_all`: All open loop control policy along trajectory.
+- `β_all`: All linear closed loop control policy along trajectory.
+- `p`: Static parameters.
+- `Δ_trust_region`: Trust region radius.
+- `x_all_new`: Updated all state vectors along trajectory.
+- `u_all_new`: Updated all control vectors along trajectory.
+- `l_cost_all_new`: Updated all cost vectors along trajectory.
 """
 function forward_sweep_propagate(prob, x_all, u_all, α_all, β_all, p, Δ_trust_region, x_all_new, u_all_new, l_cost_all_new) # Without reference trajectory
     # println("Forward Sweep Called!!")
@@ -26,11 +32,6 @@ function forward_sweep_propagate(prob, x_all, u_all, α_all, β_all, p, Δ_trust
     ψ_constr = phase_constraint_func(x_all_new[end,:],p)
 
     return x_all_new, u_all_new, l_cost_all_new, ϕ_cost, ψ_constr
-end
-
-function forward_sweep_propagate(x_all, u_all, β_all, p, Δ_trust_region) # With reference trajectory
-    # println("Forward Sweep Called!!")
-    return NaN, NaN, NaN, NaN, NaN # x_all, u_all, l_cost_all, ϕ_cost, ψ_constr
 end
 
 """
