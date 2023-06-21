@@ -152,6 +152,11 @@ function solve(prob::HDDP; kwargs...)
     # Step 0: Forward sweep propagate trajectory
     x_all, u_all, l_cost_all, ϕ_cost, ψ_constr = forward_sweep_propagate(prob, x_all, u_all, α_all, β_all, prob.p, Δ_trust_region, x_all_new, u_all_new, l_cost_all_new)
 
+    if !kwargs_.is_silent
+        print("\n---------------------------------------------------------\n")
+        print(" iter  update  cost    expected   actual  log(eta)  aux    \n")
+    end
+
     for iter = 1:kwargs_.max_minor_iter
 
         # Step 1: Forward sweep = Differentiate dynamics and cost along new trajectory
