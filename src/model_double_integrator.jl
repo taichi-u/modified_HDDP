@@ -94,11 +94,18 @@ Dynamics Function of Double Integrator Problem
 -1.8875  0.75
 ```
 """
-function dynamics_func(x_all,u_all,t_all,p;a_mat=[1.0 0.15; 0.0 1.0], b_mat=[0; 0.25])
+function dynamics_func(x_all::Array{Float64,2},u_all::Array{Float64,2},t_all,p;a_mat=[1.0 0.15; 0.0 1.0], b_mat=[0; 0.25])
 
     x_next_all = x_all * a_mat' + u_all * b_mat'
 
     return x_next_all
+end
+
+function dynamics_func(x::Array{Float64,1},u::Array{Float64,1},t,p;a_mat=[1.0 0.15; 0.0 1.0], b_mat=[0; 0.25])
+
+    x_next =  a_mat*x + b_mat*u[1] # TODO: 1次元にのみ対応している状態
+
+    return x_next
 end
 
 """ 

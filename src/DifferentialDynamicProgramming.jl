@@ -51,8 +51,8 @@ struct HDDP{K}
     x0::Array{Float64,1} # Initial state
     u_all::Array{Float64,2} # Initial guess of control inputs
     p::Array{Float64,1} # Static parameters
-    control_policy_α::Array{Float64,2} # Open loop control policy obtained by DDP backward sweep
-    control_policy_β::Array{Float64,3} # Linear closed loop control policy obtained by DDP backward sweep
+    # control_policy_α::Array{Float64,2} # Open loop control policy obtained by DDP backward sweep
+    # control_policy_β::Array{Float64,3} # Linear closed loop control policy obtained by DDP backward sweep
     expected_cost::Array{Float64,2} # Expected Cost
     dv_dx::Array{Float64,2} # 1st order derivative of cost-to-go function
     dv_dxx::Array{Float64,3} # 2nd order derivative of cost-to-go function
@@ -82,8 +82,8 @@ struct HDDP{K}
         n_stage_ = size(u_all_, 1)
 
         # Initialization of fields
-        control_policy_α_ = zeros(n_stage_, nᵤ_)
-        control_policy_β_ = zeros(n_stage_, nᵤ_, nₓ_) # TODO: Load from initial guess
+        # control_policy_α_ = zeros(n_stage_, nᵤ_)
+        # control_policy_β_ = zeros(n_stage_, nᵤ_, nₓ_) # TODO: Load from initial guess
         expected_cost_ = zeros(n_stage_, 2)
         dv_dx_ = zeros(n_stage_ + 1, nₓ_)
         dv_dxx_ = zeros(n_stage_ + 1, nₓ_, nₓ_)
@@ -100,8 +100,8 @@ struct HDDP{K}
             x0_,
             u_all_,
             p_,
-            control_policy_α_,
-            control_policy_β_,
+            # control_policy_α_,
+            # control_policy_β_,
             expected_cost_,
             dv_dx_,
             dv_dxx_,
@@ -130,11 +130,19 @@ function solve(prob::HDDP; kwargs...)
 
     # Initialization
     trace = MVHistory() # Trace of optimization steps
+    x_all = zeros(prob.n_stage + 1, prob.nₓ) # State trajectory
+    x_all[1, :] = prob.x0' # Initial state
+    x_all_new = zeros(prob.n_stage + 1, prob.nₓ) # New state trajectory
+    u_all = prob.u_all # Control along trajectory
+    u_all_new = zeros(prob.n_stage, prob.nᵤ) # New control along trajectory
+    α_all = zeros(prob.n_stage, prob.nᵤ) # Open loop control policy
+    β_all = zeros(prob.n_stage, prob.nᵤ, prob.nₓ) # Linear closed loop control policy
+    l_cost_all_new = zeros(prob.n_stage) # New cost along trajectory
     is_converged = false # Convergence flag
     Δ_trust_region = prob.kwargs.Δ_trust_region_ini # Trust region radius
 
     # Step 0: Forward sweep propagate trajectory
-    x_all, u_all, l_cost_all, ϕ_cost, ψ_constr = forward_sweep_propagate(prob.x0, prob.u_all, prob.p, Δ_trust_region)
+    x_all, u_all, l_cost_all, ϕ_cost, ψ_constr = forward_sweep_propagate(prob, x_all, u_all, α_all, β_all, prob.p, Δ_trust_region, x_all_new, u_all_new, l_cost_all_new)
 
     for iter = 1:kwargs_.max_minor_iter
 
@@ -151,7 +159,7 @@ function solve(prob::HDDP; kwargs...)
         end
 
         # Step 4: Forward-sweep and trust-region update
-        x_all, u_all, l_cost_all, ϕ_cost, ψ_constr = forward_sweep_propagate(prob.x0, prob.u_all, prob.p, Δ_trust_region)
+        x_all, u_all, l_cost_all, ϕ_cost, ψ_constr = forward_sweep_propagate(prob, x_all, u_all, α_all, β_all, prob.p, Δ_trust_region, x_all_new, u_all_new, l_cost_all_new)
 
         # Step 5: Accept (or reject) and update reference trajectory, draw graphics
         push!(trace, :iter, iter, iter)
