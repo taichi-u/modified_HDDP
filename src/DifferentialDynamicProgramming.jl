@@ -71,7 +71,7 @@ struct HDDP{K}
 
         # Initialization of fields
         control_policy_α_ = zeros(n_stage_, nᵤ_)
-        control_policy_β_ = zeros(n_stage_, nᵤ_, nₓ_)
+        control_policy_β_ = zeros(n_stage_, nᵤ_, nₓ_) # TODO: Load from initial guess
         expected_cost_ = zeros(n_stage_, 2)
         dv_dx_ = zeros(n_stage_ + 1, nₓ_)
         dv_dxx_ = zeros(n_stage_ + 1, nₓ_, nₓ_)
