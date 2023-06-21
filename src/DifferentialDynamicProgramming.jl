@@ -64,7 +64,9 @@ struct HDDP{K}
         # Merge keyword argments
         defaults = (;
             Δ_trust_region_ini=1.0e-2, # Initial value of trust region radius
-            ν_trust_region_scaling=1.0e+1 # Scaling parameter of trust-region raduis
+            ν_trust_region_scaling=1.0e+1, # Scaling parameter of trust-region raduis
+            safe_guard_param_1=1.0e+1, # Safe guarding parameter 1
+            safe_guard_param_2=1.0e+3, # Safe guarding parameter 2
         )
         kwargs_ = merge(defaults, kwargs)
 
@@ -126,13 +128,14 @@ function solve(prob::HDDP; kwargs...)
     )
     kwargs_ = merge(defaults, kwargs)
 
-    # Trace of optimization steps
-    trace = MVHistory()
+    # Initialization
+    trace = MVHistory() # Trace of optimization steps
+    is_converged = false # Convergence flag
+    Δ_trust_region = prob.kwargs.Δ_trust_region_ini # Trust region radius
 
     # Step 0: Forward sweep propagate trajectory
-    x_all, u_all, l_cost_all, ϕ_cost, ψ_constr = forward_sweep_propagate(prob.x0, prob.u_all, prob.p)
+    x_all, u_all, l_cost_all, ϕ_cost, ψ_constr = forward_sweep_propagate(prob.x0, prob.u_all, prob.p, Δ_trust_region)
 
-    is_converged = false
     for iter = 1:kwargs_.max_minor_iter
 
         # Step 1: Forward sweep = Differentiate dynamics and cost along new trajectory
@@ -148,7 +151,7 @@ function solve(prob::HDDP; kwargs...)
         end
 
         # Step 4: Forward-sweep and trust-region update
-        x_all, u_all, l_cost_all, ϕ_cost, ψ_constr = forward_sweep_propagate(prob.x0, prob.u_all, prob.p)
+        x_all, u_all, l_cost_all, ϕ_cost, ψ_constr = forward_sweep_propagate(prob.x0, prob.u_all, prob.p, Δ_trust_region)
 
         # Step 5: Accept (or reject) and update reference trajectory, draw graphics
         push!(trace, :iter, iter, iter)
