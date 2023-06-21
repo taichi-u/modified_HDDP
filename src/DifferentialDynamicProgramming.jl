@@ -1,5 +1,6 @@
 module DifferentialDynamicProgramming
 using ValueHistories
+using Printf
 
 export HDDP
 export solve
@@ -131,9 +132,9 @@ function solve(prob::HDDP; kwargs...)
     kwargs_ = merge(defaults, kwargs)
 
     if !kwargs_.is_silent
-        print("=========================================================\n")
-        print("      Hybrid Differential Dynamic Programming (HDDP)     \n")
-        print("=========================================================\n")
+        @printf("================================================================\n")
+        @printf("     Hybrid Differential Dynamic Programming (HDDP) - Beta      \n")
+        @printf("================================================================\n")
     end
 
     # Initialization
@@ -152,12 +153,15 @@ function solve(prob::HDDP; kwargs...)
     # Step 0: Forward sweep propagate trajectory
     x_all, u_all, l_cost_all, ϕ_cost, ψ_constr = forward_sweep_propagate(prob, x_all, u_all, α_all, β_all, prob.p, Δ_trust_region, x_all_new, u_all_new, l_cost_all_new)
 
-    if !kwargs_.is_silent
-        print("\n---------------------------------------------------------\n")
-        print(" iter  update  cost    expected   actual  log(eta)  aux    \n")
-    end
-
     for iter = 1:kwargs_.max_minor_iter
+
+        if !kwargs_.is_silent
+            if ((iter-1)%10) == 0
+                @printf("+--------+---------+--------+----------+--------+----------+-----+\n")
+                @printf("   iter    update     cost    exp. ΔJ   act. ΔJ   log10(Δ)   aux  \n")
+                @printf("+--------+---------+--------+----------+--------+----------+-----+\n")
+            end
+        end
 
         # Step 1: Forward sweep = Differentiate dynamics and cost along new trajectory
         forward_sweep_diff()
@@ -175,6 +179,9 @@ function solve(prob::HDDP; kwargs...)
         x_all, u_all, l_cost_all, ϕ_cost, ψ_constr = forward_sweep_propagate(prob, x_all, u_all, α_all, β_all, prob.p, Δ_trust_region, x_all_new, u_all_new, l_cost_all_new)
 
         # Step 5: Accept (or reject) and update reference trajectory, draw graphics
+        if !kwargs_.is_silent
+            @printf("| %6d | %s |\n", iter, "SUCCESS")
+        end
         push!(trace, :iter, iter, iter)
 
     end
