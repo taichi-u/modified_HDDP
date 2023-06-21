@@ -2,7 +2,10 @@ module DoubleIntegrator
 using LinearAlgebra
 
 export stage_cost_func
-export solve
+export phase_cost_func
+export dynamics_func
+export stage_constraint_func
+export phase_constraint_func
 
 """ 
 Stage Cost Function of Double Integrator Problem
@@ -160,4 +163,6 @@ function phase_constraint_func(xf, p; xf_target=[0.0, 0.0], need_diff=false)
         dψ_dxx = zeros(2, n, n)
         return ψ, dψ_dx, dψ_dxx
     end
+end
+
 end

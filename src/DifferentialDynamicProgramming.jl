@@ -4,8 +4,11 @@ using ValueHistories
 export HDDP
 export solve
 
+include("model_double_integrator.jl")
 include("forward_sweep.jl")
 include("backward_sweep.jl")
+
+using .DoubleIntegrator
 
 """
 Initialization function of the DifferentialDynamicProgramming module, 
