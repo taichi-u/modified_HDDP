@@ -119,14 +119,22 @@ Solve Hybrid Differential Dynamic Programming (HDDP) problem.
 - `kwargs`: Keyword arguments.
 """
 function solve(prob::HDDP; kwargs...)
+
     # Merge keyword argments
     defaults = (;
         max_major_iter=100, # maximum major iterations
         max_minor_iter=100, # maximum minor iterations
         reltol=1.0e-10, # Relative Tolerance
-        abstol=1.0e-10 # Absolute Tolerance
+        abstol=1.0e-10, # Absolute Tolerance
+        is_silent=false, # Silent mode
     )
     kwargs_ = merge(defaults, kwargs)
+
+    if !kwargs_.is_silent
+        print("=========================================================\n")
+        print("      Hybrid Differential Dynamic Programming (HDDP)     \n")
+        print("=========================================================\n")
+    end
 
     # Initialization
     trace = MVHistory() # Trace of optimization steps
