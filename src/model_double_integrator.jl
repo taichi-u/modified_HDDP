@@ -1,0 +1,163 @@
+module DoubleIntegrator
+using LinearAlgebra
+
+export stage_cost_func
+export solve
+
+""" 
+Stage Cost Function of Double Integrator Problem
+
+# Arguments
+- `x_all`: All state vectors along trajectory.
+- `u_all`: All control vectors along trajectory.
+- `t_all`: All time along trajectory.
+- `p`: Static parameters.
+
+# Keyword Arguments
+- `cu`: Coefficient of stage cost.
+- `eps`: Small value.
+
+# Example
+```
+> u = ones(5)
+> stage_cost_func_lqr(NaN,u,NaN,NaN)
+5-element Vector{Float64}:
+1.000000499999875
+1.000000499999875
+1.000000499999875
+1.000000499999875
+1.000000499999875
+```
+"""
+function stage_cost_func(x_all,u_all,t_all,p;cu = 1.0, eps=1.0e-6)
+    l = cu * sqrt.(u_all.^2 .+ eps)
+    return l
+end
+
+
+"""
+Phase Cost Function of Double Integrator Problem
+
+# Arguments
+- `xf`: Final state vectors on trajectory.
+- `p`: Static parameters.
+
+# Keyword Arguments
+- `cxf`: Coefficient of phase cost.
+- `xf_target`: Target final state vectors.
+- `need_diff`: Binary flag whether differential calculation is needed (true) or not (false)
+
+# Example
+```
+> xf = ones(2)
+> phase_cost_func_lqr(xf,NaN)
+20000.0
+```
+"""
+function phase_cost_func(xf,p;cxf = [1.0e4, 1.0e4], xf_target =[0.0, 0.0], need_diff=false)
+    ϕ = cxf' * (xf - xf_target).^2
+    if !need_diff
+        return ϕ
+    else
+        dϕ_dx = 2.0*cxf .* (xf - xf_target)
+        dϕ_dxx = diagm(cxf)
+        return ϕ, dϕ_dx, dϕ_dxx
+    end
+end
+
+"""
+Dynamics Function of Double Integrator Problem
+
+# Arguments
+- `x_all`: All state vectors along trajectory.
+- `u_all`: All control vectors along trajectory.
+- `t_all`: All time along trajectory.
+- `p`: Static parameters.
+
+# Keyword Arguments
+- `a_mat`: Coefficient Matrix A.
+- `b_mat`: Coefficient Matrix B.
+
+# Example
+```
+> x_all = [-2.0 0.0
+>          -2.0 0.25
+>          -1.9625 0.5]
+> u_all = [1.0; 1.0; 1.0]
+> dynamics_func_lqr(x_all,u_all,NaN)
+3×2 Matrix{Float64}:
+-2.0     0.25
+-1.9625  0.5
+-1.8875  0.75
+```
+"""
+function dynamics_func(x_all,u_all,t_all,p;a_mat=[1.0 0.15; 0.0 1.0], b_mat=[0; 0.25])
+
+    x_next_all = x_all * a_mat' + u_all * b_mat'
+
+    return x_next_all
+end
+
+""" 
+Stage Constraint Function of Double Integrator Problem
+
+# Arguments
+- `x_all`: All state vectors along trajectory.
+- `u_all`: All control vectors along trajectory.
+- `t_all`: All time along trajectory.
+- `p`: Static parameters.
+
+# Keyword Arguments
+- `u_ub`: Upper bound of control inputs
+- `need_diff`: Binary flag whether differential calculation is needed (true) or not (false)
+
+# Example
+```
+> x_all = [-2.0 0.0 
+>          -2.0 0.03333
+>          -1.98889 0.06666]
+> u_all = [1.0,1.0,0.0]
+> stage_constraint_func_lqr(x_all, u_all, NaN; u_ub = 1.0, need_diff = true)
+([0.0, 0.0, -1.0], [0.0 0.0; 0.0 0.0; 0.0 0.0], [2.0, 2.0, 0.0])
+```
+"""
+function stage_constraint_func(x_all,u_all,t_all,p; u_ub = 1.0, need_diff = false)
+    g_all = u_all[:, 1].^2 .- u_ub^2
+    if !need_diff
+        return g_all
+    else
+        dg_dx_all = zeros(size(x_all, 1), size(x_all, 2))
+        dg_du_all = 2.0 * u_all
+        return g_all, dg_dx_all, dg_du_all
+    end
+end
+
+""" 
+Phase Constraint Function
+
+# Arguments
+- `xf`: Final state vectors on trajectory.
+- `p`: Static parameters.
+
+# Keyword Arguments
+- `xf_target`: Target final state vectors.
+- `need_diff`: Binary flag whether differential calculation is needed (true) or not (false)
+
+# Example
+```
+> xf = ones(2)
+> phase_constraint_func_lqr(xf, NaN, need_diff=true)
+([1.0, 1.0], [1.0 0.0; 0.0 1.0], [0.0 0.0; 0.0 0.0;;; 0.0 0.0; 0.0 0.0])
+```
+"""
+function phase_constraint_func(xf, p; xf_target=[0.0, 0.0], need_diff=false)
+    n = length(xf)
+    ψ = xf - xf_target
+    if !need_diff
+        return ψ
+    else
+        dψ_dx = [Matrix{Float64}(I, 2, 2) zeros(2, n-2)]
+        dψ_dxx = zeros(2, n, n)
+        return ψ, dψ_dx, dψ_dxx
+    end
+end
