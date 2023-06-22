@@ -8,6 +8,7 @@ export solve
 include("model_double_integrator.jl")
 include("forward_sweep.jl")
 include("backward_sweep.jl")
+include("aux_diff.jl")
 
 using .DoubleIntegrator
 
@@ -164,7 +165,7 @@ function solve(prob::HDDP; kwargs...)
         end
 
         # Step 1: Forward sweep = Differentiate dynamics and cost along new trajectory
-        forward_sweep_diff()
+        df_dx, df_dxx, dl_dx, dl_dxx, dϕ_dx, dϕ_dxx = forward_sweep_diff(prob, x_all, u_all, prob.p, #=t_all=# NaN)
 
         # Step 2: Backward sweep = Compute optimal control law and cost-to-go function
         backward_sweep()
