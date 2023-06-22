@@ -109,9 +109,9 @@ struct Diffψx
     """
     Constructor of Diffψx.
     """
-    function Diffψx(n_constraint, nₓ)
-        dx = zeros(n_constraint, nₓ)
-        dxx = zeros(n_constraint, nₓ, nₓ)
+    function Diffψx(n_λ, nₓ)
+        dx = zeros(n_λ, nₓ)
+        dxx = zeros(n_λ, nₓ, nₓ)
 
         new(dx, dxx)
     end

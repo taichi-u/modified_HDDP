@@ -49,9 +49,11 @@ struct HDDP{K}
     nᵤ::Integer # Dimension of the control vector
     nₚ::Integer # Dimension of the static parameter vector
     n_stage::Integer # Number of stages
+    n_λ::Integer # Number of phase constraints
     m_phase::Integer # Number of phases
     x0::Array{Float64,1} # Initial state
     u_all::Array{Float64,2} # Initial guess of control inputs
+    λ::Array{Float64, 1} # Lagrange multiplier
     p::Array{Float64,1} # Static parameters
     # control_policy_α::Array{Float64,2} # Open loop control policy obtained by DDP backward sweep
     # control_policy_β::Array{Float64,3} # Linear closed loop control policy obtained by DDP backward sweep
@@ -74,12 +76,14 @@ struct HDDP{K}
         # Getting Initial Guess Data
         x0_ = iniguess["phase"][1]["state_node"]
         u_all_ = hcat(iniguess["phase"][1]["control_fwd"])
+        λ_ = iniguess["phase"][1]["lagrange_multiplier"]
         p_ = iniguess["phase"][1]["static_param"]
 
         # Calculate the dimensions of the state/control vector and the number of time steps
         nₓ_ = length(x0_)
         nᵤ_ = size(u_all_, 2)
         nₚ_ = length(p_)
+        n_λ_ = length(λ_)
         n_stage_ = size(u_all_, 1)
 
         # Initialization of fields
@@ -92,10 +96,12 @@ struct HDDP{K}
             nₓ_,
             nᵤ_,
             nₚ_,
+            n_λ_,
             n_stage_,
             1,            #= m_phase_ =#
             x0_,
             u_all_,
+            λ_,
             p_,
             # control_policy_α_,
             # control_policy_β_,
@@ -142,6 +148,10 @@ function solve(prob::HDDP; kwargs...)
     α_all = zeros(prob.n_stage, prob.nᵤ) # Open loop control policy
     β_all = zeros(prob.n_stage, prob.nᵤ, prob.nₓ) # Linear closed loop control policy
     l_cost_all_new = zeros(prob.n_stage) # New cost along trajectory
+    dl = DiffLxup(prob.n_stage, prob.nₓ, prob.nᵤ, prob.nₚ) # Derivative of stage cost along trajectory
+    df = DiffFxup(prob.n_stage, prob.nₓ, prob.nᵤ, prob.nₚ) # Derivative of dynamics along trajectory
+    dϕ = Diffϕx(prob.nₓ) # Derivative of phase cost
+    dψ = Diffψx(prob.n_λ, prob.nₓ) # Derivative of phase constraint
     is_converged = false # Convergence flag
     Δ_trust_region = prob.kwargs.Δ_trust_region_ini # Trust region radius
 
