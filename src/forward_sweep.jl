@@ -1,4 +1,5 @@
 using LinearAlgebra
+using .DoubleIntegrator
 
 """
 Forward Sweep Propagation (without Computaion of Derivatives)
@@ -48,7 +49,7 @@ xnew,unew,cnew,sigmanew = forward_sweep_diff(traj_new, x0,u,x,α,f,costfun,lims,
 - `dϕ`: Phase cost function derivatives.
 """
 function forward_sweep_diff(prob, x_all, u_all, p, t_all, df::DiffFxup, dl::DiffLxup, dϕ::Diffϕx)
-    df = dynamics_func_diff(x_all,u_all,t_all,p,df)
+    dynamics_func_diff(x_all,u_all,t_all,p,df)
     dl = stage_cost_func_diff(x_all,u_all,t_all,p,dl)
     dϕ = phase_cost_func_diff(x_all[:,end],p,dϕ)
 

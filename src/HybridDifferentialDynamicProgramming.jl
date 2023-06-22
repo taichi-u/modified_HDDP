@@ -1,19 +1,20 @@
-module DifferentialDynamicProgramming
+module HybridDifferentialDynamicProgramming
 using ValueHistories
 using Printf
 
 export HDDP
 export solve
 
-include("model_double_integrator.jl")
-include("forward_sweep.jl")
-include("backward_sweep.jl")
 include("aux_diff.jl")
-
+include("model_double_integrator.jl")
 using .DoubleIntegrator
 
+include("forward_sweep.jl")
+include("backward_sweep.jl")
+
+
 """
-Initialization function of the DifferentialDynamicProgramming module, 
+Initialization function of the HybridDifferentialDynamicProgramming module, 
     which is called immediately after the module is loaded (e.g., by import, 
     using, or require) at runtime for the first time (i.e., __init__ is only 
     called once, and only after all statements in the module have been executed).

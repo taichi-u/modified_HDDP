@@ -1,8 +1,8 @@
-using DifferentialDynamicProgramming
+using HybridDifferentialDynamicProgramming
 using Test
 using TOML
 
-@testset "DifferentialDynamicProgramming.jl" begin
+@testset "HybridDifferentialDynamicProgramming.jl" begin
 
     # Load Data
     current_directory = dirname(abspath(@__FILE__))

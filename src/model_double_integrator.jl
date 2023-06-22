@@ -2,12 +2,15 @@ module DoubleIntegrator
 using LinearAlgebra
 
 export stage_cost_func
+export stage_cost_func_diff
 export phase_cost_func
+export phase_cost_func_diff
 export dynamics_func
+export dynamics_func_diff
 export stage_constraint_func
+export stage_constraint_func_diff
 export phase_constraint_func
-
-include("aux_diff.jl")
+export phase_constraint_func_diff
 
 """ 
 Stage Cost Function of Double Integrator Problem
@@ -39,7 +42,7 @@ function stage_cost_func(x_all,u_all,t_all,p;cu = 1.0, eps=1.0e-6)
     return l
 end
 
-function stage_cost_func_diff(x_all,u_all,t_all,p,dl::DiffLxup;cu = 1.0, eps=1.0e-6)
+function stage_cost_func_diff(x_all,u_all,t_all,p,dl;cu = 1.0, eps=1.0e-6)
     # Pre calculation
     u_norm = sqrt.(u_all.^2 .+ eps)
 
@@ -48,13 +51,13 @@ function stage_cost_func_diff(x_all,u_all,t_all,p,dl::DiffLxup;cu = 1.0, eps=1.0
     dl.du = cu * u_all ./ u_norm
     dl.dp .= 0.0
     dl.dxx .= 0.0
-    dl.duu = cu * (eps ./ u_norm.^3)
+    dl.duu[1,1,:] = cu * (eps ./ u_norm.^3)
     dl.dxu .= 0.0
     dl.dpp .= 0.0
     dl.dxp .= 0.0
     dl.dup .= 0.0
 
-    return l
+    return dl
 end
 
 
@@ -81,7 +84,7 @@ function phase_cost_func(xf,p;cxf = [1.0e4, 1.0e4], xf_target =[0.0, 0.0])
     return ϕ
 end
 
-function phase_cost_func_diff(xf,p,dϕ::Diffϕx;cxf = [1.0e4, 1.0e4], xf_target =[0.0, 0.0])
+function phase_cost_func_diff(xf,p,dϕ;cxf = [1.0e4, 1.0e4], xf_target =[0.0, 0.0])
     dϕ.dx = 2.0*cxf .* (xf - xf_target)
     dϕ.dxx = diagm(cxf)
     return dϕ
@@ -133,9 +136,9 @@ function dynamics_func(x::Array{Float64,1},u::Array{Float64,1},t,p;a_mat=[1.0 0.
     return x_next
 end
 
-function dynamics_func_diff(x_all::Array{Float64,2},u_all::Array{Float64,2},t_all,p,df::DiffFxup;a_mat=[1.0 0.15; 0.0 1.0], b_mat=[0; 0.25])
+function dynamics_func_diff(x_all,u_all,t_all,p,df; a_mat=[1.0 0.15; 0.0 1.0], b_mat=[0; 0.25])
 
-    n_stage = size(x_all,1)
+    n_stage = size(x_all,2)
 
     df.dx = repeat(a_mat,outer=(1,1,n_stage))
     df.du = repeat(b_mat,outer=(1,1,n_stage))
@@ -207,7 +210,7 @@ function phase_constraint_func(xf, p; xf_target=[0.0, 0.0])
     return ψ
 end
 
-function phase_constraint_func_diff(xf, p, dψ::Diffψx; xf_target=[0.0, 0.0])
+function phase_constraint_func_diff(xf, p, dψ; xf_target=[0.0, 0.0])
     dψ.dx .= 0.0
     dψ.dx[1:2,1:2] = Matrix{Float64}(I, 2, 2)
     dψ.dxx .= 0.0
