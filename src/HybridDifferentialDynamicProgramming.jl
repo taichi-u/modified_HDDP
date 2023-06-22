@@ -154,7 +154,7 @@ function solve(prob::HDDP; kwargs...)
     Δ_trust_region = prob.kwargs.Δ_trust_region_ini # Trust region radius
 
     # Step 0: Forward sweep propagate trajectory
-    x_all, u_all, l_cost_all, ϕ_cost, ψ_constr = forward_sweep_propagate(prob, x_all, u_all, α_all, β_all, prob.p, Δ_trust_region, x_all_new, u_all_new, l_cost_all_new)
+    x_all, u_all, l_cost_all, ϕ_cost, ψ_constr = forward_sweep_propagate(prob, x_all, u_all, #=t_all=# NaN,prob.p, α_all, β_all, Δ_trust_region, x_all_new, u_all_new, l_cost_all_new)
 
     for iter = 1:kwargs_.max_minor_iter
 
@@ -168,11 +168,11 @@ function solve(prob::HDDP; kwargs...)
 
         # Step 1: Forward sweep = Differentiate dynamics and cost along new trajectory
         if is_updated
-            df, dl, dϕ = forward_sweep_diff(prob, x_all, u_all, prob.p, #=t_all=# NaN, df, dl, dϕ)
+            df, dl, dϕ, dψ = forward_sweep_diff(prob, x_all, u_all, #=t_all=# NaN, prob.p, df, dl, dϕ, dψ)
         end
 
         # Step 2: Backward sweep = Compute optimal control law and cost-to-go function
-        expected_ΔJ, dv, α_all, β_all, γ_all, Δλ = backward_sweep(prob,df,dl,dϕ,expected_ΔJ,dv,α_all,β_all,γ_all,Δλ)
+        expected_ΔJ, dv, α_all, β_all, γ_all, Δλ = backward_sweep(prob,x_all,u_all,#=t_all=# NaN,prob.p,df,dl,dϕ,dψ,expected_ΔJ,dv,α_all,β_all,γ_all,Δλ)
 
         # Step 3: Convergence test
         if is_converged

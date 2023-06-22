@@ -6,15 +6,16 @@ Forward Sweep Propagation (without Computaion of Derivatives)
 - `prob`: DDP problem definition.
 - `x_all`: All state vectors along trajectory.
 - `u_all`: All control vectors along trajectory.
+- `t_all`: All time along trajectory.
+- `p`: Static parameters.
 - `α_all`: All open loop control policy along trajectory.
 - `β_all`: All linear closed loop control policy along trajectory.
-- `p`: Static parameters.
 - `Δ_trust_region`: Trust region radius.
 - `x_all_new`: Updated all state vectors along trajectory.
 - `u_all_new`: Updated all control vectors along trajectory.
 - `l_cost_all_new`: Updated all cost vectors along trajectory.
 """
-function forward_sweep_propagate(prob, x_all, u_all, α_all, β_all, p, Δ_trust_region, x_all_new, u_all_new, l_cost_all_new) # Without reference trajectory
+function forward_sweep_propagate(prob, x_all, u_all, t_all, p, α_all, β_all, Δ_trust_region, x_all_new, u_all_new, l_cost_all_new) # Without reference trajectory
     # println("Forward Sweep Called!!")
     x_all_new .= 0.0
     x_all_new[:,1] = prob.x0
@@ -41,16 +42,17 @@ xnew,unew,cnew,sigmanew = forward_sweep_diff(traj_new, x0,u,x,α,f,costfun,lims,
 - `prob`: HDDP problem definition.
 - `x_all`: All state vectors along trajectory.
 - `u_all`: All control vectors along trajectory.
-- `p`: Static parameters.
 - `t_all`: All time along trajectory.
+- `p`: Static parameters.
 - `df`: Dynamics function derivatives.
 - `dl`: Stage cost function derivatives.
 - `dϕ`: Phase cost function derivatives.
 """
-function forward_sweep_diff(prob, x_all, u_all, p, t_all, df::DiffFxup, dl::DiffLxup, dϕ::Diffϕx)
+function forward_sweep_diff(prob, x_all, u_all,t_all, p, df::DiffFxup, dl::DiffLxup, dϕ::Diffϕx, dψ::Diffψx)
     dynamics_func_diff(x_all,u_all,t_all,p,df)
     dl = stage_cost_func_diff(x_all,u_all,t_all,p,dl)
     dϕ = phase_cost_func_diff(x_all[:,end],p,dϕ)
+    dψ = phase_constraint_func_diff(x_all[:,end],p,dψ)
 
-    return df, dl, dϕ
+    return df, dl, dϕ, dψ
 end
