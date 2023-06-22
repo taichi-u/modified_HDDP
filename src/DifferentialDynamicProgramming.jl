@@ -142,6 +142,7 @@ function solve(prob::HDDP; kwargs...)
     u_all_new = zeros(prob.nᵤ, prob.n_stage) # New control along trajectory
     α_all = zeros(prob.nᵤ, prob.n_stage) # Open loop control policy
     β_all = zeros(prob.nᵤ, prob.nₓ, prob.n_stage) # Linear closed loop control policy
+    l_cost_all = zeros(prob.n_stage) # Cost along trajectory
     l_cost_all_new = zeros(prob.n_stage) # New cost along trajectory
     dl = DiffLxup(prob.nₓ, prob.nᵤ, prob.nₚ, prob.n_stage) # Derivative of stage cost along trajectory
     df = DiffFxup(prob.nₓ, prob.nᵤ, prob.nₚ, prob.n_stage) # Derivative of dynamics along trajectory
@@ -164,7 +165,7 @@ function solve(prob::HDDP; kwargs...)
         end
 
         # Step 1: Forward sweep = Differentiate dynamics and cost along new trajectory
-        #df_dx, df_dxx, dl_dx, dl_dxx, dϕ_dx, dϕ_dxx = forward_sweep_diff(prob, x_all, u_all, prob.p, #=t_all=# NaN)
+        df, dl, dϕ = forward_sweep_diff(prob, x_all, u_all, prob.p, #=t_all=# NaN, df, dl, dϕ)
 
         # Step 2: Backward sweep = Compute optimal control law and cost-to-go function
         backward_sweep()

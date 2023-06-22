@@ -38,11 +38,19 @@ end
 """
 xnew,unew,cnew,sigmanew = forward_sweep_diff(traj_new, x0,u,x,α,f,costfun,lims,diff)
 # Arguments
-- α: step size (αk is applied to old trajectory)
-- diff: function to determine difference `diff(xnew[:,i], x[:,i])`
-- f: forward dynamics `x(k+1)  = f(x(k), u(k), k)`
-- `cnew = costfun(xnew, unew)`
+- `prob`: HDDP problem definition.
+- `x_all`: All state vectors along trajectory.
+- `u_all`: All control vectors along trajectory.
+- `p`: Static parameters.
+- `t_all`: All time along trajectory.
+- `df`: Dynamics function derivatives.
+- `dl`: Stage cost function derivatives.
+- `dϕ`: Phase cost function derivatives.
 """
-function forward_sweep_diff()
-    # println("Forward Sweep Called!!")
+function forward_sweep_diff(prob, x_all, u_all, p, t_all, df::DiffFxup, dl::DiffLxup, dϕ::Diffϕx)
+    df = dynamics_func_diff(x_all,u_all,t_all,p,df)
+    dl = stage_cost_func_diff(x_all,u_all,t_all,p,dl)
+    dϕ = phase_cost_func_diff(x_all[:,end],p,dϕ)
+
+    return df, dl, dϕ
 end
