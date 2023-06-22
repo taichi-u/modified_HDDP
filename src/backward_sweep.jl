@@ -47,6 +47,8 @@ function backward_sweep(prob,x_all,u_all,t_all,p,λ,df,dl,dϕ,dg,dψ,Δ_trust_re
         Quu = 0.5*(Quu + Quu')
         Qλλ = 0.5*(Qλλ + Qλλ')
 
+        # Compute Trust-region Coefficient
+        Quu_reg, trqp_info = trustregion_quadprog(Quu,qu,Δ_trust_region)
     end
 
     return expected_ΔJ, dv, α_all, β_all, γ_all, Δλ 

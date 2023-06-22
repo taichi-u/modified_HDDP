@@ -11,6 +11,7 @@ using .DoubleIntegrator
 
 include("forward_sweep.jl")
 include("backward_sweep.jl")
+include("trustregion_quadprog.jl")
 
 
 """
