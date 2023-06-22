@@ -177,15 +177,16 @@ Stage Constraint Function of Double Integrator Problem
 ([0.0, 0.0, -1.0], [0.0 0.0; 0.0 0.0; 0.0 0.0], [2.0, 2.0, 0.0])
 ```
 """
-function stage_constraint_func(x_all,u_all,t_all,p; u_ub = 1.0, need_diff = false)
+function stage_constraint_func(x_all,u_all,t_all,p; u_ub = 1.0)
     g_all = u_all[1,:].^2 .- u_ub^2
-    if !need_diff
-        return g_all
-    else
-        dg_dx_all = zeros(size(x_all, 1), size(x_all, 2))
-        dg_du_all = 2.0 * u_all
-        return g_all, dg_dx_all, dg_du_all
-    end
+    return g_all
+end
+
+function stage_constraint_func_diff(x_all,u_all,t_all,p,dg; a_mat=[1.0 0.15; 0.0 1.0], b_mat=[0; 0.25])
+    dg.dx .= 0.0
+    dg.du[1,1,:] .= 2.0 * u_all[1,:]
+    dg.dp .= 0.0
+    return dg
 end
 
 """ 

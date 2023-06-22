@@ -82,6 +82,26 @@ mutable struct Diffϕx
 end
 
 """
+Struct defines the derivatives of the stage cost function L.
+"""
+mutable struct DiffGxup
+    dx::Array{Float64,3}
+    du::Array{Float64,3}
+    dp::Array{Float64,3}
+
+    """
+    Constructor of DiffGxup.
+    """
+    function DiffGxup(nₓ, nᵤ, nₚ, n_g, n_stage)
+        dx = zeros(n_g, nₓ, n_stage)
+        du = zeros(n_g, nᵤ, n_stage)
+        dp = zeros(n_g, nₚ, n_stage)
+
+        new(dx, du, dp)
+    end
+end
+
+"""
 Struct defines the derivatives of the phase constraint function ψ.
 """
 mutable struct Diffψx

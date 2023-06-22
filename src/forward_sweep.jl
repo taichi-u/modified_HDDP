@@ -48,11 +48,12 @@ xnew,unew,cnew,sigmanew = forward_sweep_diff(traj_new, x0,u,x,α,f,costfun,lims,
 - `dl`: Stage cost function derivatives.
 - `dϕ`: Phase cost function derivatives.
 """
-function forward_sweep_diff(prob, x_all, u_all,t_all, p, df::DiffFxup, dl::DiffLxup, dϕ::Diffϕx, dψ::Diffψx)
-    dynamics_func_diff(x_all,u_all,t_all,p,df)
+function forward_sweep_diff(prob, x_all, u_all,t_all, p, df::DiffFxup, dl::DiffLxup, dϕ::Diffϕx, dg::DiffGxup, dψ::Diffψx)
+    df = dynamics_func_diff(x_all,u_all,t_all,p,df)
     dl = stage_cost_func_diff(x_all,u_all,t_all,p,dl)
     dϕ = phase_cost_func_diff(x_all[:,end],p,dϕ)
+    dg = stage_constraint_func_diff(x_all,u_all,t_all,p, dg)
     dψ = phase_constraint_func_diff(x_all[:,end],p,dψ)
 
-    return df, dl, dϕ, dψ
+    return df, dl, dϕ, dg, dψ
 end

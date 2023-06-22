@@ -48,8 +48,9 @@ struct HDDP{K}
     nₓ::Integer # Dimension of the state vector
     nᵤ::Integer # Dimension of the control vector
     nₚ::Integer # Dimension of the static parameter vector
-    n_stage::Integer # Number of stages
+    n_g::Integer # Number of stage constraints
     n_λ::Integer # Number of phase constraints
+    n_stage::Integer # Number of stages
     m_phase::Integer # Number of phases
     x0::Array{Float64,1} # Initial state
     u_all::Array{Float64,2} # Initial guess of control inputs
@@ -87,6 +88,7 @@ struct HDDP{K}
             nₓ_,
             nᵤ_,
             nₚ_,
+            1,            #= n_g =#
             n_λ_,
             n_stage_,
             1,            #= m_phase_ =#
@@ -146,6 +148,7 @@ function solve(prob::HDDP; kwargs...)
     dl = DiffLxup(prob.nₓ, prob.nᵤ, prob.nₚ, prob.n_stage) # Derivative of stage cost along trajectory
     df = DiffFxup(prob.nₓ, prob.nᵤ, prob.nₚ, prob.n_stage) # Derivative of dynamics along trajectory
     dϕ = Diffϕx(prob.nₓ) # Derivative of phase cost
+    dg = DiffGxup(prob.nₓ, prob.nᵤ, prob.nₚ, prob.n_g, prob.n_stage) # Derivative of terminal cost
     dψ = Diffψx(prob.n_λ, prob.nₓ) # Derivative of phase constraint
     dv = DiffVx(prob.nₓ, prob.n_λ, prob.n_stage) # Derivative of cost-to-go function
     
@@ -168,11 +171,12 @@ function solve(prob::HDDP; kwargs...)
 
         # Step 1: Forward sweep = Differentiate dynamics and cost along new trajectory
         if is_updated
-            df, dl, dϕ, dψ = forward_sweep_diff(prob, x_all, u_all, #=t_all=# NaN, prob.p, df, dl, dϕ, dψ)
+            df, dl, dϕ, dg, dψ = forward_sweep_diff(prob, x_all, u_all, #=t_all=# NaN, prob.p, df, dl, dϕ, dg, dψ)
+            is_updated = false
         end
 
         # Step 2: Backward sweep = Compute optimal control law and cost-to-go function
-        expected_ΔJ, dv, α_all, β_all, γ_all, Δλ = backward_sweep(prob,x_all,u_all,#=t_all=# NaN,prob.p,df,dl,dϕ,dψ,expected_ΔJ,dv,α_all,β_all,γ_all,Δλ)
+        expected_ΔJ, dv, α_all, β_all, γ_all, Δλ = backward_sweep(prob,x_all,u_all,#=t_all=# NaN,prob.p,df,dl,dϕ,dg,dψ,expected_ΔJ,dv,α_all,β_all,γ_all,Δλ)
 
         # Step 3: Convergence test
         if is_converged
