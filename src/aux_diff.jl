@@ -1,3 +1,5 @@
+export DiffLxup, DiffFxup, Diffϕx, DiffGxup, Diffψx, DiffVxλ
+
 """
 Struct defines the derivatives of the stage cost function L.
 """
@@ -123,7 +125,7 @@ end
 """
 Struct defines the derivatives of the cost-to-go function V.
 """
-mutable struct DiffVx
+mutable struct DiffVxλ
     dx::Array{Float64,2}
     dλ::Array{Float64,2}
     dxx::Array{Float64,3}
@@ -131,9 +133,9 @@ mutable struct DiffVx
     dxλ::Array{Float64,3}
 
     """
-    Constructor of DiffVx.
+    Constructor of DiffVxλ.
     """
-    function DiffVx(nₓ, n_λ, n_stage)
+    function DiffVxλ(nₓ, n_λ, n_stage)
         dx = zeros(nₓ, n_stage)
         dλ = zeros(n_λ, n_stage)
         dxx = zeros(nₓ, nₓ, n_stage)

@@ -150,7 +150,7 @@ function solve(prob::HDDP; kwargs...)
     dϕ = Diffϕx(prob.nₓ) # Derivative of phase cost
     dg = DiffGxup(prob.nₓ, prob.nᵤ, prob.nₚ, prob.n_g, prob.n_stage) # Derivative of terminal cost
     dψ = Diffψx(prob.n_λ, prob.nₓ) # Derivative of phase constraint
-    dv = DiffVx(prob.nₓ, prob.n_λ, prob.n_stage) # Derivative of cost-to-go function
+    dv = DiffVxλ(prob.nₓ, prob.n_λ, prob.n_stage) # Derivative of cost-to-go function
     
     is_converged = false # Convergence flag
     is_updated = true # Update flag
