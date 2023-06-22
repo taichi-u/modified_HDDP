@@ -55,8 +55,6 @@ struct HDDP{K}
     u_all::Array{Float64,2} # Initial guess of control inputs
     λ::Array{Float64, 1} # Lagrange multiplier
     p::Array{Float64,1} # Static parameters
-    expected_cost::Array{Float64,2} # Expected Cost
-    dv::DiffVx # Derivatives of cost-to-go function
     kwargs::K # Keyword arguments
 
     # Constructor of the Struct
@@ -84,9 +82,6 @@ struct HDDP{K}
         n_λ_ = length(λ_)
         n_stage_ = size(u_all_, 2)
 
-        # Initialization of fields
-        expected_cost_ = zeros(n_stage_, 2)
-
         # Substitute the value to the fields
         new{typeof(kwargs_)}(
             nₓ_,
@@ -101,8 +96,6 @@ struct HDDP{K}
             p_,
             # control_policy_α_,
             # control_policy_β_,
-            expected_cost_,
-            DiffVx(n_stage_, nₓ_),
             kwargs_)
     end
 end
@@ -141,15 +134,23 @@ function solve(prob::HDDP; kwargs...)
     x_all_new = zeros(prob.nₓ, prob.n_stage + 1) # New state trajectory
     u_all = prob.u_all # Control along trajectory
     u_all_new = zeros(prob.nᵤ, prob.n_stage) # New control along trajectory
+    Δλ = zeros(prob.n_λ) # Change in Lagrange multiplier
+
+    expected_ΔJ = zeros(prob.n_stage, 2)
     α_all = zeros(prob.nᵤ, prob.n_stage) # Open loop control policy
     β_all = zeros(prob.nᵤ, prob.nₓ, prob.n_stage) # Linear closed loop control policy
+    γ_all = zeros(prob.nᵤ, prob.n_λ, prob.n_stage) # Closed loop term to phase constraints
     l_cost_all = zeros(prob.n_stage) # Cost along trajectory
     l_cost_all_new = zeros(prob.n_stage) # New cost along trajectory
+    
     dl = DiffLxup(prob.nₓ, prob.nᵤ, prob.nₚ, prob.n_stage) # Derivative of stage cost along trajectory
     df = DiffFxup(prob.nₓ, prob.nᵤ, prob.nₚ, prob.n_stage) # Derivative of dynamics along trajectory
     dϕ = Diffϕx(prob.nₓ) # Derivative of phase cost
     dψ = Diffψx(prob.n_λ, prob.nₓ) # Derivative of phase constraint
+    dv = DiffVx(prob.nₓ, prob.n_λ, prob.n_stage) # Derivative of cost-to-go function
+    
     is_converged = false # Convergence flag
+    is_updated = true # Update flag
     Δ_trust_region = prob.kwargs.Δ_trust_region_ini # Trust region radius
 
     # Step 0: Forward sweep propagate trajectory
@@ -166,10 +167,12 @@ function solve(prob::HDDP; kwargs...)
         end
 
         # Step 1: Forward sweep = Differentiate dynamics and cost along new trajectory
-        df, dl, dϕ = forward_sweep_diff(prob, x_all, u_all, prob.p, #=t_all=# NaN, df, dl, dϕ)
+        if is_updated
+            df, dl, dϕ = forward_sweep_diff(prob, x_all, u_all, prob.p, #=t_all=# NaN, df, dl, dϕ)
+        end
 
         # Step 2: Backward sweep = Compute optimal control law and cost-to-go function
-        backward_sweep()
+        expected_ΔJ, dv, α_all, β_all, γ_all, Δλ = backward_sweep(prob,df,dl,dϕ,expected_ΔJ,dv,α_all,β_all,γ_all,Δλ)
 
         # Step 3: Convergence test
         if is_converged

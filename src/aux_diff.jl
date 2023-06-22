@@ -64,24 +64,6 @@ mutable struct DiffFxup
 end
 
 """
-Struct defines the derivatives of the cost-to-go function V.
-"""
-mutable struct DiffVx
-    dx::Array{Float64,2}
-    dxx::Array{Float64,3}
-
-    """
-    Constructor of DiffVx.
-    """
-    function DiffVx(nₓ, n_stage)
-        dx = zeros(nₓ, n_stage)
-        dxx = zeros(nₓ, nₓ, n_stage)
-
-        new(dx, dxx)
-    end
-end
-
-"""
 Struct defines the derivatives of the phase cost function ϕ.
 """
 mutable struct Diffϕx
@@ -114,5 +96,30 @@ mutable struct Diffψx
         dxx = zeros(n_λ, nₓ, nₓ)
 
         new(dx, dxx)
+    end
+end
+
+
+"""
+Struct defines the derivatives of the cost-to-go function V.
+"""
+mutable struct DiffVx
+    dx::Array{Float64,2}
+    dλ::Array{Float64,2}
+    dxx::Array{Float64,3}
+    dλλ::Array{Float64,3}
+    dxλ::Array{Float64,3}
+
+    """
+    Constructor of DiffVx.
+    """
+    function DiffVx(nₓ, n_λ, n_stage)
+        dx = zeros(nₓ, n_stage)
+        dλ = zeros(n_λ, n_stage)
+        dxx = zeros(nₓ, nₓ, n_stage)
+        dλλ = zeros(n_λ, n_λ, n_stage)
+        dxλ = zeros(nₓ, n_λ, n_stage)
+
+        new(dx, dλ, dxx, dλλ, dxλ)
     end
 end

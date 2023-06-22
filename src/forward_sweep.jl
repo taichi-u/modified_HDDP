@@ -1,5 +1,4 @@
 using LinearAlgebra
-using .DoubleIntegrator
 
 """
 Forward Sweep Propagation (without Computaion of Derivatives)

@@ -6,6 +6,11 @@
 - f: forward dynamics `x(k+1)  = f(x(k), u(k), k)`
 - `cnew = costfun(xnew, unew)`
 """
-function backward_sweep()
-    # println("Backward Sweep Called!!")
+function backward_sweep(prob,df,dl,dϕ,expected_ΔJ,dv,α_all,β_all,γ_all,Δλ)
+    # Initialization
+
+    # Calculate constraints
+    
+
+    return expected_ΔJ, dv, α_all, β_all, γ_all, Δλ 
 end
