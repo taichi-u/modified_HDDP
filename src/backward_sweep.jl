@@ -26,10 +26,20 @@ function backward_sweep(prob,x_all,u_all,t_all,p,λ,df,dl,dϕ,dg,dψ,Δ_trust_re
     # Set terminal Condition
     dv.dx[:,end] .= dϕ.dx + (dψ.dx')*λ
     dv.dλ[:,end] .= ψ
-    @tensor dv_dxx_[i,j] := dϕ.dxx[i,j] + dψ.dxx[k,i,j] * λ[k]
-    dv.dxx[:,:,end] .= dv_dxx_
+    @tensor dv.dxx[:,:,end][i,j] := dϕ.dxx[i,j] + dψ.dxx[k,i,j] * λ[k]
     dv.dλλ[:,:,end] .= 0.0
     dv.dxλ[:,:,end] .= dψ.dx'
+
+    for k = prob.n_stage:-1:1
+        # Principle of Optimality Vk(x) = Lk(x,u) + Vk+1(f(x,u))
+        # Ref. Jacobson and Mayer's DDP book pp.103, and Lin and Arora's paper
+        qx = dl.dx[:,k] + df.dx[:,:,k]'*dv.dx[:,k+1]
+        qu = dl.du[:,k] + df.du[:,:,k]'*dv.dx[:,k+1]
+        qλ = dv.dλ[:,k+1]
+        @tensor Qxx[i,j] := dl.dxx[:,:,k][i,j] + dv.dxx[:,:,k+1][m,n]*df.dx[:,:,k][m,i]*df.dx[:,:,k][n,j] + dv.dx[:,k+1][l] * df.dxx[:,:,:,k][l,i,j]
+        @tensor Quu[i,j] := dl.duu[:,:,k][i,j] + dv.dxx[:,:,k+1][m,n]*df.du[:,:,k][m,i]*df.du[:,:,k][n,j] + dv.dx[:,k+1][l] * df.duu[:,:,:,k][l,i,j]
+
+    end
 
     return expected_ΔJ, dv, α_all, β_all, γ_all, Δλ 
 end

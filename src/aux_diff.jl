@@ -136,11 +136,11 @@ mutable struct DiffVxλ
     Constructor of DiffVxλ.
     """
     function DiffVxλ(nₓ, n_λ, n_stage)
-        dx = zeros(nₓ, n_stage)
-        dλ = zeros(n_λ, n_stage)
-        dxx = zeros(nₓ, nₓ, n_stage)
-        dλλ = zeros(n_λ, n_λ, n_stage)
-        dxλ = zeros(nₓ, n_λ, n_stage)
+        dx = zeros(nₓ, n_stage+1)
+        dλ = zeros(n_λ, n_stage+1)
+        dxx = zeros(nₓ, nₓ, n_stage+1)
+        dλλ = zeros(n_λ, n_λ, n_stage+1)
+        dxλ = zeros(nₓ, n_λ, n_stage+1)
 
         new(dx, dλ, dxx, dλλ, dxλ)
     end
