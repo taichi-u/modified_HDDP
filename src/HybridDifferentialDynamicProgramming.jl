@@ -54,7 +54,7 @@ struct HDDP{K}
     m_phase::Integer # Number of phases
     x0::Array{Float64,1} # Initial state
     u_all::Array{Float64,2} # Initial guess of control inputs
-    λ::Array{Float64, 1} # Lagrange multiplier
+    λ::Array{Float64,1} # Lagrange multiplier
     p::Array{Float64,1} # Static parameters
     kwargs::K # Keyword arguments
 
@@ -136,6 +136,7 @@ function solve(prob::HDDP; kwargs...)
     x_all_new = zeros(prob.nₓ, prob.n_stage + 1) # New state trajectory
     u_all = prob.u_all # Control along trajectory
     u_all_new = zeros(prob.nᵤ, prob.n_stage) # New control along trajectory
+    λ = prob.λ # Lagrange multiplier
     Δλ = zeros(prob.n_λ) # Change in Lagrange multiplier
 
     expected_ΔJ = zeros(prob.n_stage, 2)
@@ -176,7 +177,7 @@ function solve(prob::HDDP; kwargs...)
         end
 
         # Step 2: Backward sweep = Compute optimal control law and cost-to-go function
-        expected_ΔJ, dv, α_all, β_all, γ_all, Δλ = backward_sweep(prob,x_all,u_all,#=t_all=# NaN,prob.p,df,dl,dϕ,dg,dψ,Δ_trust_region,expected_ΔJ,dv,α_all,β_all,γ_all,Δλ)
+        expected_ΔJ, dv, α_all, β_all, γ_all, Δλ = backward_sweep(prob,x_all,u_all,#=t_all=# NaN,prob.p,λ,df,dl,dϕ,dg,dψ,Δ_trust_region,expected_ΔJ,dv,α_all,β_all,γ_all,Δλ)
 
         # Step 3: Convergence test
         if is_converged
