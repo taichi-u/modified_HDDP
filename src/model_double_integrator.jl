@@ -196,7 +196,6 @@ Phase Constraint Function
 
 # Keyword Arguments
 - `xf_target`: Target final state vectors.
-- `need_diff`: Binary flag whether differential calculation is needed (true) or not (false)
 
 # Example
 ```
@@ -205,16 +204,16 @@ Phase Constraint Function
 ([1.0, 1.0], [1.0 0.0; 0.0 1.0], [0.0 0.0; 0.0 0.0;;; 0.0 0.0; 0.0 0.0])
 ```
 """
-function phase_constraint_func(xf, p; xf_target=[0.0, 0.0], need_diff=false)
-    n = length(xf)
+function phase_constraint_func(xf, p; xf_target=[0.0, 0.0])
     ψ = xf - xf_target
-    if !need_diff
-        return ψ
-    else
-        dψ_dx = [Matrix{Float64}(I, 2, 2) zeros(2, n-2)]
-        dψ_dxx = zeros(2, n, n)
-        return ψ, dψ_dx, dψ_dxx
-    end
+    return ψ
+end
+
+function phase_constraint_func_diff(xf, p, dψ::Diffψx; xf_target=[0.0, 0.0])
+    dψ.dx .= 0.0
+    dψ.dx[1:2,1:2] = Matrix{Float64}(I, 2, 2)
+    dψ.dxx .= 0.0
+    return dψ
 end
 
 end # module DoubleIntegrator
