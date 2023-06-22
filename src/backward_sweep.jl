@@ -38,6 +38,14 @@ function backward_sweep(prob,x_all,u_all,t_all,p,λ,df,dl,dϕ,dg,dψ,Δ_trust_re
         qλ = dv.dλ[:,k+1]
         @tensor Qxx[i,j] := dl.dxx[:,:,k][i,j] + dv.dxx[:,:,k+1][m,n]*df.dx[:,:,k][m,i]*df.dx[:,:,k][n,j] + dv.dx[:,k+1][l] * df.dxx[:,:,:,k][l,i,j]
         @tensor Quu[i,j] := dl.duu[:,:,k][i,j] + dv.dxx[:,:,k+1][m,n]*df.du[:,:,k][m,i]*df.du[:,:,k][n,j] + dv.dx[:,k+1][l] * df.duu[:,:,:,k][l,i,j]
+        Qλλ = dv.dλλ[:,:,k+1]
+        @tensor Qxu[i,j] := dl.dxu[:,:,k][i,j] + dv.dxx[:,:,k+1][m,n]*df.dx[:,:,k][m,i]*df.du[:,:,k][n,j] + dv.dx[:,k+1][l] * df.dxu[:,:,:,k][l,i,j]
+        @tensor Qxλ[i,j] := dv.dxλ[:,:,k+1][l,j] * df.dx[:,:,k][l,i]
+        @tensor Quλ[i,j] := dv.dxλ[:,:,k+1][l,j] * df.du[:,:,k][l,i]
+
+        # Regularization
+        Quu = 0.5*(Quu + Quu')
+        Qλλ = 0.5*(Qλλ + Qλλ')
 
     end
 
