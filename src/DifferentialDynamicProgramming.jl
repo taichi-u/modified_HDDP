@@ -132,9 +132,9 @@ function solve(prob::HDDP; kwargs...)
     kwargs_ = merge(defaults, kwargs)
 
     if !kwargs_.is_silent
-        @printf("================================================================\n")
-        @printf("     Hybrid Differential Dynamic Programming (HDDP) - Beta      \n")
-        @printf("================================================================\n")
+        @printf("========================================================================\n")
+        @printf("         Hybrid Differential Dynamic Programming (HDDP) - Beta          \n")
+        @printf("========================================================================\n")
     end
 
     # Initialization
@@ -157,9 +157,9 @@ function solve(prob::HDDP; kwargs...)
 
         if !kwargs_.is_silent
             if ((iter-1)%10) == 0
-                @printf("+--------+---------+--------+----------+--------+----------+-----+\n")
-                @printf("   iter    update     cost    exp. ΔJ   act. ΔJ   log10(Δ)   aux  \n")
-                @printf("+--------+---------+--------+----------+--------+----------+-----+\n")
+                @printf("+--------+---------+----------+-----------+-----------+----------+-----+\n")
+                @printf("   iter    update     cost J     exp. ΔJ     act. ΔJ    log10(Δ)   aux  \n")
+                @printf("+--------+---------+----------+-----------+-----------+----------+-----+\n")
             end
         end
 
@@ -180,7 +180,7 @@ function solve(prob::HDDP; kwargs...)
 
         # Step 5: Accept (or reject) and update reference trajectory, draw graphics
         if !kwargs_.is_silent
-            @printf("| %6d | %s |\n", iter, "SUCCESS")
+            @printf("| %6d | %s | %.2e | %.3e | %.3e | %.2e | %s\n", iter, "SUCCESS", 1.0, 0.0, 0.0, 0.0, " a ")
         end
         push!(trace, :iter, iter, iter)
 
