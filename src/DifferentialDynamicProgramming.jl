@@ -72,7 +72,7 @@ struct HDDP{K}
 
         # Getting Initial Guess Data
         x0_ = iniguess["phase"][1]["state_node"]
-        u_all_ = hcat(iniguess["phase"][1]["control_fwd"])'
+        u_all_ = iniguess["phase"][1]["control_fwd"]'
         λ_ = iniguess["phase"][1]["lagrange_multiplier"]
         p_ = iniguess["phase"][1]["static_param"]
 

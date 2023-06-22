@@ -25,7 +25,7 @@ Stage Cost Function of Double Integrator Problem
 # Example
 ```
 > u = ones(5)
-> stage_cost_func_lqr(NaN,u,NaN,NaN)
+> stage_cost_func(NaN,u,NaN,NaN)
 5-element Vector{Float64}:
 1.000000499999875
 1.000000499999875
@@ -72,7 +72,7 @@ Phase Cost Function of Double Integrator Problem
 # Example
 ```
 > xf = ones(2)
-> phase_cost_func_lqr(xf,NaN)
+> phase_cost_func(xf,NaN)
 20000.0
 ```
 """
@@ -81,18 +81,18 @@ function phase_cost_func(xf,p;cxf = [1.0e4, 1.0e4], xf_target =[0.0, 0.0])
     return ϕ
 end
 
+function phase_cost_func_diff(xf,p,dϕ::Diffϕx;cxf = [1.0e4, 1.0e4], xf_target =[0.0, 0.0])
+    dϕ.dx = 2.0*cxf .* (xf - xf_target)
+    dϕ.dxx = diagm(cxf)
+    return dϕ
+end
+
 # function phase_cost_func(xf,p,dϕ::Diffϕx;cxf = [1.0e4, 1.0e4], xf_target =[0.0, 0.0])
 #     ϕ = cxf' * (xf - xf_target).^2
 #     dϕ.dx = 2.0*cxf .* (xf - xf_target)
 #     dϕ.dxx = diagm(cxf)
 #     return ϕ, dϕ
 # end
-
-function phase_cost_func_diff(xf,p,dϕ::Diffϕx;cxf = [1.0e4, 1.0e4], xf_target =[0.0, 0.0])
-    dϕ.dx = 2.0*cxf .* (xf - xf_target)
-    dϕ.dxx = diagm(cxf)
-    return dϕ
-end
 
 
 """
@@ -110,20 +110,18 @@ Dynamics Function of Double Integrator Problem
 
 # Example
 ```
-> x_all = [-2.0 0.0
->          -2.0 0.25
->          -1.9625 0.5]
-> u_all = [1.0; 1.0; 1.0]
-> dynamics_func_lqr(x_all,u_all,NaN)
-3×2 Matrix{Float64}:
--2.0     0.25
--1.9625  0.5
--1.8875  0.75
+> x_all = [-2.0 -2.0 -1.9625
+>          0.0 0.25 0.5]
+> u_all = [1.0 1.0 1.0]
+> dynamics_func(x_all,u_all,NaN,NaN)
+2×3 Matrix{Float64}:
+ -2.0   -1.9625  -1.8875
+  0.25   0.5      0.75
 ```
 """
 function dynamics_func(x_all::Array{Float64,2},u_all::Array{Float64,2},t_all,p;a_mat=[1.0 0.15; 0.0 1.0], b_mat=[0; 0.25])
 
-    x_next_all = x_all * a_mat' + u_all * b_mat'
+    x_next_all = a_mat * x_all +  b_mat * u_all
 
     return x_next_all
 end
