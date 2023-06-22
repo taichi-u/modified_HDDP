@@ -15,16 +15,16 @@ struct DiffLxup
     """
     Constructor of DiffLxup.
     """
-    function DiffLxup(n_stage, nₓ, nᵤ, nₚ)
-        dx = zeros(n_stage, nₓ)
-        du = zeros(n_stage, nᵤ)
-        dp = zeros(n_stage, nₚ)
-        dxx = zeros(n_stage, nₓ, nₓ)
-        duu = zeros(n_stage, nᵤ, nᵤ)
-        dxu = zeros(n_stage, nₓ, nᵤ)
-        dpp = zeros(n_stage, nₚ, nₚ)
-        dxp = zeros(n_stage, nₓ, nₚ)
-        dup = zeros(n_stage, nᵤ, nₚ)
+    function DiffLxup(nₓ, nᵤ, nₚ, n_stage)
+        dx = zeros(nₓ, n_stage)
+        du = zeros(nᵤ, n_stage)
+        dp = zeros(nₚ, n_stage)
+        dxx = zeros(nₓ, nₓ, n_stage)
+        duu = zeros(nᵤ, nᵤ, n_stage)
+        dxu = zeros(nₓ, nᵤ, n_stage)
+        dpp = zeros(nₚ, nₚ, n_stage)
+        dxp = zeros(nₓ, nₚ, n_stage)
+        dup = zeros(nᵤ, nₚ, n_stage)
 
         new(dx, du, dp, dxx, duu, dxu, dpp, dxp, dup)
     end
@@ -48,16 +48,16 @@ struct DiffFxup
     """
     Constructor of DiffFxup.
     """
-    function DiffFxup(n_stage, nₓ, nᵤ, nₚ)
-        dx = zeros(n_stage, nₓ, nₓ)
-        du = zeros(n_stage, nₓ, nᵤ)
-        dp = zeros(n_stage, nₓ, nₚ)
-        dxx = zeros(n_stage, nₓ, nₓ, nₓ)
-        duu = zeros(n_stage, nₓ, nᵤ, nᵤ)
-        dxu = zeros(n_stage, nₓ, nₓ, nᵤ)
-        dpp = zeros(n_stage, nₓ, nₚ, nₚ)
-        dxp = zeros(n_stage, nₓ, nₓ, nₚ)
-        dup = zeros(n_stage, nₓ, nᵤ, nₚ)
+    function DiffFxup(nₓ, nᵤ, nₚ, n_stage)
+        dx = zeros(nₓ, nₓ, n_stage)
+        du = zeros(nₓ, nᵤ, n_stage)
+        dp = zeros(nₓ, nₚ, n_stage)
+        dxx = zeros(nₓ, nₓ, nₓ, n_stage)
+        duu = zeros(nₓ, nᵤ, nᵤ, n_stage)
+        dxu = zeros(nₓ, nₓ, nᵤ, n_stage)
+        dpp = zeros(nₓ, nₚ, nₚ, n_stage)
+        dxp = zeros(nₓ, nₓ, nₚ, n_stage)
+        dup = zeros(nₓ, nᵤ, nₚ, n_stage)
 
         new(dx, du, dp, dxx, duu, dxu, dpp, dxp, dup)
     end
@@ -73,9 +73,9 @@ struct DiffVx
     """
     Constructor of DiffVx.
     """
-    function DiffVx(n_stage, nₓ)
-        dx = zeros(n_stage, nₓ)
-        dxx = zeros(n_stage, nₓ, nₓ)
+    function DiffVx(nₓ, n_stage)
+        dx = zeros(nₓ, n_stage)
+        dxx = zeros(nₓ, nₓ, n_stage)
 
         new(dx, dxx)
     end

@@ -32,15 +32,14 @@ HDDP{K}(x0, u_guess; kwargs...)
 - `nᵤ` : Dimension of the control vector
 - `nₚ` : Dimension of the static parameter vector
 - `n_stage` : Number of stages
+- `n_λ` : Number of phase constraints
 - `m_phase` : Number of phases
 - `x0` : Initial state
 - `u_guess` : Initial guess of control inputs
+- `λ` : Lagrange multiplier
 - `p` : Static parameters
-- `control_policy_α` : Open loop control policy obtained by DDP backward sweep
-- `control_policy_β` : Linear closed loop control policy obtained by DDP backward sweep
 - `expected_cost` : Expected Cost
-- `dv_dx` : 1st order derivative of cost-to-go function
-- `dv_dxx` : 2nd order derivative of cost-to-go function
+- `dv` : Derivative of cost-to-go function
 - `kwargs` : Keyword arguments
 """
 struct HDDP{K}
@@ -55,8 +54,6 @@ struct HDDP{K}
     u_all::Array{Float64,2} # Initial guess of control inputs
     λ::Array{Float64, 1} # Lagrange multiplier
     p::Array{Float64,1} # Static parameters
-    # control_policy_α::Array{Float64,2} # Open loop control policy obtained by DDP backward sweep
-    # control_policy_β::Array{Float64,3} # Linear closed loop control policy obtained by DDP backward sweep
     expected_cost::Array{Float64,2} # Expected Cost
     dv::DiffVx # Derivatives of cost-to-go function
     kwargs::K # Keyword arguments
@@ -75,20 +72,18 @@ struct HDDP{K}
 
         # Getting Initial Guess Data
         x0_ = iniguess["phase"][1]["state_node"]
-        u_all_ = hcat(iniguess["phase"][1]["control_fwd"])
+        u_all_ = hcat(iniguess["phase"][1]["control_fwd"])'
         λ_ = iniguess["phase"][1]["lagrange_multiplier"]
         p_ = iniguess["phase"][1]["static_param"]
 
         # Calculate the dimensions of the state/control vector and the number of time steps
         nₓ_ = length(x0_)
-        nᵤ_ = size(u_all_, 2)
+        nᵤ_ = size(u_all_, 1)
         nₚ_ = length(p_)
         n_λ_ = length(λ_)
-        n_stage_ = size(u_all_, 1)
+        n_stage_ = size(u_all_, 2)
 
         # Initialization of fields
-        # control_policy_α_ = zeros(n_stage_, nᵤ_)
-        # control_policy_β_ = zeros(n_stage_, nᵤ_, nₓ_) # TODO: Load from initial guess
         expected_cost_ = zeros(n_stage_, 2)
 
         # Substitute the value to the fields
@@ -140,16 +135,16 @@ function solve(prob::HDDP; kwargs...)
 
     # Initialization
     trace = MVHistory() # Trace of optimization steps
-    x_all = zeros(prob.n_stage + 1, prob.nₓ) # State trajectory
-    x_all[1, :] = prob.x0' # Initial state
-    x_all_new = zeros(prob.n_stage + 1, prob.nₓ) # New state trajectory
+    x_all = zeros(prob.nₓ, prob.n_stage + 1) # State trajectory
+    x_all[:,1] = prob.x0 # Initial state
+    x_all_new = zeros(prob.nₓ, prob.n_stage + 1) # New state trajectory
     u_all = prob.u_all # Control along trajectory
-    u_all_new = zeros(prob.n_stage, prob.nᵤ) # New control along trajectory
-    α_all = zeros(prob.n_stage, prob.nᵤ) # Open loop control policy
-    β_all = zeros(prob.n_stage, prob.nᵤ, prob.nₓ) # Linear closed loop control policy
+    u_all_new = zeros(prob.nᵤ, prob.n_stage) # New control along trajectory
+    α_all = zeros(prob.nᵤ, prob.n_stage) # Open loop control policy
+    β_all = zeros(prob.nᵤ, prob.nₓ, prob.n_stage) # Linear closed loop control policy
     l_cost_all_new = zeros(prob.n_stage) # New cost along trajectory
-    dl = DiffLxup(prob.n_stage, prob.nₓ, prob.nᵤ, prob.nₚ) # Derivative of stage cost along trajectory
-    df = DiffFxup(prob.n_stage, prob.nₓ, prob.nᵤ, prob.nₚ) # Derivative of dynamics along trajectory
+    dl = DiffLxup(prob.nₓ, prob.nᵤ, prob.nₚ, prob.n_stage) # Derivative of stage cost along trajectory
+    df = DiffFxup(prob.nₓ, prob.nᵤ, prob.nₚ, prob.n_stage) # Derivative of dynamics along trajectory
     dϕ = Diffϕx(prob.nₓ) # Derivative of phase cost
     dψ = Diffψx(prob.n_λ, prob.nₓ) # Derivative of phase constraint
     is_converged = false # Convergence flag
@@ -181,7 +176,7 @@ function solve(prob::HDDP; kwargs...)
         end
 
         # Step 4: Forward-sweep and trust-region update
-        x_all, u_all, l_cost_all, ϕ_cost, ψ_constr = forward_sweep_propagate(prob, x_all, u_all, α_all, β_all, prob.p, Δ_trust_region, x_all_new, u_all_new, l_cost_all_new)
+        # x_all, u_all, l_cost_all, ϕ_cost, ψ_constr = forward_sweep_propagate(prob, x_all, u_all, α_all, β_all, prob.p, Δ_trust_region, x_all_new, u_all_new, l_cost_all_new)
 
         # Step 5: Accept (or reject) and update reference trajectory, draw graphics
         if !kwargs_.is_silent
