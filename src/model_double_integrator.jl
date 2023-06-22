@@ -7,6 +7,8 @@ export dynamics_func
 export stage_constraint_func
 export phase_constraint_func
 
+include("aux_diff.jl")
+
 """ 
 Stage Cost Function of Double Integrator Problem
 
@@ -37,6 +39,24 @@ function stage_cost_func(x_all,u_all,t_all,p;cu = 1.0, eps=1.0e-6)
     return l
 end
 
+function stage_cost_func_diff(x_all,u_all,t_all,p,dl::DiffLxup;cu = 1.0, eps=1.0e-6)
+    # Pre calculation
+    u_norm = sqrt.(u_all.^2 .+ eps)
+
+    # Derivatives of stage cost
+    dl.dx .= 0.0
+    dl.du = cu * u_all ./ u_norm
+    dl.dp .= 0.0
+    dl.dxx .= 0.0
+    dl.duu = cu * (eps ./ u_norm.^3)
+    dl.dxu .= 0.0
+    dl.dpp .= 0.0
+    dl.dxp .= 0.0
+    dl.dup .= 0.0
+
+    return l
+end
+
 
 """
 Phase Cost Function of Double Integrator Problem
@@ -48,7 +68,6 @@ Phase Cost Function of Double Integrator Problem
 # Keyword Arguments
 - `cxf`: Coefficient of phase cost.
 - `xf_target`: Target final state vectors.
-- `need_diff`: Binary flag whether differential calculation is needed (true) or not (false)
 
 # Example
 ```
@@ -57,16 +76,24 @@ Phase Cost Function of Double Integrator Problem
 20000.0
 ```
 """
-function phase_cost_func(xf,p;cxf = [1.0e4, 1.0e4], xf_target =[0.0, 0.0], need_diff=false)
+function phase_cost_func(xf,p;cxf = [1.0e4, 1.0e4], xf_target =[0.0, 0.0])
     ϕ = cxf' * (xf - xf_target).^2
-    if !need_diff
-        return ϕ
-    else
-        dϕ_dx = 2.0*cxf .* (xf - xf_target)
-        dϕ_dxx = diagm(cxf)
-        return ϕ, dϕ_dx, dϕ_dxx
-    end
+    return ϕ
 end
+
+# function phase_cost_func(xf,p,dϕ::Diffϕx;cxf = [1.0e4, 1.0e4], xf_target =[0.0, 0.0])
+#     ϕ = cxf' * (xf - xf_target).^2
+#     dϕ.dx = 2.0*cxf .* (xf - xf_target)
+#     dϕ.dxx = diagm(cxf)
+#     return ϕ, dϕ
+# end
+
+function phase_cost_func_diff(xf,p,dϕ::Diffϕx;cxf = [1.0e4, 1.0e4], xf_target =[0.0, 0.0])
+    dϕ.dx = 2.0*cxf .* (xf - xf_target)
+    dϕ.dxx = diagm(cxf)
+    return dϕ
+end
+
 
 """
 Dynamics Function of Double Integrator Problem
@@ -108,6 +135,24 @@ function dynamics_func(x::Array{Float64,1},u::Array{Float64,1},t,p;a_mat=[1.0 0.
     return x_next
 end
 
+function dynamics_func_diff(x_all::Array{Float64,2},u_all::Array{Float64,2},t_all,p,df::DiffFxup;a_mat=[1.0 0.15; 0.0 1.0], b_mat=[0; 0.25])
+
+    n_stage = size(x_all,1)
+
+    df.dx = repeat(a_mat,outer=(1,1,n_stage))
+    df.du = repeat(b_mat,outer=(1,1,n_stage))
+    df.dp .= 0.0
+    df.dxx .= 0.0
+    df.duu .= 0.0
+    df.dxu .= 0.0
+    df.dpp .= 0.0
+    df.dxp .= 0.0
+    df.dup .= 0.0
+
+    return df
+end
+
+
 """ 
 Stage Constraint Function of Double Integrator Problem
 
@@ -132,7 +177,7 @@ Stage Constraint Function of Double Integrator Problem
 ```
 """
 function stage_constraint_func(x_all,u_all,t_all,p; u_ub = 1.0, need_diff = false)
-    g_all = u_all[:, 1].^2 .- u_ub^2
+    g_all = u_all[1,:].^2 .- u_ub^2
     if !need_diff
         return g_all
     else
