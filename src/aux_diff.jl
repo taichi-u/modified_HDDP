@@ -15,7 +15,7 @@ struct DiffLxup
     """
     Constructor of DiffLxup.
     """
-    function DiffLxup(nₓ, nᵤ, nₚ, n_stage)
+    function DiffLxup(n_stage, nₓ, nᵤ, nₚ)
         dx = zeros(n_stage, nₓ)
         du = zeros(n_stage, nᵤ)
         dp = zeros(n_stage, nₚ)
@@ -48,7 +48,7 @@ struct DiffFxup
     """
     Constructor of DiffFxup.
     """
-    function DiffFxup(nₓ, nᵤ, nₚ, n_stage)
+    function DiffFxup(n_stage, nₓ, nᵤ, nₚ)
         dx = zeros(n_stage, nₓ, nₓ)
         du = zeros(n_stage, nₓ, nᵤ)
         dp = zeros(n_stage, nₓ, nₚ)
@@ -73,7 +73,7 @@ struct DiffVx
     """
     Constructor of DiffVx.
     """
-    function DiffVx(nₓ, n_stage)
+    function DiffVx(n_stage, nₓ)
         dx = zeros(n_stage, nₓ)
         dxx = zeros(n_stage, nₓ, nₓ)
 
@@ -109,9 +109,9 @@ struct Diffψx
     """
     Constructor of Diffψx.
     """
-    function Diffψx(nₓ, n_stage)
-        dx = zeros(n_stage, nₓ)
-        dxx = zeros(n_stage, nₓ, nₓ)
+    function Diffψx(n_constraint, nₓ)
+        dx = zeros(n_constraint, nₓ)
+        dxx = zeros(n_constraint, nₓ, nₓ)
 
         new(dx, dxx)
     end

@@ -56,8 +56,7 @@ struct HDDP{K}
     # control_policy_α::Array{Float64,2} # Open loop control policy obtained by DDP backward sweep
     # control_policy_β::Array{Float64,3} # Linear closed loop control policy obtained by DDP backward sweep
     expected_cost::Array{Float64,2} # Expected Cost
-    dv_dx::Array{Float64,2} # 1st order derivative of cost-to-go function
-    dv_dxx::Array{Float64,3} # 2nd order derivative of cost-to-go function
+    dv::DiffVx # Derivatives of cost-to-go function
     kwargs::K # Keyword arguments
 
     # Constructor of the Struct
@@ -87,10 +86,6 @@ struct HDDP{K}
         # control_policy_α_ = zeros(n_stage_, nᵤ_)
         # control_policy_β_ = zeros(n_stage_, nᵤ_, nₓ_) # TODO: Load from initial guess
         expected_cost_ = zeros(n_stage_, 2)
-        dv_dx_ = zeros(n_stage_ + 1, nₓ_)
-        dv_dxx_ = zeros(n_stage_ + 1, nₓ_, nₓ_)
-        # df_dx = zeros(n_stage_ + 1, nₓ_, nₓ_)
-        # df_dxx = zeros(n_stage_ + 1, nₓ_, nₓ_, nₓ_)
 
         # Substitute the value to the fields
         new{typeof(kwargs_)}(
@@ -105,8 +100,7 @@ struct HDDP{K}
             # control_policy_α_,
             # control_policy_β_,
             expected_cost_,
-            dv_dx_,
-            dv_dxx_,
+            DiffVx(n_stage_, nₓ_),
             kwargs_)
     end
 end
@@ -165,7 +159,7 @@ function solve(prob::HDDP; kwargs...)
         end
 
         # Step 1: Forward sweep = Differentiate dynamics and cost along new trajectory
-        df_dx, df_dxx, dl_dx, dl_dxx, dϕ_dx, dϕ_dxx = forward_sweep_diff(prob, x_all, u_all, prob.p, #=t_all=# NaN)
+        #df_dx, df_dxx, dl_dx, dl_dxx, dϕ_dx, dϕ_dxx = forward_sweep_diff(prob, x_all, u_all, prob.p, #=t_all=# NaN)
 
         # Step 2: Backward sweep = Compute optimal control law and cost-to-go function
         backward_sweep()
