@@ -37,12 +37,12 @@ Stage Cost Function of Double Integrator Problem
 1.000000499999875
 ```
 """
-function stage_cost_func(x_all,u_all,t_all,p;cu = 1.0, eps=1.0e-6)
+function stage_cost_func(x_all,u_all,t_all,p;cu = 1.0, eps=1.0e-3)
     l = cu * sqrt.(u_all.^2 .+ eps)
     return l
 end
 
-function stage_cost_func_diff(x_all,u_all,t_all,p,dl;cu = 1.0, eps=1.0e-6)
+function stage_cost_func_diff(x_all,u_all,t_all,p,dl;cu = 1.0, eps=1.0e-3)
     # Pre calculation
     u_norm = sqrt.(u_all.^2 .+ eps)
 

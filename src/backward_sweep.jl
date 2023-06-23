@@ -103,7 +103,7 @@ function backward_sweep(prob,model_quadprog,x_all,u_all,t_all,p,λ,Δx_all,df,dl
         end
     
         # Substitute Control Law
-        β_k = prob.kwargs.safe_guard_param_1 * norm(α_k + prob.kwargs.near_zero_s) / maximum([prob.kwargs.safe_guard_param_1*norm(α_k + prob.kwargs.near_zero_s), norm(β_k*Δx_all[:,k])]) * β_k # Lantoine et al. 2012, Part 2, Eq.(8)
+        β_k = prob.kwargs.safe_guard_param_1 * norm(α_k .+ prob.kwargs.near_zero_s) / maximum([prob.kwargs.safe_guard_param_1*norm(α_k .+ prob.kwargs.near_zero_s), norm(β_k*Δx_all[:,k])]) * β_k # Lantoine et al. 2012, Part 2, Eq.(8)
         α_all[:,k] = α_k
         β_all[:,:,k] = β_k
         γ_all[:,:,k] = γ_k
@@ -112,7 +112,7 @@ function backward_sweep(prob,model_quadprog,x_all,u_all,t_all,p,λ,Δx_all,df,dl
         # See Jacobson and Mayne's DDP book p.107
         expected_reduction[:,k] = [qu'*α_k; 0.5*α_k'*quu*α_k]
         dv.dx[:,k] = qx + β_k'*qu + qxu*α_k + β_k'*quu*α_k
-        dv.dλ[:,k] = qλ + γ_k'*qu + qxλ*α_k + γ_k'*quu*α_k
+        dv.dλ[:,k] = qλ + γ_k'*qu + quλ'*α_k + γ_k'*quu*α_k
         dv.dxx[:,:,k] = qxx + qxu*β_k + β_k'*qxu' + β_k'*quu*β_k
         dv.dxλ[:,:,k] = qxλ + qxu*γ_k + β_k'*quλ + β_k'*quu*γ_k
         dv.dλλ[:,:,k] = qλλ + quλ'*γ_k + γ_k'*quλ + γ_k'*quu*γ_k
@@ -125,16 +125,20 @@ function backward_sweep(prob,model_quadprog,x_all,u_all,t_all,p,λ,Δx_all,df,dl
 
     # Update Lagrange (Calculate Δλ)
     if is_success
+        qλ = dv.dλ[:,1]
+        qλλ = dv.dλλ[:,:,1]
+        qλλ = 0.5*(qλλ + qλλ')
         qλλ_reg, trqp_status, Δλ = trustregion_quadprog(-qλλ,-qλ,Δ_trust_region*prob.kwargs.trust_region_scaling_for_λ)
         if trqp_status != :optimal
             is_success = false
             Δλ = zeros(prob.nλ)
         end
+
+        expected_reduction[:,end] = [qλ'*Δλ; 0.5*Δλ'*qλλ*Δλ]
     else
         Δλ = zeros(prob.nλ)
+        expected_reduction[:,end] = [qλ'*Δλ; 0.5*Δλ'*qλλ*Δλ]
     end
-
-    expected_reduction[:,end] = [qλ'*Δλ; 0.5*Δλ'*qλλ*Δλ]
 
     return is_success, expected_reduction, dv, α_all, β_all, γ_all, Δλ 
 end
