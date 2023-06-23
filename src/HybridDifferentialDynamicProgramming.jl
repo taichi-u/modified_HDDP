@@ -189,9 +189,9 @@ function solve(prob::HDDP; kwargs...)
 
         if !kwargs_.is_silent
             if ((iter-1)%10) == 0
-                @printf("+--------+---------+----------+-----------+-----------+-----------+-----+\n")
-                @printf("   iter    update     cost J     exp. ΔJ     act. ΔJ     log10(Δ)   aux  \n")
-                @printf("+--------+---------+----------+-----------+-----------+-----------+-----+\n")
+                @printf("+--------+----------+-----------+------------+------------+-----------+-----+\n")
+                @printf("|  iter  |  update  |  cost J   |  exp. ΔJ   |  act. ΔJ   | log10(Δ)  | aux |\n")
+                @printf("+--------+----------+-----------+------------+------------+-----------+-----+\n")
             end
         end
 
@@ -259,7 +259,7 @@ function solve(prob::HDDP; kwargs...)
 
             # Print Status
             if !kwargs_.is_silent
-                @printf("| %6d | %s | %.2e | %.3e | %.3e | %+.2e | %s |\n", iter, "UPDATED", sum(l_cost_all)+ϕ_cost, ΔJ_expexted, ΔJ_actual, log10(Δ_trust_region), string(hddp_status)[1:3])
+                @printf("| %6d | %s | %+.2e | %+.3e | %+.3e | %+.2e | %s |\n", iter, "☀️UPDATED", sum(l_cost_all)+ϕ_cost, ΔJ_expexted, ΔJ_actual, log10(Δ_trust_region), string(hddp_status)[1:3])
             end
             
             # Update Trace
@@ -275,7 +275,7 @@ function solve(prob::HDDP; kwargs...)
 
             # Print Status
             if !kwargs_.is_silent
-                @printf("| %6d | %s | %.2e | %.3e | %.3e | %+.2e | %s |\n", iter, " ☔Oops ", sum(l_cost_all)+ϕ_cost, ΔJ_expexted, ΔJ_actual, log10(Δ_trust_region), string(hddp_status)[1:3])
+                @printf("| %6d | %s | %+.2e | %+.3e | %+.3e | %+.2e | %s |\n", iter, " ☔Oops☔ ", sum(l_cost_all)+ϕ_cost, ΔJ_expexted, ΔJ_actual, log10(Δ_trust_region), string(hddp_status)[1:3])
             end
             
             # Update Trace
