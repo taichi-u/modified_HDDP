@@ -185,11 +185,13 @@ function solve(prob::HDDP; kwargs...)
 
     for iter = 1:kwargs_.max_minor_iter
 
+        ΔJ_expected, ΔJ_actual = 1.0e15, 1.0e15
+
         if !kwargs_.is_silent
             if ((iter-1)%10) == 0
-                @printf("+--------+---------+----------+-----------+-----------+----------+-----+\n")
-                @printf("   iter    update     cost J     exp. ΔJ     act. ΔJ    log10(Δ)   aux  \n")
-                @printf("+--------+---------+----------+-----------+-----------+----------+-----+\n")
+                @printf("+--------+---------+----------+-----------+-----------+-----------+-----+\n")
+                @printf("   iter    update     cost J     exp. ΔJ     act. ΔJ     log10(Δ)   aux  \n")
+                @printf("+--------+---------+----------+-----------+-----------+-----------+-----+\n")
             end
         end
 
@@ -204,7 +206,7 @@ function solve(prob::HDDP; kwargs...)
         
         # Step 3: Convergence test
         ΔJ_expexted = sum(expected_reduction[1,:] + expected_reduction[2,:])
-        if abs(ΔJ_expexted) < kwargs_.prob.tol_optimal && flag_backward_success
+        if abs(ΔJ_expexted) < prob.kwargs.tol_optimal && flag_backward_success
             hddp_status = :solved
             break
         else
@@ -221,17 +223,17 @@ function solve(prob::HDDP; kwargs...)
 
             # Trust Region Update
             if (ρ_rate >= 1.0 - prob.kwargs.trust_region_ϵ1) # && (ρ_rate <= 1.0 + prob.kwargs.trust_region_ϵ1)
-                Δ_trust_region = minimum((1.0+prob.kwargs.trust_region_κ)*Δ_trust_region, prob.kwargs.Δ_trust_region_max)
+                Δ_trust_region = minimum([(1.0+prob.kwargs.trust_region_κ)*Δ_trust_region, prob.kwargs.Δ_trust_region_max])
                 flag_forward_success = true
             end
+            if (ρ_rate >= 1.0 - prob.kwargs.trust_region_ϵ2) # && (ρ_rate <= 1.0 + prob.kwargs.trust_region_ϵ2)
+                flag_forward_success = true
+            else
+                flag_forward_success = false
+            end
+            
         end
 
-        if (ρ_rate >= 1.0 - prob.kwargs.trust_region_ϵ2) # && (ρ_rate <= 1.0 + prob.kwargs.trust_region_ϵ2)
-            flag_forward_success = true
-        else
-            flag_forward_success = false
-        end
-        
         # Check the trust region radius
         if Δ_trust_region <= prob.kwargs.Δ_trust_region_min
             hddp_status = :trust_region_failed
@@ -240,14 +242,52 @@ function solve(prob::HDDP; kwargs...)
         end
 
         # Step 5: Accept (or reject) and update reference trajectory, draw graphics
-        if !kwargs_.is_silent
-            @printf("| %6d | %s | %.2e | %.3e | %.3e | %.2e | %s\n", iter, "SUCCESS", 1.0, 0.0, 0.0, 0.0, " a ")
+        if flag_forward_success
+            # Update Penalty (if needed)
+            
+            # Update trajectory
+            x_all .= x_all_new
+            Δx_all .= x_all_new .- x_all
+            u_all .= u_all_new
+            l_cost_all .= l_cost_all_new
+            ϕ_cost = ϕ_cost_new
+            ψ_constr = ψ_constr_new
+            λ += Δλ
+            is_updated = true
+
+            # Print Status
+            if !kwargs_.is_silent
+                @printf("| %6d | %s | %.2e | %.3e | %.3e | %+.2e | %s |\n", iter, "UPDATED", sum(l_cost_all)+ϕ_cost, ΔJ_expexted, ΔJ_actual, log10(Δ_trust_region), "   ")
+            end
+            
+            # Update Trace
+            push!(trace, :update, iter, true)
+            push!(trace, :cost, iter, sum(l_cost_all)+ϕ_cost)
+            push!(trace, :dj_exp, iter, ΔJ_expexted)
+            push!(trace, :dj_act, iter, ΔJ_actual)
+            push!(trace, :log10_Δ, iter, log10(Δ_trust_region))
+
+        else
+            # Change Trust Region Radius
+            Δ_trust_region = maximum([(1.0-prob.kwargs.trust_region_κ)*Δ_trust_region, prob.kwargs.Δ_trust_region_min])
+
+            # Print Status
+            if !kwargs_.is_silent
+                @printf("| %6d | %s | %.2e | %.3e | %.3e | %+.2e | %s |\n", iter, " ☔Oops ", sum(l_cost_all)+ϕ_cost, ΔJ_expexted, ΔJ_actual, log10(Δ_trust_region), "   ")
+            end
+            
+            # Update Trace
+            push!(trace, :update, iter, false)
+            push!(trace, :cost, iter, sum(l_cost_all)+ϕ_cost)
+            push!(trace, :dj_exp, iter, ΔJ_expexted)
+            push!(trace, :dj_act, iter, ΔJ_actual)
+            push!(trace, :log10_Δ, iter, log10(Δ_trust_region))
         end
-        push!(trace, :iter, iter, iter)
+
 
     end
 
-    return trace
+    return hddp_status, trace, x_all, u_all, l_cost_all, ϕ_cost, ψ_constr
 
 end
 
