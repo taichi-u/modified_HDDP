@@ -66,6 +66,7 @@ struct HDDP{K}
         defaults = (;
             Δ_trust_region_ini=1.0e-2, # Initial value of trust region radius
             ν_trust_region_scaling=1.0e+1, # Scaling parameter of trust-region raduis
+            ϵ_svd_trust_region=1.0e-8, # Tolerance to compute inverse in trust region computation (p.26, Eq.(39) of HDDP paper)
             safe_guard_param_1=1.0e+1, # Safe guarding parameter 1
             safe_guard_param_2=1.0e+3, # Safe guarding parameter 2
         )

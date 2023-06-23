@@ -55,7 +55,13 @@ function backward_sweep(prob,x_all,u_all,t_all,p,λ,df,dl,dϕ,dg,dψ,Δ_trust_re
         end
 
         # Compute Inverse
-        
+        eig_set = eig(Quu_reg)
+        s2 = eig_set.values
+        s2_inv = 1.0 ./ s2
+        s2_inv[s2.<prob.kwargs.ϵ_svd_trust_region] .= 0.0
+        Quu_inv = eig_set.vectors * diagm(s2_inv) * (eig_set.vectors')
+
+        # Calculate Quadratic Programming to Search Active Constraints
 
     end
 
