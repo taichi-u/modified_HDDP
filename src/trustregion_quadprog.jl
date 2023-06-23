@@ -115,5 +115,5 @@ function trustregion_quadprog(h_mat,g,Δ;kwargs...)
 
     status = :optimal
         
-    return h_mat_mod, status #, λ, s
+    return h_mat_mod, status, s #, λ
 end

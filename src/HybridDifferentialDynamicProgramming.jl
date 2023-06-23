@@ -66,12 +66,13 @@ struct HDDP{K}
         # Merge keyword argments
         defaults = (;
             Δ_trust_region_ini=1.0e-2, # Initial value of trust region radius
-            ν_trust_region_scaling=1.0e+1, # Scaling parameter of trust-region raduis
+            trust_region_scaling_for_λ=1.0e+1, # Scaling parameter of trust-region raduis for λ
             ϵ_svd_trust_region=1.0e-8, # Tolerance to compute inverse in trust region computation (p.26, Eq.(39) of HDDP paper)
             near_zero_s=1.0e-20, # Near zero value smaller (quadprog)
             near_zero_l=1.0e-15, # Near zero value larger (quadprog)
             safe_guard_param_1=1.0e+1, # Safe guarding parameter 1
             safe_guard_param_2=1.0e+3, # Safe guarding parameter 2
+            quadprog_verbose=false, # Verbose mode of quadprog (print output)
         )
         kwargs_ = merge(defaults, kwargs)
 

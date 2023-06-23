@@ -53,7 +53,7 @@ function backward_sweep(prob,model_quadprog,x_all,u_all,t_all,p,λ,Δx_all,df,dl
         qλλ = 0.5*(qλλ + qλλ')
 
         # Compute Trust-region Coefficient
-        quu_reg, trqp_status = trustregion_quadprog(quu,qu,Δ_trust_region)
+        quu_reg, trqp_status, _ = trustregion_quadprog(quu,qu,Δ_trust_region)
         if trqp_status != :optimal
             is_success = false
             return is_success, expected_ΔJ, dv, α_all, β_all, γ_all, Δλ
@@ -71,13 +71,15 @@ function backward_sweep(prob,model_quadprog,x_all,u_all,t_all,p,λ,Δx_all,df,dl
         qp_qvec = qu
         qp_amat = sparse(dg.du[:,:,k].+prob.kwargs.near_zero_s)
         qp_ub = -g[:,k]
-        OSQP.setup!(model_quadprog; P=qp_pmat, q=qp_qvec, A=qp_amat, u=qp_ub, verbose=true)
+        OSQP.setup!(model_quadprog; P=qp_pmat, q=qp_qvec, A=qp_amat, u=qp_ub, verbose=prob.kwargs.quadprog_verbose)
         results = OSQP.solve!(model_quadprog)
         
         if results.info.status != :solved
             is_success = false
             @warn "OSQP solver failed to solve QP problem at k = "*string(k)*" with status :"*string(results.info.status)
             return is_success, expected_ΔJ, dv, α_all, β_all, γ_all, Δλ
+        else
+            is_success = true
         end
 
         # Identification of Active Constraints
@@ -107,9 +109,34 @@ function backward_sweep(prob,model_quadprog,x_all,u_all,t_all,p,λ,Δx_all,df,dl
         β_all[:,:,k] = β_k
         γ_all[:,:,k] = γ_k
 
+        # Update Cost-to-go Approximation
+        # See Jacobson and Mayne's DDP book p.107
+        expected_ΔJ[:,k] = [qu'*α_k; 0.5*α_k'*quu*α_k]
+        dv.dx[:,k] = qx + β_k'*qu + qxu*α_k + β_k'*quu*α_k
+        dv.dλ[:,k] = qλ + γ_k'*qu + qxλ*α_k + γ_k'*quu*α_k
+        dv.dxx[:,:,k] = qxx + qxu*β_k + β_k'*qxu' + β_k'*quu*β_k
+        dv.dxλ[:,:,k] = qxλ + qxu*γ_k + β_k'*quλ + β_k'*quu*γ_k
+        dv.dλλ[:,:,k] = qλλ + quλ'*γ_k + γ_k'*quλ + γ_k'*quu*γ_k
+        
+        # Regularization
+        dv.dxx[:,:,k] = 0.5*(dv.dxx[:,:,k] + dv.dxx[:,:,k]')
+        dv.dλλ[:,:,k] = 0.5*(dv.dλλ[:,:,k] + dv.dλλ[:,:,k]')
+
     end
 
-    is_success = true
+    # Update Lagrange (Calculate Δλ)
+    if is_success
+        qλλ_reg, trqp_status, Δλ = trustregion_quadprog(-qλλ,-qλ,Δ_trust_region*prob.kwargs.trust_region_scaling_for_λ)
+        if trqp_status != :optimal
+            is_success = false
+            Δλ = zeros(prob.nλ)
+        end
+    else
+        Δλ = zeros(prob.nλ)
+    end
+
+    expected_ΔJ[:,end] = [qλ'*Δλ; 0.5*Δλ'*qλλ*Δλ]
+
     return is_success, expected_ΔJ, dv, α_all, β_all, γ_all, Δλ 
 end
 
