@@ -26,7 +26,7 @@ function trustregion_quadprog(h_mat,g,Δ;kwargs...)
 
     if sum(isinf.(h_mat)) > 0 || sum(isnan.(h_mat)) > 0
         @warn "function trustregion_quadprog(): the Hessiam matrix `h_mat` has inf/nan number"
-        h_mat_mod = h_mat
+        h_mat_mod = copy(h_mat)
         status = :inf_nan
         s = NaN
     else
@@ -42,7 +42,7 @@ function trustregion_quadprog(h_mat,g,Δ;kwargs...)
         end
         if !issuccess(chol)
             @warn "function trustregion_quadprog(): Cholesky decomposition fails. (λ = "*string(λ)*", eigen_min = "*string(minimum(eig_set.values))*")"
-            h_mat_mod = h_mat
+            h_mat_mod = copy(h_mat)
             status = :cholesky_fail
             s = NaN
         else
@@ -60,7 +60,7 @@ function trustregion_quadprog(h_mat,g,Δ;kwargs...)
                     # Compute an eigenvector u1 corresponding to λ1
                     eig_set = eigen(h_mat)
                     eig_min, ind = findmin(eig_set.values)
-                    λ = -eig_min
+                    λ = -copy(eig_min)
                     u1 = eig_set.vectors[:, ind]
 
                     # Solve Quadratic Formula
@@ -90,13 +90,13 @@ function trustregion_quadprog(h_mat,g,Δ;kwargs...)
                     chol = cholesky(h_mat + λ * Matrix{Float64}(I, n, n))
                     if !issuccess(chol)
                         @warn "function trustregion_quadprog(): Cholesky decomposition fails. (λ = "*string(λ)*")"
-                        h_mat_mod = h_mat
+                        h_mat_mod = copy(h_mat)
                         status = :cholesky_fail
                         s = NaN
                         break
                     end
                     s = -(h_mat + λ * Matrix{Float64}(I, n, n)) \ g
-                    count = count + 1
+                    count += 1
                     if count > kwargs.max_iter
                         @warn "function trustregion_quadprog(): Maximum iteration reached."
                         status = :max_iter
