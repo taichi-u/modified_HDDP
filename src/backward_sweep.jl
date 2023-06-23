@@ -94,12 +94,12 @@ function backward_sweep(prob,model_quadprog,x_all,u_all,t_all,p,λ,Δx_all,df,dl
             k_mat_ = quu_inv*(Matrix{Float64}(I,prob.nᵤ,prob.nᵤ) - dgdu_active'*g_mat_)
             α_k = -k_mat_*qu - g_mat_'*g_active*(Δ_trust_region/maximum([Δ_trust_region, norm(g_mat_'*g_active)]))
             β_k = -k_mat_*qxu' - g_mat_'*dgdx_active
-            γ_k = -k_mat_*quλ'
+            γ_k = -k_mat_*quλ
         else
             # There is no active Constraint
             α_k = -quu_inv*qu
             β_k = -quu_inv*qxu'
-            γ_k = -quu_inv*quλ'
+            γ_k = -quu_inv*quλ
         end
     
         # Substitute Control Law
