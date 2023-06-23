@@ -83,11 +83,12 @@ function trustregion_quadprog(h_mat,g,Δ;kwargs...)
                 count = 0
                 while abs(norm(s)-Δ)>(kwargs.κ_easy*Δ)
                     # Step 5: Update λ
-                    w = s\l_mat
+                    w = l_mat\s
                     λ = λ + (norm(s)-Δ)/Δ * (dot(s,s)/dot(w,w))
 
                     # Step 6: Factorize H + λI
                     chol = cholesky(h_mat + λ * Matrix{Float64}(I, n, n))
+                    l_mat = chol.L
                     if !issuccess(chol)
                         @warn "function trustregion_quadprog(): Cholesky decomposition fails. (λ = "*string(λ)*")"
                         h_mat_mod = copy(h_mat)
