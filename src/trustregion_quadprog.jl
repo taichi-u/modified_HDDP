@@ -14,7 +14,7 @@ function trustregion_quadprog(h_mat,g,Δ;kwargs...)
         κ_easy=1.0e-3, # Value for termination, κ_easy∈(0,1)
         λ₁⁺ = 1.0e-3, # Value of λ_1^+
         nearly_zero=1.0e-15, # Value to consider as zero
-        λ_max=1.0e+25, # Maximum Value of λ (return info = 1)
+        λ_max=1.0e+25, # Maximum Value of λ (return status = :max_lambda)
         max_iter = 1000, # maximum iterations
     )
     kwargs = merge(defaults, kwargs)
@@ -22,12 +22,12 @@ function trustregion_quadprog(h_mat,g,Δ;kwargs...)
     # Step 0: Initialization of Parameters
     n = size(h_mat, 1)
     λ = 0.0
-    info = 0
+    status = :init
 
     if sum(isinf.(h_mat)) > 0 || sum(isnan.(h_mat)) > 0
         @warn "function trustregion_quadprog(): the Hessiam matrix `h_mat` has inf/nan number"
         h_mat_mod = h_mat
-        info = 1
+        status = :inf_nan
         s = NaN
     else
         # Step 1 and 2: Cholesky Decomposition
@@ -43,7 +43,7 @@ function trustregion_quadprog(h_mat,g,Δ;kwargs...)
         if !issuccess(chol)
             @warn "function trustregion_quadprog(): Cholesky decomposition fails. (λ = "*string(λ)*", eigen_min = "*string(minimum(eig_set.values))*")"
             h_mat_mod = h_mat
-            info = 1
+            status = :cholesky_fail
             s = NaN
         else
             # Solve: L.'*L*s = -g (STEP 2 of Algorithm 7.3.1, p.185)
@@ -91,7 +91,7 @@ function trustregion_quadprog(h_mat,g,Δ;kwargs...)
                     if !issuccess(chol)
                         @warn "function trustregion_quadprog(): Cholesky decomposition fails. (λ = "*string(λ)*")"
                         h_mat_mod = h_mat
-                        info = 1
+                        status = :cholesky_fail
                         s = NaN
                         break
                     end
@@ -99,7 +99,7 @@ function trustregion_quadprog(h_mat,g,Δ;kwargs...)
                     count = count + 1
                     if count > kwargs.max_iter
                         @warn "function trustregion_quadprog(): Maximum iteration reached."
-                        info = 1
+                        status = :max_iter
                         break
                     end
                 end
@@ -108,10 +108,12 @@ function trustregion_quadprog(h_mat,g,Δ;kwargs...)
             h_mat_mod = h_mat + λ * Matrix{Float64}(I, n, n)
             if abs(λ) > kwargs.λ_max
                 @warn "function trustregion_quadprog(): λ is too large. (λ = "*string(λ)*")"
-                info = 1
+                status = :max_lambda
             end
         end
     end
+
+    status = :optimal
         
-    return h_mat_mod, info #, λ, s
+    return h_mat_mod, status #, λ, s
 end

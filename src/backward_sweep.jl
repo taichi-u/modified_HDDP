@@ -49,7 +49,15 @@ function backward_sweep(prob,x_all,u_all,t_all,p,λ,df,dl,dϕ,dg,dψ,Δ_trust_re
 
         # Compute Trust-region Coefficient
         Quu_reg, trqp_info = trustregion_quadprog(Quu,qu,Δ_trust_region)
+        if trqp_info.status != :optimal
+            is_success = false
+            return is_success, expected_ΔJ, dv, α_all, β_all, γ_all, Δλ
+        end
+
+        # Compute Inverse
+        
+
     end
 
-    return expected_ΔJ, dv, α_all, β_all, γ_all, Δλ 
+    return is_success, expected_ΔJ, dv, α_all, β_all, γ_all, Δλ 
 end
