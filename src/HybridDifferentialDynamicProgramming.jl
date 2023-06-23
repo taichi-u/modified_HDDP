@@ -168,10 +168,7 @@ function solve(prob::HDDP; kwargs...)
     dψ = Diffψx(prob.n_λ, prob.nₓ) # Derivative of phase constraint
     dv = DiffVxλ(prob.nₓ, prob.n_λ, prob.n_stage) # Derivative of cost-to-go function
     
-    is_converged = false # Convergence flag
     is_updated = true # Update flag
-    flag_backward_success = false # Success flag
-    flag_forward_success = false # Success flag
     hddp_status = :initial # HDDP initial status
     Δ_trust_region = prob.kwargs.Δ_trust_region_ini # Trust region radius
 
@@ -202,11 +199,11 @@ function solve(prob::HDDP; kwargs...)
         end
 
         # Step 2: Backward sweep = Compute optimal control law and cost-to-go function
-        flag_backward_success, expected_reduction, dv, α_all, β_all, γ_all, Δλ = backward_sweep(prob,model_quadprog,x_all,u_all,#=t_all=# NaN,prob.p,λ,Δx_all,df,dl,dϕ,dg,dψ,Δ_trust_region,expected_reduction,dv,α_all,β_all,γ_all,Δλ)
+        hddp_status, expected_reduction, dv, α_all, β_all, γ_all, Δλ = backward_sweep(prob,model_quadprog,x_all,u_all,#=t_all=# NaN,prob.p,λ,Δx_all,df,dl,dϕ,dg,dψ,Δ_trust_region,expected_reduction,dv,α_all,β_all,γ_all,Δλ)
         
         # Step 3: Convergence test
         ΔJ_expexted = sum(expected_reduction[1,:] + expected_reduction[2,:])
-        if abs(ΔJ_expexted) < prob.kwargs.tol_optimal && flag_backward_success
+        if abs(ΔJ_expexted) < prob.kwargs.tol_optimal && hddp_status == :backward_success
             hddp_status = :solved
             break
         else
@@ -215,8 +212,7 @@ function solve(prob::HDDP; kwargs...)
         end
 
         # Step 4: Forward-sweep and trust-region update
-        if flag_backward_success
-            hddp_status = :backward_success
+        if hddp_status == :backward_success
 
             @tensor u_all_new[i,k] = u_all[i,k] + α_all[i,k] + γ_all[i,j,k] * Δλ[j]
             x_all_new, u_all_new, l_cost_all_new, ϕ_cost_new, ψ_constr_new = forward_sweep_propagate(prob, x_all, u_all, #=t_all=# NaN,prob.p, β_all, Δ_trust_region, x_all_new, u_all_new, l_cost_all_new)
@@ -226,12 +222,12 @@ function solve(prob::HDDP; kwargs...)
             # Trust Region Update
             if (ρ_rate >= 1.0 - prob.kwargs.trust_region_ϵ1) # && (ρ_rate <= 1.0 + prob.kwargs.trust_region_ϵ1)
                 Δ_trust_region = minimum([(1.0+prob.kwargs.trust_region_κ)*Δ_trust_region, prob.kwargs.Δ_trust_region_max])
-                flag_forward_success = true
+                hddp_status = :forward_success
             end
             if (ρ_rate >= 1.0 - prob.kwargs.trust_region_ϵ2) # && (ρ_rate <= 1.0 + prob.kwargs.trust_region_ϵ2)
-                flag_forward_success = true
+                hddp_status = :forward_success
             else
-                flag_forward_success = false
+                hddp_status = :forward_failure
             end
             
         end
@@ -244,7 +240,7 @@ function solve(prob::HDDP; kwargs...)
         end
 
         # Step 5: Accept (or reject) and update reference trajectory, draw graphics
-        if flag_forward_success
+        if hddp_status == :forward_success
             # Update Penalty (if needed)
             
             # Update trajectory

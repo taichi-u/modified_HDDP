@@ -14,7 +14,7 @@ using OSQP
 """
 function backward_sweep(prob,model_quadprog,x_all,u_all,t_all,p,λ,Δx_all,df,dl,dϕ,dg,dψ,Δ_trust_region,expected_reduction,dv,α_all,β_all,γ_all,Δλ)
     # Initialization
-    is_success = true
+    status = :backward_success
     expected_reduction .= 0.0
     dv.dx .= 0.0
     dv.dλ .= 0.0
@@ -56,8 +56,8 @@ function backward_sweep(prob,model_quadprog,x_all,u_all,t_all,p,λ,Δx_all,df,dl
         # Compute Trust-region Coefficient
         quu_reg, trqp_status, _ = trustregion_quadprog(quu,qu,Δ_trust_region)
         if trqp_status != :optimal
-            is_success = false
-            return is_success, expected_reduction, dv, α_all, β_all, γ_all, Δλ
+            status = :backward_failure
+            return status, expected_reduction, dv, α_all, β_all, γ_all, Δλ
         end
 
         # Compute Inverse
@@ -76,9 +76,9 @@ function backward_sweep(prob,model_quadprog,x_all,u_all,t_all,p,λ,Δx_all,df,dl
         results = OSQP.solve!(model_quadprog)
         
         if results.info.status != :Solved
-            # is_success = false
+            # status = :backward_failure
             @warn "OSQP solver failed to solve QP problem at k = "*string(k)*" with status :"*string(results.info.status)
-            # return is_success, expected_reduction, dv, α_all, β_all, γ_all, Δλ
+            # return status, expected_reduction, dv, α_all, β_all, γ_all, Δλ
         end
 
         # Identification of Active Constraints
@@ -124,13 +124,13 @@ function backward_sweep(prob,model_quadprog,x_all,u_all,t_all,p,λ,Δx_all,df,dl
     end
 
     # Update Lagrange (Calculate Δλ)
-    if is_success
+    if status == :backward_success
         qλ = dv.dλ[:,1]
         qλλ = dv.dλλ[:,:,1]
         qλλ = 0.5*(qλλ + qλλ')
         qλλ_reg, trqp_status, Δλ = trustregion_quadprog(-qλλ,-qλ,Δ_trust_region*prob.kwargs.trust_region_scaling_for_λ)
         if trqp_status != :optimal
-            is_success = false
+            status = :backward_failure
             Δλ = zeros(prob.nλ)
         end
 
@@ -140,5 +140,5 @@ function backward_sweep(prob,model_quadprog,x_all,u_all,t_all,p,λ,Δx_all,df,dl
         expected_reduction[:,end] = [qλ'*Δλ; 0.5*Δλ'*qλλ*Δλ]
     end
 
-    return is_success, expected_reduction, dv, α_all, β_all, γ_all, Δλ 
+    return status, expected_reduction, dv, α_all, β_all, γ_all, Δλ 
 end
