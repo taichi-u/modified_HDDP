@@ -102,7 +102,7 @@ struct HDDP{K}
             nₓ_,
             nᵤ_,
             nₚ_,
-            1,            #= n_g =#
+            2,            #= n_g =#
             n_λ_,
             n_stage_,
             1,            #= m_phase_ =#
@@ -129,8 +129,8 @@ function solve(prob::HDDP; kwargs...)
 
     # Merge keyword argments
     defaults = (;
-        max_major_iter=100, # maximum major iterations
-        max_minor_iter=100, # maximum minor iterations
+        max_major_iter=10, # maximum major iterations
+        max_minor_iter=10, # maximum minor iterations
         reltol=1.0e-10, # Relative Tolerance
         abstol=1.0e-10, # Absolute Tolerance
         is_silent=false, # Silent mode

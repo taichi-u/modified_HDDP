@@ -37,12 +37,12 @@ Stage Cost Function of Double Integrator Problem
 1.000000499999875
 ```
 """
-function stage_cost_func(x_all,u_all,t_all,p;cu = 1.0, eps=1.0e-3)
+function stage_cost_func(x_all,u_all,t_all,p;cu = 1.0, eps=1.0e-6)
     l = cu * sqrt.(u_all.^2 .+ eps)
     return l
 end
 
-function stage_cost_func_diff(x_all,u_all,t_all,p,dl;cu = 1.0, eps=1.0e-3)
+function stage_cost_func_diff(x_all,u_all,t_all,p,dl;cu = 1.0, eps=1.0e-6)
     # Pre calculation
     u_norm = sqrt.(u_all.^2 .+ eps)
 
@@ -86,7 +86,7 @@ end
 
 function phase_cost_func_diff(xf,p,dϕ;cxf = [1.0e1, 1.0e1], xf_target =[0.0, 0.0])
     dϕ.dx = 2.0*cxf .* (xf - xf_target)
-    dϕ.dxx = diagm(cxf)
+    dϕ.dxx = 2.0*diagm(cxf)
     return dϕ
 end
 
@@ -178,16 +178,29 @@ Stage Constraint Function of Double Integrator Problem
 ```
 """
 function stage_constraint_func(x_all,u_all,t_all,p; u_ub = 1.0)
-    g_all = u_all.^2 .- u_ub^2
+    g_all = vcat(u_all .- u_ub, -u_all .- u_ub)
     return g_all
 end
 
 function stage_constraint_func_diff(x_all,u_all,t_all,p,dg; a_mat=[1.0 0.15; 0.0 1.0], b_mat=[0; 0.25])
     dg.dx .= 0.0
-    dg.du[1,1,:] .= 2.0 * u_all[1,:]
+    dg.du[1,1,:] .= 1.0
+    dg.du[2,1,:] .= -1.0
     dg.dp .= 0.0
     return dg
 end
+
+# function stage_constraint_func(x_all,u_all,t_all,p; u_ub = 1.0)
+#     g_all = u_all.^2 .- u_ub^2
+#     return g_all
+# end
+
+# function stage_constraint_func_diff(x_all,u_all,t_all,p,dg; a_mat=[1.0 0.15; 0.0 1.0], b_mat=[0; 0.25])
+#     dg.dx .= 0.0
+#     dg.du[1,1,:] .= 2.0 * u_all[1,:]
+#     dg.dp .= 0.0
+#     return dg
+# end
 
 """ 
 Phase Constraint Function

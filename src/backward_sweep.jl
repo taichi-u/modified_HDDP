@@ -76,9 +76,9 @@ function backward_sweep(prob,model_quadprog,x_all,u_all,t_all,p,λ,Δx_all,df,dl
         results = OSQP.solve!(model_quadprog)
         
         if results.info.status != :Solved
-            is_success = false
+            # is_success = false
             @warn "OSQP solver failed to solve QP problem at k = "*string(k)*" with status :"*string(results.info.status)
-            return is_success, expected_reduction, dv, α_all, β_all, γ_all, Δλ
+            # return is_success, expected_reduction, dv, α_all, β_all, γ_all, Δλ
         end
 
         # Identification of Active Constraints

@@ -96,6 +96,7 @@ function trustregion_quadprog(h_mat,g,Δ;kwargs...)
                         break
                     end
                     s = -(h_mat + λ * Matrix{Float64}(I, n, n)) \ g
+
                     count += 1
                     if count > kwargs.max_iter
                         @warn "function trustregion_quadprog(): Maximum iteration reached."
