@@ -216,6 +216,8 @@ function solve(prob::HDDP; kwargs...)
 
         # Step 4: Forward-sweep and trust-region update
         if flag_backward_success
+            hddp_status = :backward_success
+
             @tensor u_all_new_temp[i,k] := u_all[i,k] + α_all[i,k] + γ_all[i,j,k] * Δλ[j]
             x_all_new, u_all_new, l_cost_all_new, ϕ_cost_new, ψ_constr_new = forward_sweep_propagate(prob, x_all, u_all_new_temp, #=t_all=# NaN,prob.p, α_all, β_all, Δ_trust_region, x_all_new, u_all_new, l_cost_all_new)
             ΔJ_actual = sum(l_cost_all_new) + ϕ_cost_new + (λ + Δλ)'*ψ_constr_new  - sum(l_cost_all) - ϕ_cost - λ'*ψ_constr
@@ -257,7 +259,7 @@ function solve(prob::HDDP; kwargs...)
 
             # Print Status
             if !kwargs_.is_silent
-                @printf("| %6d | %s | %.2e | %.3e | %.3e | %+.2e | %s |\n", iter, "UPDATED", sum(l_cost_all)+ϕ_cost, ΔJ_expexted, ΔJ_actual, log10(Δ_trust_region), "   ")
+                @printf("| %6d | %s | %.2e | %.3e | %.3e | %+.2e | %s |\n", iter, "UPDATED", sum(l_cost_all)+ϕ_cost, ΔJ_expexted, ΔJ_actual, log10(Δ_trust_region), string(hddp_status)[1:3])
             end
             
             # Update Trace
@@ -273,7 +275,7 @@ function solve(prob::HDDP; kwargs...)
 
             # Print Status
             if !kwargs_.is_silent
-                @printf("| %6d | %s | %.2e | %.3e | %.3e | %+.2e | %s |\n", iter, " ☔Oops ", sum(l_cost_all)+ϕ_cost, ΔJ_expexted, ΔJ_actual, log10(Δ_trust_region), "   ")
+                @printf("| %6d | %s | %.2e | %.3e | %.3e | %+.2e | %s |\n", iter, " ☔Oops ", sum(l_cost_all)+ϕ_cost, ΔJ_expexted, ΔJ_actual, log10(Δ_trust_region), string(hddp_status)[1:3])
             end
             
             # Update Trace
