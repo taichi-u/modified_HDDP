@@ -179,8 +179,8 @@ function solve(prob::HDDP; kwargs...)
         end
 
         # Step 2: Backward sweep = Compute optimal control law and cost-to-go function
-        expected_ΔJ, dv, α_all, β_all, γ_all, Δλ = backward_sweep(prob,x_all,u_all,#=t_all=# NaN,prob.p,λ,df,dl,dϕ,dg,dψ,Δ_trust_region,expected_ΔJ,dv,α_all,β_all,γ_all,Δλ)
-
+        is_success, expected_ΔJ, dv, α_all, β_all, γ_all, Δλ = backward_sweep(prob,x_all,u_all,#=t_all=# NaN,prob.p,λ,df,dl,dϕ,dg,dψ,Δ_trust_region,expected_ΔJ,dv,α_all,β_all,γ_all,Δλ)
+        
         # Step 3: Convergence test
         if is_converged
             break

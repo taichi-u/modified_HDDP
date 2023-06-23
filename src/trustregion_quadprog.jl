@@ -35,7 +35,7 @@ function trustregion_quadprog(h_mat,g,Δ;kwargs...)
 
         if !issuccess(chol)
             # Step 1
-            eig_set = eig(h_mat)
+            eig_set = eigen(h_mat)
             λ = -minimum(eig_set.values) * (1.0 + kwargs.λ₁⁺)
             # Step 2
             chol = cholesky(h_mat + λ * Matrix{Float64}(I, n, n))
@@ -58,7 +58,7 @@ function trustregion_quadprog(h_mat,g,Δ;kwargs...)
                 else
                     # Step 3b
                     # Compute an eigenvector u1 corresponding to λ1
-                    eig_set = eig(h_mat)
+                    eig_set = eigen(h_mat)
                     eig_min, ind = findmin(eig_set.values)
                     λ = -eig_min
                     u1 = eig_set.vectors[:, ind]

@@ -1,4 +1,6 @@
 using TensorOperations
+using LinearAlgebra
+
 """
     xnew,unew,cnew,sigmanew = backward_sweep(traj_new, x0,u,x,α,f,costfun,lims,diff)
 # Arguments
@@ -7,7 +9,7 @@ using TensorOperations
 - f: forward dynamics `x(k+1)  = f(x(k), u(k), k)`
 - `cnew = costfun(xnew, unew)`
 """
-function backward_sweep(prob,x_all,u_all,t_all,p,λ,df,dl,dϕ,dg,dψ,Δ_trust_region,expected_ΔJ,dv,α_all,β_all,γ_all,Δλ)
+function backward_sweep(prob,x_all,u_all,t_all,   p,λ,df,dl,dϕ,dg,dψ,Δ_trust_region,expected_ΔJ,dv,α_all,β_all,γ_all,Δλ)
     # Initialization
     expected_ΔJ .= 0.0
     dv.dx .= 0.0
@@ -48,14 +50,14 @@ function backward_sweep(prob,x_all,u_all,t_all,p,λ,df,dl,dϕ,dg,dψ,Δ_trust_re
         Qλλ = 0.5*(Qλλ + Qλλ')
 
         # Compute Trust-region Coefficient
-        Quu_reg, trqp_info = trustregion_quadprog(Quu,qu,Δ_trust_region)
-        if trqp_info.status != :optimal
+        Quu_reg, trqp_status = trustregion_quadprog(Quu,qu,Δ_trust_region)
+        if trqp_status != :optimal
             is_success = false
             return is_success, expected_ΔJ, dv, α_all, β_all, γ_all, Δλ
         end
 
         # Compute Inverse
-        eig_set = eig(Quu_reg)
+        eig_set = eigen(Quu_reg)
         s2 = eig_set.values
         s2_inv = 1.0 ./ s2
         s2_inv[s2.<prob.kwargs.ϵ_svd_trust_region] .= 0.0
@@ -65,5 +67,6 @@ function backward_sweep(prob,x_all,u_all,t_all,p,λ,df,dl,dϕ,dg,dψ,Δ_trust_re
 
     end
 
+    is_success = true
     return is_success, expected_ΔJ, dv, α_all, β_all, γ_all, Δλ 
 end
