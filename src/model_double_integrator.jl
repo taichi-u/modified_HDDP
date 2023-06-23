@@ -178,7 +178,7 @@ Stage Constraint Function of Double Integrator Problem
 ```
 """
 function stage_constraint_func(x_all,u_all,t_all,p; u_ub = 1.0)
-    g_all = u_all[1,:].^2 .- u_ub^2
+    g_all = u_all.^2 .- u_ub^2
     return g_all
 end
 

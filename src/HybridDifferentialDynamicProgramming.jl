@@ -1,6 +1,7 @@
 module HybridDifferentialDynamicProgramming
 using ValueHistories
 using Printf
+using OSQP
 
 export HDDP
 export solve
@@ -67,6 +68,8 @@ struct HDDP{K}
             Δ_trust_region_ini=1.0e-2, # Initial value of trust region radius
             ν_trust_region_scaling=1.0e+1, # Scaling parameter of trust-region raduis
             ϵ_svd_trust_region=1.0e-8, # Tolerance to compute inverse in trust region computation (p.26, Eq.(39) of HDDP paper)
+            quadprog_near_zero_s=1.0e-20, # Near zero value smaller (quadprog)
+            quadprog_near_zero_l=1.0e-15, # Near zero value larger (quadprog)
             safe_guard_param_1=1.0e+1, # Safe guarding parameter 1
             safe_guard_param_2=1.0e+3, # Safe guarding parameter 2
         )
@@ -157,7 +160,10 @@ function solve(prob::HDDP; kwargs...)
     
     is_converged = false # Convergence flag
     is_updated = true # Update flag
+    is_success = false # Success flag
     Δ_trust_region = prob.kwargs.Δ_trust_region_ini # Trust region radius
+
+    model_quadprog = OSQP.Model() # Quadratic Programming Model
 
     # Step 0: Forward sweep propagate trajectory
     x_all, u_all, l_cost_all, ϕ_cost, ψ_constr = forward_sweep_propagate(prob, x_all, u_all, #=t_all=# NaN,prob.p, α_all, β_all, Δ_trust_region, x_all_new, u_all_new, l_cost_all_new)
@@ -179,7 +185,7 @@ function solve(prob::HDDP; kwargs...)
         end
 
         # Step 2: Backward sweep = Compute optimal control law and cost-to-go function
-        is_success, expected_ΔJ, dv, α_all, β_all, γ_all, Δλ = backward_sweep(prob,x_all,u_all,#=t_all=# NaN,prob.p,λ,df,dl,dϕ,dg,dψ,Δ_trust_region,expected_ΔJ,dv,α_all,β_all,γ_all,Δλ)
+        is_success, expected_ΔJ, dv, α_all, β_all, γ_all, Δλ = backward_sweep(prob,model_quadprog,x_all,u_all,#=t_all=# NaN,prob.p,λ,df,dl,dϕ,dg,dψ,Δ_trust_region,expected_ΔJ,dv,α_all,β_all,γ_all,Δλ)
         
         # Step 3: Convergence test
         if is_converged
