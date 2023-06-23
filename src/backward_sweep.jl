@@ -14,6 +14,7 @@ using OSQP
 """
 function backward_sweep(prob,model_quadprog,x_all,u_all,t_all,p,λ,Δx_all,df,dl,dϕ,dg,dψ,Δ_trust_region,expected_reduction,dv,α_all,β_all,γ_all,Δλ)
     # Initialization
+    is_success = true
     expected_reduction .= 0.0
     dv.dx .= 0.0
     dv.dλ .= 0.0
@@ -74,12 +75,10 @@ function backward_sweep(prob,model_quadprog,x_all,u_all,t_all,p,λ,Δx_all,df,dl
         OSQP.setup!(model_quadprog; P=qp_pmat, q=qp_qvec, A=qp_amat, u=qp_ub, verbose=prob.kwargs.quadprog_verbose)
         results = OSQP.solve!(model_quadprog)
         
-        if results.info.status != :solved
+        if results.info.status != :Solved
             is_success = false
             @warn "OSQP solver failed to solve QP problem at k = "*string(k)*" with status :"*string(results.info.status)
             return is_success, expected_reduction, dv, α_all, β_all, γ_all, Δλ
-        else
-            is_success = true
         end
 
         # Identification of Active Constraints
@@ -92,8 +91,8 @@ function backward_sweep(prob,model_quadprog,x_all,u_all,t_all,p,λ,Δx_all,df,dl
         if sum(ind)>0
             # There is active constraint
             g_mat_ = ((dgdu_active*(quu_inv*dgdu_active'))\dgdu_active)*quu_inv
-            k_mat_ = quu_inv*(Matrix{Float64}(prob.m,prob.m) - dgdu_active'*g_mat_)
-            α_k = -k_mat_*qu - g_mat_'*g_active*(Δ_trust_region/maximum(Δ_trust_region, norm(g_mat_'*g_active)))
+            k_mat_ = quu_inv*(Matrix{Float64}(I,prob.nᵤ,prob.nᵤ) - dgdu_active'*g_mat_)
+            α_k = -k_mat_*qu - g_mat_'*g_active*(Δ_trust_region/maximum([Δ_trust_region, norm(g_mat_'*g_active)]))
             β_k = -k_mat_*qxu' - g_mat_'*dgdx_active
             γ_k = -k_mat_*quλ'
         else
@@ -104,7 +103,7 @@ function backward_sweep(prob,model_quadprog,x_all,u_all,t_all,p,λ,Δx_all,df,dl
         end
     
         # Substitute Control Law
-        β_k = prob.kwargs.safe_guard_param_1 * norm(α_k + prob.kwargs.near_zero_s) / maximum(prob.kwargs.safe_guard_param_1*norm(α_k + prob.kwargs.near_zero_s), norm(β_k*Δx_all[:,k])) * β_k # Lantoine et al. 2012, Part 2, Eq.(8)
+        β_k = prob.kwargs.safe_guard_param_1 * norm(α_k + prob.kwargs.near_zero_s) / maximum([prob.kwargs.safe_guard_param_1*norm(α_k + prob.kwargs.near_zero_s), norm(β_k*Δx_all[:,k])]) * β_k # Lantoine et al. 2012, Part 2, Eq.(8)
         α_all[:,k] = α_k
         β_all[:,:,k] = β_k
         γ_all[:,:,k] = γ_k
