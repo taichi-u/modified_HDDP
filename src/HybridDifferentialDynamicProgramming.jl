@@ -68,8 +68,8 @@ struct HDDP{K}
             Δ_trust_region_ini=1.0e-2, # Initial value of trust region radius
             ν_trust_region_scaling=1.0e+1, # Scaling parameter of trust-region raduis
             ϵ_svd_trust_region=1.0e-8, # Tolerance to compute inverse in trust region computation (p.26, Eq.(39) of HDDP paper)
-            quadprog_near_zero_s=1.0e-20, # Near zero value smaller (quadprog)
-            quadprog_near_zero_l=1.0e-15, # Near zero value larger (quadprog)
+            near_zero_s=1.0e-20, # Near zero value smaller (quadprog)
+            near_zero_l=1.0e-15, # Near zero value larger (quadprog)
             safe_guard_param_1=1.0e+1, # Safe guarding parameter 1
             safe_guard_param_2=1.0e+3, # Safe guarding parameter 2
         )
@@ -139,6 +139,7 @@ function solve(prob::HDDP; kwargs...)
     x_all = zeros(prob.nₓ, prob.n_stage + 1) # State trajectory
     x_all[:,1] = prob.x0 # Initial state
     x_all_new = zeros(prob.nₓ, prob.n_stage + 1) # New state trajectory
+    Δx_all = zeros(prob.nₓ, prob.n_stage + 1) # Change in state trajectory
     u_all = prob.u_all # Control along trajectory
     u_all_new = zeros(prob.nᵤ, prob.n_stage) # New control along trajectory
     λ = prob.λ # Lagrange multiplier
@@ -185,7 +186,7 @@ function solve(prob::HDDP; kwargs...)
         end
 
         # Step 2: Backward sweep = Compute optimal control law and cost-to-go function
-        is_success, expected_ΔJ, dv, α_all, β_all, γ_all, Δλ = backward_sweep(prob,model_quadprog,x_all,u_all,#=t_all=# NaN,prob.p,λ,df,dl,dϕ,dg,dψ,Δ_trust_region,expected_ΔJ,dv,α_all,β_all,γ_all,Δλ)
+        is_success, expected_ΔJ, dv, α_all, β_all, γ_all, Δλ = backward_sweep(prob,model_quadprog,x_all,u_all,#=t_all=# NaN,prob.p,λ,Δx_all,df,dl,dϕ,dg,dψ,Δ_trust_region,expected_ΔJ,dv,α_all,β_all,γ_all,Δλ)
         
         # Step 3: Convergence test
         if is_converged

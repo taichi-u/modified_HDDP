@@ -12,7 +12,7 @@ using OSQP
 - f: forward dynamics `x(k+1)  = f(x(k), u(k), k)`
 - `cnew = costfun(xnew, unew)`
 """
-function backward_sweep(prob,model_quadprog,x_all,u_all,t_all,p,λ,df,dl,dϕ,dg,dψ,Δ_trust_region,expected_ΔJ,dv,α_all,β_all,γ_all,Δλ)
+function backward_sweep(prob,model_quadprog,x_all,u_all,t_all,p,λ,Δx_all,df,dl,dϕ,dg,dψ,Δ_trust_region,expected_ΔJ,dv,α_all,β_all,γ_all,Δλ)
     # Initialization
     expected_ΔJ .= 0.0
     dv.dx .= 0.0
@@ -69,7 +69,7 @@ function backward_sweep(prob,model_quadprog,x_all,u_all,t_all,p,λ,df,dl,dϕ,dg,
         # Calculate Quadratic Programming to Search Active Constraints
         qp_pmat = sparse(quu_reg)
         qp_qvec = qu
-        qp_amat = sparse(dg.du[:,:,k].+prob.kwargs.quadprog_near_zero_s)
+        qp_amat = sparse(dg.du[:,:,k].+prob.kwargs.near_zero_s)
         qp_ub = -g[:,k]
         OSQP.setup!(model_quadprog; P=qp_pmat, q=qp_qvec, A=qp_amat, u=qp_ub, verbose=true)
         results = OSQP.solve!(model_quadprog)
@@ -81,7 +81,7 @@ function backward_sweep(prob,model_quadprog,x_all,u_all,t_all,p,λ,df,dl,dϕ,dg,
         end
 
         # Identification of Active Constraints
-        ind = results.y .> prob.kwargs.quadprog_near_zero_l
+        ind = results.y .> prob.kwargs.near_zero_l
         g_active = g[ind,k]
         dgdx_active = dg.dx[ind,:,k]
         dgdu_active = dg.du[ind,:,k]
@@ -100,6 +100,12 @@ function backward_sweep(prob,model_quadprog,x_all,u_all,t_all,p,λ,df,dl,dϕ,dg,
             β_k = -quu_inv*qxu'
             γ_k = -quu_inv*quλ'
         end
+    
+        # Substitute Control Law
+        β_k = prob.kwargs.safe_guard_param_1 * norm(α_k + prob.kwargs.near_zero_s) / maximum(prob.kwargs.safe_guard_param_1*norm(α_k + prob.kwargs.near_zero_s), norm(β_k*Δx_all[:,k])) * β_k # Lantoine et al. 2012, Part 2, Eq.(8)
+        α_all[:,k] = α_k
+        β_all[:,:,k] = β_k
+        γ_all[:,:,k] = γ_k
 
     end
 
