@@ -129,8 +129,8 @@ function solve(prob::HDDP; kwargs...)
 
     # Merge keyword argments
     defaults = (;
-        max_major_iter=10, # maximum major iterations
-        max_minor_iter=10, # maximum minor iterations
+        max_major_iter=300, # maximum major iterations
+        max_minor_iter=300, # maximum minor iterations
         reltol=1.0e-10, # Relative Tolerance
         abstol=1.0e-10, # Absolute Tolerance
         is_silent=false, # Silent mode
@@ -150,7 +150,7 @@ function solve(prob::HDDP; kwargs...)
     x_all_new = zeros(prob.nₓ, prob.n_stage + 1) # New state trajectory
     Δx_all = zeros(prob.nₓ, prob.n_stage + 1) # Change in state trajectory
     u_all = prob.u_all # Control along trajectory
-    u_all_new = zeros(prob.nᵤ, prob.n_stage) # New control along trajectory
+    u_all_new = copy(u_all) # New control along trajectory
     λ = prob.λ # Lagrange multiplier
     Δλ = zeros(prob.n_λ) # Change in Lagrange multiplier
 
@@ -178,7 +178,7 @@ function solve(prob::HDDP; kwargs...)
     model_quadprog = OSQP.Model() # Quadratic Programming Model
 
     # Step 0: Forward sweep propagate trajectory
-    x_all_new, u_all_new, l_cost_all_new, ϕ_cost, ψ_constr = forward_sweep_propagate(prob, x_all, u_all, #=t_all=# NaN,prob.p, α_all, β_all, Δ_trust_region, x_all_new, u_all_new, l_cost_all_new)
+    x_all_new, u_all_new, l_cost_all_new, ϕ_cost, ψ_constr = forward_sweep_propagate(prob, x_all, u_all, #=t_all=# NaN,prob.p, β_all, Δ_trust_region, x_all_new, u_all_new, l_cost_all_new)
     x_all .= x_all_new
     u_all .= u_all_new
     l_cost_all .= l_cost_all_new
@@ -218,8 +218,8 @@ function solve(prob::HDDP; kwargs...)
         if flag_backward_success
             hddp_status = :backward_success
 
-            @tensor u_all_new_temp[i,k] := u_all[i,k] + α_all[i,k] + γ_all[i,j,k] * Δλ[j]
-            x_all_new, u_all_new, l_cost_all_new, ϕ_cost_new, ψ_constr_new = forward_sweep_propagate(prob, x_all, u_all_new_temp, #=t_all=# NaN,prob.p, α_all, β_all, Δ_trust_region, x_all_new, u_all_new, l_cost_all_new)
+            @tensor u_all_new[i,k] = u_all[i,k] + α_all[i,k] + γ_all[i,j,k] * Δλ[j]
+            x_all_new, u_all_new, l_cost_all_new, ϕ_cost_new, ψ_constr_new = forward_sweep_propagate(prob, x_all, u_all, #=t_all=# NaN,prob.p, β_all, Δ_trust_region, x_all_new, u_all_new, l_cost_all_new)
             ΔJ_actual = sum(l_cost_all_new) + ϕ_cost_new + (λ + Δλ)'*ψ_constr_new  - sum(l_cost_all) - ϕ_cost - λ'*ψ_constr
             ρ_rate = ΔJ_actual / ΔJ_expexted
 

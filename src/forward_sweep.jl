@@ -15,14 +15,14 @@ Forward Sweep Propagation (without Computaion of Derivatives)
 - `u_all_new`: Updated all control vectors along trajectory.
 - `l_cost_all_new`: Updated all cost vectors along trajectory.
 """
-function forward_sweep_propagate(prob, x_all, u_all, t_all, p, α_all, β_all, Δ_trust_region, x_all_new, u_all_new, l_cost_all_new) # Without reference trajectory
+function forward_sweep_propagate(prob, x_all, u_all, t_all, p, β_all, Δ_trust_region, x_all_new, u_all_new, l_cost_all_new) # Without reference trajectory
     # println("Forward Sweep Called!!")
     x_all_new .= 0.0
     x_all_new[:,1] = prob.x0
 
     for k = 1:prob.n_stage
         dx = x_all_new[:,k] - x_all[:,k] # Difference between new and old state
-        du = α_all[:,k] - β_all[:,:,k]*dx # Difference between new and old control
+        du = (u_all_new[:,k] + β_all[:,:,k]*dx) - u_all[:,k] # Difference between new and old control
 
         u_all_new[:,k] = u_all[:,k] + prob.kwargs.safe_guard_param_2*Δ_trust_region/max(prob.kwargs.safe_guard_param_2*Δ_trust_region, norm(du)) * du # New control
 
