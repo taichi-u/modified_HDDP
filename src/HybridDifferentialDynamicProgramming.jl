@@ -2,6 +2,7 @@ module HybridDifferentialDynamicProgramming
 using ValueHistories
 using Printf
 using OSQP
+using TensorOperations
 
 export HDDP
 export solve
@@ -66,12 +67,19 @@ struct HDDP{K}
         # Merge keyword argments
         defaults = (;
             Δ_trust_region_ini=1.0e-2, # Initial value of trust region radius
+            Δ_trust_region_max=1.0e+1, # Maximum value of trust region radius
+            Δ_trust_region_min=1.0e-8, # Minimum value of trust region radius
             trust_region_scaling_for_λ=1.0e+1, # Scaling parameter of trust-region raduis for λ
+            trust_region_ϵ1 = 1.0e-2, # Tolerance of trust region (p.34, Eq.(56) of HDDP paper)
+            trust_region_ϵ2 = 1.0e-1, # Tolerance of trust region (p.34, Eq.(56) of HDDP paper)
+            trust_region_κ = 0.25, # Trust region parameter (p.34, Eq.(56) of HDDP paper)
             ϵ_svd_trust_region=1.0e-8, # Tolerance to compute inverse in trust region computation (p.26, Eq.(39) of HDDP paper)
             near_zero_s=1.0e-20, # Near zero value smaller (quadprog)
             near_zero_l=1.0e-15, # Near zero value larger (quadprog)
             safe_guard_param_1=1.0e+1, # Safe guarding parameter 1
             safe_guard_param_2=1.0e+3, # Safe guarding parameter 2
+            tol_optimal=1.0e-10, # Tolerance of optimality
+            # tol_feasible=1.0e-10, # Tolerance of feasibility
             quadprog_verbose=false, # Verbose mode of quadprog (print output)
         )
         kwargs_ = merge(defaults, kwargs)
@@ -146,7 +154,7 @@ function solve(prob::HDDP; kwargs...)
     λ = prob.λ # Lagrange multiplier
     Δλ = zeros(prob.n_λ) # Change in Lagrange multiplier
 
-    expected_ΔJ = zeros(prob.n_stage, 2)
+    expected_reduction = zeros(2, prob.n_stage)
     α_all = zeros(prob.nᵤ, prob.n_stage) # Open loop control policy
     β_all = zeros(prob.nᵤ, prob.nₓ, prob.n_stage) # Linear closed loop control policy
     γ_all = zeros(prob.nᵤ, prob.n_λ, prob.n_stage) # Closed loop term to phase constraints
@@ -162,13 +170,18 @@ function solve(prob::HDDP; kwargs...)
     
     is_converged = false # Convergence flag
     is_updated = true # Update flag
-    is_success = false # Success flag
+    flag_backward_success = false # Success flag
+    flag_forward_success = false # Success flag
+    hddp_status = :initial # HDDP initial status
     Δ_trust_region = prob.kwargs.Δ_trust_region_ini # Trust region radius
 
     model_quadprog = OSQP.Model() # Quadratic Programming Model
 
     # Step 0: Forward sweep propagate trajectory
-    x_all, u_all, l_cost_all, ϕ_cost, ψ_constr = forward_sweep_propagate(prob, x_all, u_all, #=t_all=# NaN,prob.p, α_all, β_all, Δ_trust_region, x_all_new, u_all_new, l_cost_all_new)
+    x_all_new, u_all_new, l_cost_all_new, ϕ_cost, ψ_constr = forward_sweep_propagate(prob, x_all, u_all, #=t_all=# NaN,prob.p, α_all, β_all, Δ_trust_region, x_all_new, u_all_new, l_cost_all_new)
+    x_all .= x_all_new
+    u_all .= u_all_new
+    l_cost_all .= l_cost_all_new
 
     for iter = 1:kwargs_.max_minor_iter
 
@@ -187,16 +200,44 @@ function solve(prob::HDDP; kwargs...)
         end
 
         # Step 2: Backward sweep = Compute optimal control law and cost-to-go function
-        is_success, expected_ΔJ, dv, α_all, β_all, γ_all, Δλ = backward_sweep(prob,model_quadprog,x_all,u_all,#=t_all=# NaN,prob.p,λ,Δx_all,df,dl,dϕ,dg,dψ,Δ_trust_region,expected_ΔJ,dv,α_all,β_all,γ_all,Δλ)
+        flag_backward_success, expected_reduction, dv, α_all, β_all, γ_all, Δλ = backward_sweep(prob,model_quadprog,x_all,u_all,#=t_all=# NaN,prob.p,λ,Δx_all,df,dl,dϕ,dg,dψ,Δ_trust_region,expected_reduction,dv,α_all,β_all,γ_all,Δλ)
         
         # Step 3: Convergence test
-        if is_converged
+        ΔJ_expexted = sum(expected_reduction[1,:] + expected_reduction[2,:])
+        if abs(ΔJ_expexted) < kwargs_.prob.tol_optimal && flag_backward_success
+            hddp_status = :solved
             break
         else
+            # PsUpdate
+            # staticOptimzied
         end
 
         # Step 4: Forward-sweep and trust-region update
-        # x_all, u_all, l_cost_all, ϕ_cost, ψ_constr = forward_sweep_propagate(prob, x_all, u_all, α_all, β_all, prob.p, Δ_trust_region, x_all_new, u_all_new, l_cost_all_new)
+        if flag_backward_success
+            @tensor u_all_new_temp[i,k] := u_all[i,k] + α_all[i,k] + γ_all[i,j,k] * Δλ[j]
+            x_all_new, u_all_new, l_cost_all_new, ϕ_cost_new, ψ_constr_new = forward_sweep_propagate(prob, x_all, u_all_new_temp, #=t_all=# NaN,prob.p, α_all, β_all, Δ_trust_region, x_all_new, u_all_new, l_cost_all_new)
+            ΔJ_actual = sum(l_cost_all_new) + ϕ_cost_new + (λ + Δλ)'*ψ_constr_new  - sum(l_cost_all) - ϕ_cost - λ'*ψ_constr
+            ρ_rate = ΔJ_actual / ΔJ_expexted
+
+            # Trust Region Update
+            if (ρ_rate >= 1.0 - prob.kwargs.trust_region_ϵ1) # && (ρ_rate <= 1.0 + prob.kwargs.trust_region_ϵ1)
+                Δ_trust_region = minimum((1.0+prob.kwargs.trust_region_κ)*Δ_trust_region, prob.kwargs.Δ_trust_region_max)
+                flag_forward_success = true
+            end
+        end
+
+        if (ρ_rate >= 1.0 - prob.kwargs.trust_region_ϵ2) # && (ρ_rate <= 1.0 + prob.kwargs.trust_region_ϵ2)
+            flag_forward_success = true
+        else
+            flag_forward_success = false
+        end
+        
+        # Check the trust region radius
+        if Δ_trust_region <= prob.kwargs.Δ_trust_region_min
+            hddp_status = :trust_region_failed
+            @warn "Trust region radius is too small (Δ_trust_region = "*string(Δ_trust_region)*")"
+            break
+        end
 
         # Step 5: Accept (or reject) and update reference trajectory, draw graphics
         if !kwargs_.is_silent
