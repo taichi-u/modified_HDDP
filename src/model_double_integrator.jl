@@ -79,12 +79,12 @@ Phase Cost Function of Double Integrator Problem
 20000.0
 ```
 """
-function phase_cost_func(xf,p;cxf = [1.0e4, 1.0e4], xf_target =[0.0, 0.0])
+function phase_cost_func(xf,p;cxf = [1.0e1, 1.0e1], xf_target =[0.0, 0.0])
     ϕ = cxf' * (xf - xf_target).^2
     return ϕ
 end
 
-function phase_cost_func_diff(xf,p,dϕ;cxf = [1.0e4, 1.0e4], xf_target =[0.0, 0.0])
+function phase_cost_func_diff(xf,p,dϕ;cxf = [1.0e1, 1.0e1], xf_target =[0.0, 0.0])
     dϕ.dx = 2.0*cxf .* (xf - xf_target)
     dϕ.dxx = diagm(cxf)
     return dϕ
