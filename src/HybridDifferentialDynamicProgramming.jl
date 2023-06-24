@@ -265,7 +265,7 @@ function solve(prob::HDDP; kwargs...)
             push!(trace, :phase_constraint, iter, sum(ψ_constr))
             push!(trace, :dj_exp, iter, ΔJ_expected)
             push!(trace, :dj_act, iter, ΔJ_actual)
-            push!(trace, :log10_Δ, iter, log10(Δ_trust_region))
+            push!(trace, :trust_region_Δ, iter, Δ_trust_region)
 
         else
             # Change Trust Region Radius
@@ -282,7 +282,7 @@ function solve(prob::HDDP; kwargs...)
             push!(trace, :phase_constraint, iter, sum(ψ_constr))
             push!(trace, :dj_exp, iter, ΔJ_expected)
             push!(trace, :dj_act, iter, ΔJ_actual)
-            push!(trace, :log10_Δ, iter, log10(Δ_trust_region))
+            push!(trace, :trust_region_Δ, iter, Δ_trust_region)
         end
 
 
