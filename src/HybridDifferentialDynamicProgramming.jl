@@ -80,7 +80,7 @@ struct HDDP{K}
             safe_guard_param_1=1.0e+3, # Safe guarding parameter 1
             safe_guard_param_2=1.0e+3, # Safe guarding parameter 2
             tol_optimal=1.0e-10, # Tolerance of optimality
-            # tol_feasible=1.0e-10, # Tolerance of feasibility
+            tol_feasible=1.0e-10, # Tolerance of feasibility
             quadprog_verbose=false, # Verbose mode of quadprog (print output)
         )
         kwargs_ = merge(defaults, kwargs)
@@ -139,9 +139,9 @@ function solve(prob::HDDP; kwargs...)
     kwargs_ = merge(defaults, kwargs)
 
     if !kwargs_.is_silent
-        @printf("============================================================================\n")
-        @printf("           Hybrid Differential Dynamic Programming (HDDP) - Beta            \n")
-        @printf("============================================================================\n")
+        @printf("======================================================================================\n")
+        @printf("               Hybrid Differential Dynamic Programming (HDDP) - v0.0.0                \n")
+        @printf("======================================================================================\n")
     end
 
     # Initialization
@@ -187,9 +187,9 @@ function solve(prob::HDDP; kwargs...)
 
         if !kwargs_.is_silent
             if ((iter-1)%10) == 0
-                @printf("+--------+---------+-----------+------------+------------+-----------+-----+\n")
-                @printf("|  iter  | update  |  cost J   |  exp. ΔJ   |  act. ΔJ   | log10(Δ)  | aux |\n")
-                @printf("+--------+---------+-----------+------------+------------+-----------+-----+\n")
+                @printf("+--------+---------+-----------+-----------+-----------+-----------+-----------+-----+\n")
+                @printf("|  iter  | update  |  cost J   |  exp. ΔJ  |  act. ΔJ  | ψ_constr  | log10(Δ)  | aux |\n")
+                @printf("+--------+---------+-----------+-----------+-----------+-----------+-----------+-----+\n")
             end
         end
 
@@ -204,7 +204,7 @@ function solve(prob::HDDP; kwargs...)
         
         # Step 3: Convergence test
         ΔJ_expected = sum(expected_reduction[1,:] + expected_reduction[2,:])
-        if abs(ΔJ_expected) < prob.kwargs.tol_optimal && hddp_status == :backward_success
+        if abs(ΔJ_expected) < prob.kwargs.tol_optimal && sum(ψ_constr) < prob.kwargs.tol_feasible && hddp_status == :backward_success
             hddp_status = :solved
             break
         else
@@ -256,12 +256,13 @@ function solve(prob::HDDP; kwargs...)
 
             # Print Status
             if !kwargs_.is_silent
-                @printf("| %6d | %s | %+.2e | %+.3e | %+.3e | %+.2e | %s |\n", iter, "UPDATED", sum(l_cost_all)+ϕ_cost, ΔJ_expected, ΔJ_actual, log10(Δ_trust_region), string(hddp_status)[1:3])
+                @printf("| %6d | %s | %+.2e | %+.2e | %+.2e | %+.2e | %+.2e | %s |\n", iter, "UPDATED", sum(l_cost_all)+ϕ_cost, ΔJ_expected, ΔJ_actual, sum(ψ_constr), log10(Δ_trust_region), string(hddp_status)[1:3])
             end
             
             # Update Trace
             push!(trace, :update, iter, true)
             push!(trace, :cost, iter, sum(l_cost_all)+ϕ_cost)
+            push!(trace, :phase_constraint, iter, sum(ψ_constr))
             push!(trace, :dj_exp, iter, ΔJ_expected)
             push!(trace, :dj_act, iter, ΔJ_actual)
             push!(trace, :log10_Δ, iter, log10(Δ_trust_region))
@@ -272,12 +273,13 @@ function solve(prob::HDDP; kwargs...)
 
             # Print Status
             if !kwargs_.is_silent
-                @printf("| %6d | %s | %+.2e | %+.3e | %+.3e | %+.2e | %s |\n", iter, "Oops...", sum(l_cost_all)+ϕ_cost, ΔJ_expected, ΔJ_actual, log10(Δ_trust_region), string(hddp_status)[1:3])
+                @printf("| %6d | %s | %+.2e | %+.2e | %+.2e | %+.2e | %+.2e | %s |\n", iter, "Oops...", sum(l_cost_all)+ϕ_cost, ΔJ_expected, ΔJ_actual, sum(ψ_constr), log10(Δ_trust_region), string(hddp_status)[1:3])
             end
             
             # Update Trace
             push!(trace, :update, iter, false)
             push!(trace, :cost, iter, sum(l_cost_all)+ϕ_cost)
+            push!(trace, :phase_constraint, iter, sum(ψ_constr))
             push!(trace, :dj_exp, iter, ΔJ_expected)
             push!(trace, :dj_act, iter, ΔJ_actual)
             push!(trace, :log10_Δ, iter, log10(Δ_trust_region))
@@ -291,13 +293,15 @@ function solve(prob::HDDP; kwargs...)
         (minutes, seconds) = fldmod(elapsed_time, 60)
         (hours, minutes) = fldmod(minutes, 60)
 
-        @printf("========================================================================\n")
+        @printf("======================================================================================\n")
+        @printf("* HDDP Results\n")
         @printf("- Status: %s\n", string(hddp_status))
         @printf("- Iterations: %6d\n", ValueHistories.length(trace,:cost))
         @printf("- Objective value: %12.7e\n", last(trace,:cost)[2])
+        @printf("- Phase constraints value: %12.7e\n", last(trace,:phase_constraint)[2])
         @printf("- Expected cost reduction: %12.7e\n", last(trace,:dj_exp)[2])
         @printf("- Elapsed time (HH:MM:ss): %02d:%02d:%06.3f\n", hours, minutes, seconds)
-        @printf("========================================================================\n")
+        @printf("======================================================================================\n")
     end
 
     return hddp_status, trace, x_all, u_all, l_cost_all, ϕ_cost, ψ_constr
