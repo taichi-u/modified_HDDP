@@ -3,6 +3,7 @@ using ValueHistories
 using Printf
 using OSQP
 using TensorOperations
+using Dates
 
 export HDDP
 export solve
@@ -138,9 +139,9 @@ function solve(prob::HDDP; kwargs...)
     kwargs_ = merge(defaults, kwargs)
 
     if !kwargs_.is_silent
-        @printf("========================================================================\n")
-        @printf("         Hybrid Differential Dynamic Programming (HDDP) - Beta          \n")
-        @printf("========================================================================\n")
+        @printf("============================================================================\n")
+        @printf("           Hybrid Differential Dynamic Programming (HDDP) - Beta            \n")
+        @printf("============================================================================\n")
     end
 
     # Initialization
@@ -180,7 +181,7 @@ function solve(prob::HDDP; kwargs...)
     u_all .= u_all_new
     l_cost_all .= l_cost_all_new
 
-    for iter = 1:kwargs_.max_minor_iter
+    elapsed_time = @elapsed for iter = 1:kwargs_.max_minor_iter
 
         ΔJ_expected, ΔJ_actual = 1.0e15, 1.0e15
 
@@ -202,8 +203,8 @@ function solve(prob::HDDP; kwargs...)
         hddp_status, expected_reduction, dv, α_all, β_all, γ_all, Δλ = backward_sweep(prob,model_quadprog,x_all,u_all,#=t_all=# NaN,prob.p,λ,Δx_all,df,dl,dϕ,dg,dψ,Δ_trust_region,expected_reduction,dv,α_all,β_all,γ_all,Δλ)
         
         # Step 3: Convergence test
-        ΔJ_expexted = sum(expected_reduction[1,:] + expected_reduction[2,:])
-        if abs(ΔJ_expexted) < prob.kwargs.tol_optimal && hddp_status == :backward_success
+        ΔJ_expected = sum(expected_reduction[1,:] + expected_reduction[2,:])
+        if abs(ΔJ_expected) < prob.kwargs.tol_optimal && hddp_status == :backward_success
             hddp_status = :solved
             break
         else
@@ -217,7 +218,7 @@ function solve(prob::HDDP; kwargs...)
             @tensor u_all_new[i,k] = u_all[i,k] + α_all[i,k] + γ_all[i,j,k] * Δλ[j]
             x_all_new, u_all_new, l_cost_all_new, ϕ_cost_new, ψ_constr_new = forward_sweep_propagate(prob, x_all, u_all, #=t_all=# NaN,prob.p, β_all, Δ_trust_region, x_all_new, u_all_new, l_cost_all_new)
             ΔJ_actual = sum(l_cost_all_new) + ϕ_cost_new + (λ + Δλ)'*ψ_constr_new  - sum(l_cost_all) - ϕ_cost - λ'*ψ_constr
-            ρ_rate = ΔJ_actual / ΔJ_expexted
+            ρ_rate = ΔJ_actual / ΔJ_expected
 
             # Trust Region Update
             if (ρ_rate >= 1.0 - prob.kwargs.trust_region_ϵ1) # && (ρ_rate <= 1.0 + prob.kwargs.trust_region_ϵ1)
@@ -255,13 +256,13 @@ function solve(prob::HDDP; kwargs...)
 
             # Print Status
             if !kwargs_.is_silent
-                @printf("| %6d | %s | %+.2e | %+.3e | %+.3e | %+.2e | %s |\n", iter, "UPDATED", sum(l_cost_all)+ϕ_cost, ΔJ_expexted, ΔJ_actual, log10(Δ_trust_region), string(hddp_status)[1:3])
+                @printf("| %6d | %s | %+.2e | %+.3e | %+.3e | %+.2e | %s |\n", iter, "UPDATED", sum(l_cost_all)+ϕ_cost, ΔJ_expected, ΔJ_actual, log10(Δ_trust_region), string(hddp_status)[1:3])
             end
             
             # Update Trace
             push!(trace, :update, iter, true)
             push!(trace, :cost, iter, sum(l_cost_all)+ϕ_cost)
-            push!(trace, :dj_exp, iter, ΔJ_expexted)
+            push!(trace, :dj_exp, iter, ΔJ_expected)
             push!(trace, :dj_act, iter, ΔJ_actual)
             push!(trace, :log10_Δ, iter, log10(Δ_trust_region))
 
@@ -271,18 +272,32 @@ function solve(prob::HDDP; kwargs...)
 
             # Print Status
             if !kwargs_.is_silent
-                @printf("| %6d | %s | %+.2e | %+.3e | %+.3e | %+.2e | %s |\n", iter, "Oops...", sum(l_cost_all)+ϕ_cost, ΔJ_expexted, ΔJ_actual, log10(Δ_trust_region), string(hddp_status)[1:3])
+                @printf("| %6d | %s | %+.2e | %+.3e | %+.3e | %+.2e | %s |\n", iter, "Oops...", sum(l_cost_all)+ϕ_cost, ΔJ_expected, ΔJ_actual, log10(Δ_trust_region), string(hddp_status)[1:3])
             end
             
             # Update Trace
             push!(trace, :update, iter, false)
             push!(trace, :cost, iter, sum(l_cost_all)+ϕ_cost)
-            push!(trace, :dj_exp, iter, ΔJ_expexted)
+            push!(trace, :dj_exp, iter, ΔJ_expected)
             push!(trace, :dj_act, iter, ΔJ_actual)
             push!(trace, :log10_Δ, iter, log10(Δ_trust_region))
         end
 
 
+    end
+
+    # Print Final Results
+    if !kwargs_.is_silent
+        (minutes, seconds) = fldmod(elapsed_time, 60)
+        (hours, minutes) = fldmod(minutes, 60)
+
+        @printf("========================================================================\n")
+        @printf("- Status: %s\n", string(hddp_status))
+        @printf("- Iterations: %6d\n", ValueHistories.length(trace,:cost))
+        @printf("- Objective value: %12.7e\n", last(trace,:cost)[2])
+        @printf("- Expected cost reduction: %12.7e\n", last(trace,:dj_exp)[2])
+        @printf("- Elapsed time (HH:MM:ss): %02d:%02d:%06.3f\n", hours, minutes, seconds)
+        @printf("========================================================================\n")
     end
 
     return hddp_status, trace, x_all, u_all, l_cost_all, ϕ_cost, ψ_constr
