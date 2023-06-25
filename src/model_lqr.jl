@@ -13,7 +13,7 @@ export phase_constraint_func
 export phase_constraint_func_diff
 
 """ 
-Stage Cost Function of Linear Quadratic Regulator Problem
+Stage Cost Function of Linear-Quadratic Regulator Problem
 
 # Arguments
 - `x_all`: All state vectors along trajectory.
@@ -33,7 +33,7 @@ function stage_cost_func(x_all, u_all, t_all, p; cu=1.0)
 end
 
 """
-Derivatives of Stage Cost Function of Linear Quadratic Regulator Problem
+Derivatives of Stage Cost Function of Linear-Quadratic Regulator Problem
 
 # Arguments
 - `x_all`: All state vectors along trajectory.
@@ -66,7 +66,7 @@ end
 
 
 """
-Phase Cost Function of Linear Quadratic Regulator Problem
+Phase Cost Function of Linear-Quadratic Regulator Problem
 
 # Arguments
 - `xf`: Final state vectors on trajectory.
@@ -85,7 +85,7 @@ function phase_cost_func(xf, p; cxf=[1.0e4, 1.0e4], xf_target=[0.0, 0.0])
 end
 
 """
-Derivatives of Phase Cost Function of Linear Quadratic Regulator Problem
+Derivatives of Phase Cost Function of Linear-Quadratic Regulator Problem
 
 # Arguments
 - `xf`: Final state vectors on trajectory.
@@ -107,7 +107,7 @@ end
 
 
 """
-Dynamics Function of Linear Quadratic Regulator Problem
+Dynamics Function of Linear-Quadratic Regulator Problem
 
 # Arguments
 - `x_all`: All state vectors along trajectory.
@@ -137,7 +137,7 @@ function dynamics_func(x::Array{Float64,1}, u::Array{Float64,1}, t, p; a_mat=[1.
 end
 
 """
-Derivatives of Dynamics Function of Linear Quadratic Regulator Problem
+Derivatives of Dynamics Function of Linear-Quadratic Regulator Problem
 
 # Arguments
 - `x_all`: All state vectors along trajectory.
@@ -172,7 +172,7 @@ end
 
 
 """ 
-Stage Constraint Function of Linear Quadratic Regulator Problem
+Stage Constraint Function of Linear-Quadratic Regulator Problem
 
 # Arguments
 - `x_all`: All state vectors along trajectory.
@@ -193,13 +193,13 @@ Stage Constraint Function of Linear Quadratic Regulator Problem
 ([0.0, 0.0, -1.0], [0.0 0.0; 0.0 0.0; 0.0 0.0], [2.0, 2.0, 0.0])
 ```
 """
-function stage_constraint_func(x_all, u_all, t_all, p; u_ub=5.0)
+function stage_constraint_func(x_all, u_all, t_all, p; u_ub=100.0)
     g_all = vcat(u_all .- u_ub, -u_all .- u_ub)
     return g_all
 end
 
 """
-Derivatives of Stage Constraint Function of Linear Quadratic Regulator Problem
+Derivatives of Stage Constraint Function of Linear-Quadratic Regulator Problem
 
 # Arguments
 - `x_all`: All state vectors along trajectory.
@@ -214,7 +214,7 @@ Derivatives of Stage Constraint Function of Linear Quadratic Regulator Problem
 # Returns
 - `dg`: Derivatives of stage constraint (For output).
 """
-function stage_constraint_func_diff(x_all, u_all, t_all, p, dg; u_ub=5.0)
+function stage_constraint_func_diff(x_all, u_all, t_all, p, dg; u_ub=100.0)
     dg.dx .= 0.0
     dg.du[1, 1, :] .= 1.0
     dg.du[2, 1, :] .= -1.0
