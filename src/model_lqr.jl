@@ -194,7 +194,7 @@ Stage Constraint Function of Linear-Quadratic Regulator Problem
 ```
 """
 function stage_constraint_func(x_all, u_all, t_all, p; u_ub=100.0)
-    g_all = vcat(u_all .- u_ub, -u_all .- u_ub)
+    g_all = u_all .^ 2 .- u_ub
     return g_all
 end
 
@@ -216,8 +216,8 @@ Derivatives of Stage Constraint Function of Linear-Quadratic Regulator Problem
 """
 function stage_constraint_func_diff(x_all, u_all, t_all, p, dg; u_ub=100.0)
     dg.dx .= 0.0
-    dg.du[1, 1, :] .= 1.0
-    dg.du[2, 1, :] .= -1.0
+    dg.du .= 0.0
+    dg.du[1, 1, :] = 2.0 * u_all
     dg.dp .= 0.0
     return dg
 end
