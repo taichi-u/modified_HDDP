@@ -79,7 +79,7 @@ Phase Cost Function of Linear-Quadratic Regulator Problem
 # Returns
 - `ϕ`: Phase cost values.
 """
-function phase_cost_func(xf, p; cxf=[1.0e+4, 1.0e+4], xf_target=[0.0, 0.0])
+function phase_cost_func(xf, p; cxf=[1.0e-1, 1.0e-1], xf_target=[0.0, 0.0])
     ϕ = cxf' * (xf - xf_target) .^ 2
     return ϕ
 end
@@ -99,7 +99,7 @@ Derivatives of Phase Cost Function of Linear-Quadratic Regulator Problem
 # Returns
 - `dϕ`: Derivatives of phase cost (For output).
 """
-function phase_cost_func_diff(xf, p, dϕ; cxf=[1.0e+4, 1.0e+4], xf_target=[0.0, 0.0])
+function phase_cost_func_diff(xf, p, dϕ; cxf=[1.0e-1, 1.0e-1], xf_target=[0.0, 0.0])
     dϕ.dx = 2.0 * cxf .* (xf - xf_target)
     dϕ.dxx = 2.0 * diagm(cxf)
     return dϕ
@@ -193,7 +193,7 @@ Stage Constraint Function of Linear-Quadratic Regulator Problem
 ([0.0, 0.0, -1.0], [0.0 0.0; 0.0 0.0; 0.0 0.0], [2.0, 2.0, 0.0])
 ```
 """
-function stage_constraint_func(x_all, u_all, t_all, p; u_ub=100.0)
+function stage_constraint_func(x_all, u_all, t_all, p; u_ub=0.8)
     g_all = u_all .^ 2 .- u_ub
     return g_all
 end
@@ -214,7 +214,7 @@ Derivatives of Stage Constraint Function of Linear-Quadratic Regulator Problem
 # Returns
 - `dg`: Derivatives of stage constraint (For output).
 """
-function stage_constraint_func_diff(x_all, u_all, t_all, p, dg; u_ub=100.0)
+function stage_constraint_func_diff(x_all, u_all, t_all, p, dg; u_ub=0.8)
     dg.dx .= 0.0
     dg.du .= 0.0
     dg.du[1, 1, :] = 2.0 * u_all
