@@ -1,0 +1,21 @@
+# This is a configration file of multiple shooting trajectory optimization
+title = "Configration file for double integrator problem"
+datetime = 2023-06-25T23:04:09+09:00
+comment = "This sample problem corresponds to used in MATLAB DDP"
+
+# Dynamics Condition
+[dynamics]
+model = "each" # nbp, crtbp, 2bp, or each
+
+
+# ----- Phase 0: Earth Departure -----
+[[phase]]
+objective = "none"
+constraint = { vinf={ bound=[2.483867054517,2.883867054517], inout="out" } }
+bound = { state_node="free", et_node="free", tof_back="FIXED", tof_fwd="free" }
+
+[phase.dynamics]
+model = "nbp" # nbp, crtbp, or 2bp
+list_bodies = [ "Sun" ] # or 10
+flyby = { state="vinf_rsw", body="Custom", ephemeris={ et0=8.492688000000e+8, rv0=[57477381.568669386, 138115858.41080236, 0.0, -27.498534277904344, 11.443608036444166, 0.0], gm=398600.4354360959, re=6378.1366 } } # or 399
+options = { id_center=10, ref_frame="ECLIPJ2000", lsf=1.5e8, tsf=3.1536e7, msf=1.0 } # id_center="Sun"と書けるようにしたい
