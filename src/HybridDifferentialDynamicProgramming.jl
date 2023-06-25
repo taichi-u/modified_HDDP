@@ -120,7 +120,7 @@ struct HDDP{K}
             nₓ_,
             nᵤ_,
             nₚ_,
-            2,            #= n_g =#
+            1,            #= n_g =#
             n_λ_,
             n_stage_,
             1,            #= m_phase_ =#
