@@ -3,19 +3,32 @@ using Logging
 using LinearAlgebra
 """
 Trust Region Quadratic Programming
-Ref: Algorithm 7.3.6 (p.199) in Trust Region Methods (Conn et al., 2000)
 
+# Describtions
    minimize q(s) = g' s + 0.5 s' h_mat s
    subject to ||s||₂ <= Δ
+
+# Reference
+    Algorithm 7.3.6 (p.199) in Trust Region Methods (Conn et al., 2000)
+
+# Arguments
+- `h_mat` : Hessian matrix
+- `g` : gradient vector
+- `Δ` : trust region radius
+
+# Returns
+- `h_mat_mod` : modified Hessian matrix
+- `status` : status of the solution
+- `s` : solution vector
 """
-function trustregion_quadprog(h_mat,g,Δ;kwargs...)
+function trustregion_quadprog(h_mat, g, Δ; kwargs...)
     # Merge keyword argments
     defaults = (;
         κ_easy=1.0e-3, # Value for termination, κ_easy∈(0,1)
-        λ₁⁺ = 1.0e-3, # Value of λ_1^+
+        λ₁⁺=1.0e-3, # Value of λ_1^+
         nearly_zero=1.0e-15, # Value to consider as zero
         λ_max=1.0e+25, # Maximum Value of λ (return status = :max_lambda)
-        max_iter = 1000, # maximum iterations
+        max_iter=1000 # maximum iterations
     )
     kwargs = merge(defaults, kwargs)
 
@@ -41,7 +54,7 @@ function trustregion_quadprog(h_mat,g,Δ;kwargs...)
             chol = cholesky(h_mat + λ * Matrix{Float64}(I, n, n))
         end
         if !issuccess(chol)
-            @warn "function trustregion_quadprog(): Cholesky decomposition fails. (λ = "*string(λ)*", eigen_min = "*string(minimum(eig_set.values))*")"
+            @warn "function trustregion_quadprog(): Cholesky decomposition fails. (λ = " * string(λ) * ", eigen_min = " * string(minimum(eig_set.values)) * ")"
             h_mat_mod = copy(h_mat)
             status = :cholesky_fail
             s = NaN
@@ -67,9 +80,9 @@ function trustregion_quadprog(h_mat,g,Δ;kwargs...)
                     c1 = dot(s, u1)
                     c2 = dot(s, s) - Δ^2
                     if (c1^2 - c2) > 0
-                        α = -c1 + [ sqrt(c1^2 - c2), -sqrt(c1^2 - c2) ]
-                        ind_min = findmin([ dot(g, s+α[1]*u1) + 0.5*dot(s+α[1]*u1, h_mat*(s+α[1]*u1)),
-                                            dot(g, s+α[2]*u1) + 0.5*dot(s+α[2]*u1, h_mat*(s+α[2]*u1)) ])[2]
+                        α = -c1 + [sqrt(c1^2 - c2), -sqrt(c1^2 - c2)]
+                        ind_min = findmin([dot(g, s + α[1] * u1) + 0.5 * dot(s + α[1] * u1, h_mat * (s + α[1] * u1)),
+                            dot(g, s + α[2] * u1) + 0.5 * dot(s + α[2] * u1, h_mat * (s + α[2] * u1))])[2]
                         s = s + α[ind_min] * u1
                     elseif (c1^2 - c2) == 0
                         s = s - c1 * u1
@@ -81,16 +94,16 @@ function trustregion_quadprog(h_mat,g,Δ;kwargs...)
             else
                 # Step 4: Newton's Method
                 count = 0
-                while abs(norm(s)-Δ)>(kwargs.κ_easy*Δ)
+                while abs(norm(s) - Δ) > (kwargs.κ_easy * Δ)
                     # Step 5: Update λ
-                    w = l_mat\s
-                    λ = λ + (norm(s)-Δ)/Δ * (dot(s,s)/dot(w,w))
+                    w = l_mat \ s
+                    λ = λ + (norm(s) - Δ) / Δ * (dot(s, s) / dot(w, w))
 
                     # Step 6: Factorize H + λI
                     chol = cholesky(h_mat + λ * Matrix{Float64}(I, n, n))
                     l_mat = chol.L
                     if !issuccess(chol)
-                        @warn "function trustregion_quadprog(): Cholesky decomposition fails. (λ = "*string(λ)*")"
+                        @warn "function trustregion_quadprog(): Cholesky decomposition fails. (λ = " * string(λ) * ")"
                         h_mat_mod = copy(h_mat)
                         status = :cholesky_fail
                         s = NaN
@@ -109,13 +122,13 @@ function trustregion_quadprog(h_mat,g,Δ;kwargs...)
 
             h_mat_mod = h_mat + λ * Matrix{Float64}(I, n, n)
             if abs(λ) > kwargs.λ_max
-                @warn "function trustregion_quadprog(): λ is too large. (λ = "*string(λ)*")"
+                @warn "function trustregion_quadprog(): λ is too large. (λ = " * string(λ) * ")"
                 status = :max_lambda
             end
         end
     end
 
     status = :optimal
-        
+
     return h_mat_mod, status, s #, λ
 end
