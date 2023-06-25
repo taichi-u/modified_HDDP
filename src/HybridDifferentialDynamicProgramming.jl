@@ -9,10 +9,10 @@ export HDDP
 export solve
 
 include("aux_diff.jl")
-# include("model_double_integrator.jl")
-# using .DoubleIntegrator
-include("model_lqr.jl")
-using .LQR
+include("model_double_integrator.jl")
+using .DoubleIntegrator
+# include("model_lqr.jl")
+# using .LQR
 
 include("forward_sweep.jl")
 include("backward_sweep.jl")
@@ -120,7 +120,7 @@ struct HDDP{K}
             nₓ_,
             nᵤ_,
             nₚ_,
-            1,            #= n_g =#
+            2,            #= n_g =#
             n_λ_,
             n_stage_,
             1,            #= m_phase_ =#
