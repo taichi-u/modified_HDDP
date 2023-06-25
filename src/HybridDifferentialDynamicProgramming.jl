@@ -9,8 +9,10 @@ export HDDP
 export solve
 
 include("aux_diff.jl")
-include("model_double_integrator.jl")
-using .DoubleIntegrator
+# include("model_double_integrator.jl")
+# using .DoubleIntegrator
+include("model_lqr.jl")
+using .LQR
 
 include("forward_sweep.jl")
 include("backward_sweep.jl")

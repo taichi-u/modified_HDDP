@@ -44,14 +44,14 @@ function trustregion_quadprog(h_mat, g, Δ; kwargs...)
         s = NaN
     else
         # Step 1 and 2: Cholesky Decomposition
-        chol = cholesky(h_mat)
+        chol = cholesky(h_mat, check=false)
 
         if !issuccess(chol)
             # Step 1
             eig_set = eigen(h_mat)
             λ = -minimum(eig_set.values) * (1.0 + kwargs.λ₁⁺)
             # Step 2
-            chol = cholesky(h_mat + λ * Matrix{Float64}(I, n, n))
+            chol = cholesky(h_mat + λ * Matrix{Float64}(I, n, n), check=false)
         end
         if !issuccess(chol)
             @warn "function trustregion_quadprog(): Cholesky decomposition fails. (λ = " * string(λ) * ", eigen_min = " * string(minimum(eig_set.values)) * ")"
@@ -100,7 +100,7 @@ function trustregion_quadprog(h_mat, g, Δ; kwargs...)
                     λ = λ + (norm(s) - Δ) / Δ * (dot(s, s) / dot(w, w))
 
                     # Step 6: Factorize H + λI
-                    chol = cholesky(h_mat + λ * Matrix{Float64}(I, n, n))
+                    chol = cholesky(h_mat + λ * Matrix{Float64}(I, n, n), check=false)
                     l_mat = chol.L
                     if !issuccess(chol)
                         @warn "function trustregion_quadprog(): Cholesky decomposition fails. (λ = " * string(λ) * ")"
