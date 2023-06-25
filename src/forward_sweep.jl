@@ -11,9 +11,9 @@ Forward Sweep Propagation (without Computaion of Derivatives)
 - `p`: Static parameters.
 - `β_all`: All linear closed loop control policy along trajectory.
 - `Δ_trust_region`: Trust region radius.
-- `x_all_new`: Updated all state vectors along trajectory.
-- `u_all_new`: Updated all control vectors along trajectory.
-- `l_cost_all_new`: Updated all cost vectors along trajectory.
+- `x_all_new`: Updated all state vectors along trajectory (for output).
+- `u_all_new`: Updated all control vectors along trajectory (for output).
+- `l_cost_all_new`: Updated all cost vectors along trajectory (for output).
 
 # Returns
 - `x_all_new`: Updated all state vectors along trajectory.
@@ -52,11 +52,11 @@ Forward Sweep Calculation of Derivatives
 - `u_all`: All control vectors along trajectory.
 - `t_all`: All time along trajectory.
 - `p`: Static parameters.
-- `df`: Dynamics function derivatives.
-- `dl`: Stage cost function derivatives.
-- `dϕ`: Phase cost function derivatives.
-- `dg`: Stage constraint function derivatives.
-- `dψ`: Phase constraint function derivatives.
+- `df`: Dynamics function derivatives (for output).
+- `dl`: Stage cost function derivatives (for output).
+- `dϕ`: Phase cost function derivatives (for output).
+- `dg`: Stage constraint function derivatives (for output).
+- `dψ`: Phase constraint function derivatives (for output).
 
 # Returns
 - `df`: Dynamics function derivatives.
