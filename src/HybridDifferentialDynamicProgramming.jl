@@ -4,9 +4,11 @@ using Printf
 using OSQP
 using TensorOperations
 using Dates
+using TOML
 
 export HDDP
 export solve
+export output_toml
 
 include("aux_diff.jl")
 include("model_double_integrator.jl")
@@ -326,5 +328,61 @@ function solve(prob::HDDP; kwargs...)
     return hddp_status, trace, x_all, u_all, l_cost_all, ϕ_cost, ψ_constr
 
 end
+
+"""
+Output the results of HDDP to TOML files.
+
+# Arguments
+- `file_trjdata`: File name of trajectory data
+- `file_config`: File name of configuration
+"""
+function output_toml(file_trjdata, file_config)
+    date_now = Dates.now()
+
+    # Data Formatting
+    data = Dict(
+        "title" => "Initial guess file for double integrator problem",
+        "datetime" => date_now,
+        "comment" => "This sample problem corresponds to used in MATLAB DDP",
+        "phase" => [Dict(
+            "state_node" => [-1.000000000000e+01, +0.000000000000e+00],
+            "control_fwd" => [+0.000000000000e+00, +0.000000000000e+00, +0.000000000000e+00, +0.000000000000e+00, +0.000000000000e+00, +0.000000000000e+00, +0.000000000000e+00, +0.000000000000e+00, +0.000000000000e+00, +0.000000000000e+00, +0.000000000000e+00, +0.000000000000e+00, +0.000000000000e+00, +0.000000000000e+00, +0.000000000000e+00, +0.000000000000e+00, +0.000000000000e+00, +0.000000000000e+00, +0.000000000000e+00, +0.000000000000e+00, +0.000000000000e+00, +0.000000000000e+00, +0.000000000000e+00, +0.000000000000e+00, +0.000000000000e+00, +0.000000000000e+00, +0.000000000000e+00, +0.000000000000e+00, +0.000000000000e+00, +0.000000000000e+00, +0.000000000000e+00, +0.000000000000e+00, +0.000000000000e+00, +0.000000000000e+00, +0.000000000000e+00, +0.000000000000e+00, +0.000000000000e+00, +0.000000000000e+00, +0.000000000000e+00],
+            "lagrange_multiplier" => [+0.000000000000e+00, +0.000000000000e+00],
+            "static_param" => [+1.000000000000e+01]
+        ),]
+    )
+
+    open(file_trjdata, "w") do io
+        TOML.print(io, data)
+    end
+
+end
+
+# def output_toml(self, file_trjdata, file_config):
+#     """Output TOML Files Used in Trajectory Optimization
+
+#     Args:
+#         file_trjdata (str): File Name of Trajectory Data
+#         file_config (str): File Name of Configuration
+
+#     Returns:
+#         N/A
+
+#     """
+#     dt_now = datetime.datetime.now()
+
+#     # SNOPT Default Options
+#     trjdata_dict = self._iniguess
+#     trjdata_dict['phase'] = self._vm.unpack(self.result.x)
+#     self._vm.unscale(trjdata_dict['phase'], is_packed=False)
+
+#     trjdata_dict['datetime'] = dt_now
+#     toml.dump(trjdata_dict, open(file_trjdata, mode='w'),
+#                 encoder=toml.TomlNumpyEncoder())
+#     # Output
+#     config_out = self._config
+#     config_out['datetime'] = dt_now
+#     toml.dump(config_out, open(file_config, mode='w'),
+#                 encoder=toml.TomlNumpyEncoder())
 
 end # module DifferentialDynamicProgramming

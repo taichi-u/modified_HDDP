@@ -1,0 +1,9 @@
+datetime = 2023-06-25T23:24:01.333Z
+title = "Initial guess file for double integrator problem"
+comment = "This sample problem corresponds to used in MATLAB DDP"
+
+[[phase]]
+lagrange_multiplier = [0.0, 0.0]
+state_node = [-10.0, 0.0]
+control_fwd = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+static_param = [10.0]
