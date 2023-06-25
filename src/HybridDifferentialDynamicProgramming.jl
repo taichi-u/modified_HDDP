@@ -80,7 +80,7 @@ struct HDDP{K}
     kwargs::K # Keyword arguments
 
     # Constructor of the Struct
-    function HDDP(iniguess, kwargs...)
+    function HDDP(iniguess; kwargs...)
 
         # Merge keyword argments
         defaults = (;
