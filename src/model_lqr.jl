@@ -28,7 +28,7 @@ Stage Cost Function of Linear-Quadratic Regulator Problem
 - `l`: Stage cost values.
 """
 function stage_cost_func(x_all, u_all, t_all, p; cu=1.0)
-    l = cu * u_all
+    l = cu * u_all .^ 2
     return l
 end
 
@@ -52,10 +52,10 @@ function stage_cost_func_diff(x_all, u_all, t_all, p, dl; cu=1.0)
 
     # Derivatives of stage cost
     dl.dx .= 0.0
-    dl.du = cu * u_all
+    dl.du = 2.0 * cu * u_all
     dl.dp .= 0.0
     dl.dxx .= 0.0
-    dl.duu[1, 1, :] .= cu
+    dl.duu[1, 1, :] .= 2.0 * cu
     dl.dxu .= 0.0
     dl.dpp .= 0.0
     dl.dxp .= 0.0
