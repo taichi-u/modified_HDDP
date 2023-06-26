@@ -31,7 +31,7 @@ function forward_sweep_propagate(prob, x_all, u_all, t_all, p, β_all, Δ_trust_
         dx = x_all_new[:, k] - x_all[:, k] # Difference between new and old state
         du = (u_all_new[:, k] + β_all[:, :, k] * dx) - u_all[:, k] # Difference between new and old control
 
-        u_all_new[:, k] = u_all[:, k] + option.safe_guard_param_2 * Δ_trust_region / max(option.safe_guard_param_2 * Δ_trust_region, norm(du)) * du # New control
+        u_all_new[:, k] = u_all[:, k] + option.forward.safe_guard_param * Δ_trust_region / max(option.forward.safe_guard_param * Δ_trust_region, norm(du)) * du # New control
 
         # Propagate Trajectories
         x_all_new[:, k+1] = dynamics_func(x_all_new[:, k], u_all_new[:, k], NaN, p)

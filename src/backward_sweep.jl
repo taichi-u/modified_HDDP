@@ -96,9 +96,9 @@ function backward_sweep(prob, model_quadprog, x_all, u_all, t_all, p, λ, Δx_al
         # Calculate Quadratic Programming to Search Active Constraints
         qp_pmat = sparse(quu_reg)
         qp_qvec = qu
-        qp_amat = sparse(dg.du[:, :, k] .+ option.quadprog.near_zero_s)
+        qp_amat = sparse(dg.du[:, :, k] .+ option.backward.near_zero_s)
         qp_ub = -g[:, k]
-        OSQP.setup!(model_quadprog; P=qp_pmat, q=qp_qvec, A=qp_amat, u=qp_ub, verbose=!option.quadprog.is_silent)
+        OSQP.setup!(model_quadprog; P=qp_pmat, q=qp_qvec, A=qp_amat, u=qp_ub, verbose=!option.backward.is_silent_quadprog)
         results = OSQP.solve!(model_quadprog)
 
         if results.info.status != :Solved
@@ -108,7 +108,7 @@ function backward_sweep(prob, model_quadprog, x_all, u_all, t_all, p, λ, Δx_al
         end
 
         # Identification of Active Constraints
-        ind = results.y .> option.quadprog.near_zero_l
+        ind = results.y .> option.backward.near_zero_l
         g_active = g[ind, k]
         dgdx_active = dg.dx[ind, :, k]
         dgdu_active = dg.du[ind, :, k]
@@ -129,7 +129,7 @@ function backward_sweep(prob, model_quadprog, x_all, u_all, t_all, p, λ, Δx_al
         end
 
         # Substitute Control Law
-        β_k = option.safe_guard_param_1 * norm(α_k .+ option.quadprog.near_zero_s) / maximum([option.safe_guard_param_1 * norm(α_k .+ option.quadprog.near_zero_s), norm(β_k * Δx_all[:, k])]) * β_k # Lantoine et al. 2012, Part 2, Eq.(8)
+        β_k = option.backward.safe_guard_param * norm(α_k .+ option.backward.near_zero_s) / maximum([option.backward.safe_guard_param * norm(α_k .+ option.backward.near_zero_s), norm(β_k * Δx_all[:, k])]) * β_k # Lantoine et al. 2012, Part 2, Eq.(8)
         α_all[:, k] = α_k
         β_all[:, :, k] = β_k
         γ_all[:, :, k] = γ_k

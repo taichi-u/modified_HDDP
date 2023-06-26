@@ -147,13 +147,15 @@ function solve(prob::HDDP; kwargs...)
             λ_max=1.0e+25, # Maximum Value of λ (return status = :max_lambda)
             max_iter=1000 # maximum iterations
         ),
-        quadprog=(;
-            is_silent=true, # Verbose mode of quadprog (print output)
+        backward=(;
+            is_silent_quadprog=true, # Verbose mode of quadprog (print output)
             near_zero_s=1.0e-20, # Near zero value smaller (quadprog)
-            near_zero_l=1.0e-15 # Near zero value larger (quadprog)
+            near_zero_l=1.0e-15, # Near zero value larger (quadprog)
+            safe_guard_param=1.0e+3 # Safe guarding parameter 1
         ),
-        safe_guard_param_1=1.0e+3, # Safe guarding parameter 1
-        safe_guard_param_2=1.0e+3 # Safe guarding parameter 2
+        forward=(;
+            safe_guard_param=1.0e+3 # Safe guarding parameter 2
+        )
     )
     option = merge(defaults, kwargs)
 
