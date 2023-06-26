@@ -80,7 +80,7 @@ function backward_sweep(prob, model_quadprog, x_all, u_all, t_all, p, λ, Δx_al
         qλλ = 0.5 * (qλλ + qλλ')
 
         # Compute Trust-region Coefficient
-        quu_reg, trqp_status, _ = trustregion_quadprog(quu, qu, Δ_trust_region)
+        quu_reg, trqp_status, _ = trustregion_quadprog(quu, qu, Δ_trust_region, kwargs.trust_region)
         if trqp_status != :optimal
             status = :backward_failure
             return status, expected_reduction, dv, α_all, β_all, γ_all, Δλ
@@ -98,7 +98,7 @@ function backward_sweep(prob, model_quadprog, x_all, u_all, t_all, p, λ, Δx_al
         qp_qvec = qu
         qp_amat = sparse(dg.du[:, :, k] .+ kwargs.near_zero_s)
         qp_ub = -g[:, k]
-        OSQP.setup!(model_quadprog; P=qp_pmat, q=qp_qvec, A=qp_amat, u=qp_ub, verbose=kwargs.quadprog_verbose)
+        OSQP.setup!(model_quadprog; P=qp_pmat, q=qp_qvec, A=qp_amat, u=qp_ub, verbose=!kwargs.quadprog_is_silent)
         results = OSQP.solve!(model_quadprog)
 
         if results.info.status != :Solved
@@ -154,7 +154,7 @@ function backward_sweep(prob, model_quadprog, x_all, u_all, t_all, p, λ, Δx_al
         qλ = dv.dλ[:, 1]
         qλλ = dv.dλλ[:, :, 1]
         qλλ = 0.5 * (qλλ + qλλ')
-        qλλ_reg, trqp_status, Δλ = trustregion_quadprog(-qλλ, -qλ, Δ_trust_region * kwargs.trust_region_scaling_for_λ)
+        qλλ_reg, trqp_status, Δλ = trustregion_quadprog(-qλλ, -qλ, Δ_trust_region * kwargs.trust_region_scaling_for_λ, kwargs.trust_region)
         if trqp_status != :optimal
             status = :backward_failure
             Δλ = zeros(prob.nλ)

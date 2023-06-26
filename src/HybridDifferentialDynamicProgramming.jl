@@ -143,7 +143,14 @@ function solve(prob::HDDP; kwargs...)
         tol_optimal=1.0e-10, # Tolerance of optimality
         tol_feasible=1.0e-10, # Tolerance of feasibility
         is_silent=false, # Silent mode
-        quadprog_verbose=false # Verbose mode of quadprog (print output)
+        quadprog_is_silent=true, # Verbose mode of quadprog (print output)
+        trust_region=(;
+            κ_easy=1.0e-3, # Value for termination, κ_easy∈(0,1)
+            λ₁⁺=1.0e-3, # Value of λ_1^+
+            nearly_zero=1.0e-15, # Value to consider as zero
+            λ_max=1.0e+25, # Maximum Value of λ (return status = :max_lambda)
+            max_iter=1000 # maximum iterations
+        )
     )
     kwargs_ = merge(defaults, kwargs)
 

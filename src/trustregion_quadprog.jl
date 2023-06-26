@@ -21,17 +21,7 @@ Trust Region Quadratic Programming
 - `status` : status of the solution
 - `s` : solution vector
 """
-function trustregion_quadprog(h_mat, g, Δ; kwargs...)
-    # Merge keyword argments
-    defaults = (;
-        κ_easy=1.0e-3, # Value for termination, κ_easy∈(0,1)
-        λ₁⁺=1.0e-3, # Value of λ_1^+
-        nearly_zero=1.0e-15, # Value to consider as zero
-        λ_max=1.0e+25, # Maximum Value of λ (return status = :max_lambda)
-        max_iter=1000 # maximum iterations
-    )
-    kwargs = merge(defaults, kwargs)
-
+function trustregion_quadprog(h_mat, g, Δ, kwargs)
     # Step 0: Initialization of Parameters
     n = size(h_mat, 1)
     λ = 0.0
