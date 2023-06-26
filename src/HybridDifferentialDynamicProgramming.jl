@@ -106,7 +106,7 @@ struct HDDP{K}
 
         # Getting Initial Guess Data
         x0_ = iniguess["phase"][1]["state_node"]
-        u_all_guess_ = iniguess["phase"][1]["control_fwd"]'
+        u_all_guess_ = reduce(hcat, iniguess["phase"][1]["control_fwd"])'
         λ_ = iniguess["phase"][1]["lagrange_multiplier"]
         p_ = iniguess["phase"][1]["static_param"]
 
@@ -325,7 +325,7 @@ function solve(prob::HDDP; kwargs...)
         @printf("======================================================================================\n")
     end
 
-    return hddp_status, trace, x_all, u_all, l_cost_all, ϕ_cost, ψ_constr
+    return hddp_status, trace, x_all, u_all, λ, prob.p, l_cost_all, ϕ_cost, ψ_constr
 
 end
 
@@ -333,22 +333,23 @@ end
 Output the results of HDDP to TOML files.
 
 # Arguments
-- `file_trjdata`: File name of trajectory data
-- `file_config`: File name of configuration
+- `file_trjdata`: File name of trajectory Data
+- `title`: Title of the TOML file (default value is "HDDP solution: <file_name>")
+- `comment`: Comment of the TOML file (default value is "N/A")
 """
-function output_toml(file_trjdata, file_config)
+function output_toml(file_trjdata, x0, u_all, λ, p; title="HDDP solution: " * file_trjdata, comment="N/A")
     date_now = Dates.now()
 
     # Data Formatting
     data = Dict(
-        "title" => "Initial guess file for double integrator problem",
+        "title" => title,
         "datetime" => date_now,
-        "comment" => "This sample problem corresponds to used in MATLAB DDP",
+        "comment" => comment,
         "phase" => [Dict(
-            "state_node" => [-1.000000000000e+01, +0.000000000000e+00],
-            "control_fwd" => [+0.000000000000e+00, +0.000000000000e+00, +0.000000000000e+00, +0.000000000000e+00, +0.000000000000e+00, +0.000000000000e+00, +0.000000000000e+00, +0.000000000000e+00, +0.000000000000e+00, +0.000000000000e+00, +0.000000000000e+00, +0.000000000000e+00, +0.000000000000e+00, +0.000000000000e+00, +0.000000000000e+00, +0.000000000000e+00, +0.000000000000e+00, +0.000000000000e+00, +0.000000000000e+00, +0.000000000000e+00, +0.000000000000e+00, +0.000000000000e+00, +0.000000000000e+00, +0.000000000000e+00, +0.000000000000e+00, +0.000000000000e+00, +0.000000000000e+00, +0.000000000000e+00, +0.000000000000e+00, +0.000000000000e+00, +0.000000000000e+00, +0.000000000000e+00, +0.000000000000e+00, +0.000000000000e+00, +0.000000000000e+00, +0.000000000000e+00, +0.000000000000e+00, +0.000000000000e+00, +0.000000000000e+00],
-            "lagrange_multiplier" => [+0.000000000000e+00, +0.000000000000e+00],
-            "static_param" => [+1.000000000000e+01]
+            "state_node" => x0,
+            "control_fwd" => [u_all[i, :] for i in 1:size(u_all, 1)],
+            "lagrange_multiplier" => λ,
+            "static_param" => p
         ),]
     )
 
