@@ -16,6 +16,13 @@ Trust Region Quadratic Programming
 - `g` : gradient vector
 - `Δ` : trust region radius
 
+# Keyward Arguments
+- `option.λ₁⁺` : coefficient for Step 1 (default value is 1.0e-3)
+- `option.λ_max` : maximum value of λ (default value is 1.0e+25)
+- `option.κ_easy` : coefficient for Step 4 (default value is 1.0e-3)
+- `option.nearly_zero` : small value (default value is 1.0e-15)
+- `option.max_iter` : maximum iteration (default value is 1000)
+
 # Returns
 - `h_mat_mod` : modified Hessian matrix
 - `status` : status of the solution
