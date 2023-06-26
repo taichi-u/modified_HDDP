@@ -46,10 +46,64 @@ end
 - `u_all_guess` : Initial guess of control inputs
 - `λ` : Lagrange multiplier
 - `p` : Static parameters
-- `expected_cost` : Expected Cost
-- `dv` : Derivative of cost-to-go function
+"""
+struct HDDP
+    # Fields
+    nₓ::Integer # Dimension of the state vector
+    nᵤ::Integer # Dimension of the control vector
+    nₚ::Integer # Dimension of the static parameter vector
+    n_g::Integer # Number of stage constraints
+    n_λ::Integer # Number of phase constraints
+    n_stage::Integer # Number of stages
+    m_phase::Integer # Number of phases
+    x0::Array{Float64,1} # Initial state
+    u_all_guess::Array{Float64,2} # Initial guess of control inputs
+    λ::Array{Float64,1} # Lagrange multiplier
+    p::Array{Float64,1} # Static parameters
+
+    # Constructor of the Struct
+    function HDDP(iniguess)
+        # Getting Initial Guess Data
+        x0_ = iniguess["phase"][1]["state_node"]
+        u_all_guess_ = reduce(hcat, iniguess["phase"][1]["control_fwd"])'
+        λ_ = iniguess["phase"][1]["lagrange_multiplier"]
+        p_ = iniguess["phase"][1]["static_param"]
+
+        # Calculate the dimensions of the state/control vector and the number of time steps
+        nₓ_ = length(x0_)
+        nᵤ_ = size(u_all_guess_, 1)
+        nₚ_ = length(p_)
+        n_λ_ = length(λ_)
+        n_stage_ = size(u_all_guess_, 2)
+
+        # Substitute the value to the fields
+        new(
+            nₓ_,
+            nᵤ_,
+            nₚ_,
+            1,            #= n_g =#
+            n_λ_,
+            n_stage_,
+            1,            #= m_phase_ =#
+            x0_,
+            u_all_guess_,
+            λ_,
+            p_,)
+    end
+end
+
+"""
+Solve Hybrid Differential Dynamic Programming (HDDP) problem.
+
+# Arguments
+- `prob`: HDDP definition
 
 # Keyword Arguments
+- `max_major_iter`: maximum major iterations (default value is 300)
+- `max_minor_iter`: maximum minor iterations (default value is 300)
+- `reltol`: Relative Tolerance (default value is 1.0e-10)
+- `abstol`: Absolute Tolerance (default value is 1.0e-10)
+- `is_silent`: Silent mode (default value is false)
 - `Δ_trust_region_ini` : Initial value of trust region radius (default value is 1.0e-1)
 - `Δ_trust_region_max` : Maximum value of trust region radius (default value is 1.0e+1)
 - `Δ_trust_region_min` : Minimum value of trust region radius (default value is 1.0e-8)
@@ -66,96 +120,30 @@ end
 - `tol_feasible` : Tolerance of feasibility (default value is 1.0e-10)
 - `quadprog_verbose` : Verbose mode of quadprog (print output) (default value is false)
 """
-struct HDDP{K}
-    # Fields
-    nₓ::Integer # Dimension of the state vector
-    nᵤ::Integer # Dimension of the control vector
-    nₚ::Integer # Dimension of the static parameter vector
-    n_g::Integer # Number of stage constraints
-    n_λ::Integer # Number of phase constraints
-    n_stage::Integer # Number of stages
-    m_phase::Integer # Number of phases
-    x0::Array{Float64,1} # Initial state
-    u_all_guess::Array{Float64,2} # Initial guess of control inputs
-    λ::Array{Float64,1} # Lagrange multiplier
-    p::Array{Float64,1} # Static parameters
-    kwargs::K # Keyword arguments
-
-    # Constructor of the Struct
-    function HDDP(iniguess; kwargs...)
-
-        # Merge keyword argments
-        defaults = (;
-            Δ_trust_region_ini=1.0e-1, # Initial value of trust region radius
-            Δ_trust_region_max=1.0e+1, # Maximum value of trust region radius
-            Δ_trust_region_min=1.0e-8, # Minimum value of trust region radius
-            trust_region_scaling_for_λ=1.0e+1, # Scaling parameter of trust-region raduis for λ
-            trust_region_ϵ1=1.0e-2, # Tolerance of trust region (p.34, Eq.(56) of HDDP paper)
-            trust_region_ϵ2=1.0e-1, # Tolerance of trust region (p.34, Eq.(56) of HDDP paper)
-            trust_region_κ=0.25, # Trust region parameter (p.34, Eq.(56) of HDDP paper)
-            ϵ_svd_trust_region=1.0e-8, # Tolerance to compute inverse in trust region computation (p.26, Eq.(39) of HDDP paper)
-            near_zero_s=1.0e-20, # Near zero value smaller (quadprog)
-            near_zero_l=1.0e-15, # Near zero value larger (quadprog)
-            safe_guard_param_1=1.0e+3, # Safe guarding parameter 1
-            safe_guard_param_2=1.0e+3, # Safe guarding parameter 2
-            tol_optimal=1.0e-10, # Tolerance of optimality
-            tol_feasible=1.0e-10, # Tolerance of feasibility
-            quadprog_verbose=false # Verbose mode of quadprog (print output)
-        )
-        kwargs_ = merge(defaults, kwargs)
-
-        # Getting Initial Guess Data
-        x0_ = iniguess["phase"][1]["state_node"]
-        u_all_guess_ = reduce(hcat, iniguess["phase"][1]["control_fwd"])'
-        λ_ = iniguess["phase"][1]["lagrange_multiplier"]
-        p_ = iniguess["phase"][1]["static_param"]
-
-        # Calculate the dimensions of the state/control vector and the number of time steps
-        nₓ_ = length(x0_)
-        nᵤ_ = size(u_all_guess_, 1)
-        nₚ_ = length(p_)
-        n_λ_ = length(λ_)
-        n_stage_ = size(u_all_guess_, 2)
-
-        # Substitute the value to the fields
-        new{typeof(kwargs_)}(
-            nₓ_,
-            nᵤ_,
-            nₚ_,
-            1,            #= n_g =#
-            n_λ_,
-            n_stage_,
-            1,            #= m_phase_ =#
-            x0_,
-            u_all_guess_,
-            λ_,
-            p_,
-            kwargs_)
-    end
-end
-
-"""
-Solve Hybrid Differential Dynamic Programming (HDDP) problem.
-
-# Arguments
-- `prob`: HDDP definition
-
-# Keyword Arguments
-- `max_major_iter`: maximum major iterations (default value is 300)
-- `max_minor_iter`: maximum minor iterations (default value is 300)
-- `reltol`: Relative Tolerance (default value is 1.0e-10)
-- `abstol`: Absolute Tolerance (default value is 1.0e-10)
-- `is_silent`: Silent mode (default value is false)
-"""
 function solve(prob::HDDP; kwargs...)
 
     # Merge keyword argments
     defaults = (;
         max_major_iter=300, # maximum major iterations
         max_minor_iter=300, # maximum minor iterations
-        reltol=1.0e-10, # Relative Tolerance
-        abstol=1.0e-10, # Absolute Tolerance
-        is_silent=false # Silent mode
+        # reltol=1.0e-10, # Relative Tolerance
+        # abstol=1.0e-10, # Absolute Tolerance
+        Δ_trust_region_ini=1.0e-1, # Initial value of trust region radius
+        Δ_trust_region_max=1.0e+1, # Maximum value of trust region radius
+        Δ_trust_region_min=1.0e-8, # Minimum value of trust region radius
+        trust_region_scaling_for_λ=1.0e+1, # Scaling parameter of trust-region raduis for λ
+        trust_region_ϵ1=1.0e-2, # Tolerance of trust region (p.34, Eq.(56) of HDDP paper)
+        trust_region_ϵ2=1.0e-1, # Tolerance of trust region (p.34, Eq.(56) of HDDP paper)
+        trust_region_κ=0.25, # Trust region parameter (p.34, Eq.(56) of HDDP paper)
+        ϵ_svd_trust_region=1.0e-8, # Tolerance to compute inverse in trust region computation (p.26, Eq.(39) of HDDP paper)
+        near_zero_s=1.0e-20, # Near zero value smaller (quadprog)
+        near_zero_l=1.0e-15, # Near zero value larger (quadprog)
+        safe_guard_param_1=1.0e+3, # Safe guarding parameter 1
+        safe_guard_param_2=1.0e+3, # Safe guarding parameter 2
+        tol_optimal=1.0e-10, # Tolerance of optimality
+        tol_feasible=1.0e-10, # Tolerance of feasibility
+        is_silent=false, # Silent mode
+        quadprog_verbose=false # Verbose mode of quadprog (print output)
     )
     kwargs_ = merge(defaults, kwargs)
 
@@ -192,12 +180,12 @@ function solve(prob::HDDP; kwargs...)
 
     is_updated = true # Update flag
     hddp_status = :initial # HDDP initial status
-    Δ_trust_region = prob.kwargs.Δ_trust_region_ini # Trust region radius
+    Δ_trust_region = kwargs_.Δ_trust_region_ini # Trust region radius
 
     model_quadprog = OSQP.Model() # Quadratic Programming Model
 
     # Step 0: Forward sweep propagate trajectory
-    x_all_new, u_all_new, l_cost_all_new, ϕ_cost, ψ_constr = forward_sweep_propagate(prob, x_all, u_all, NaN, prob.p, β_all, Δ_trust_region, x_all_new, u_all_new, l_cost_all_new) #=t_all=#
+    x_all_new, u_all_new, l_cost_all_new, ϕ_cost, ψ_constr = forward_sweep_propagate(prob, x_all, u_all, NaN, prob.p, β_all, Δ_trust_region, x_all_new, u_all_new, l_cost_all_new, kwargs_) #=t_all=#
     x_all .= x_all_new
     u_all .= u_all_new
     l_cost_all .= l_cost_all_new
@@ -216,16 +204,16 @@ function solve(prob::HDDP; kwargs...)
 
         # Step 1: Forward sweep = Differentiate dynamics and cost along new trajectory
         if is_updated
-            df, dl, dϕ, dg, dψ = forward_sweep_diff(prob, x_all, u_all, NaN, prob.p, df, dl, dϕ, dg, dψ) #=t_all=#
+            df, dl, dϕ, dg, dψ = forward_sweep_diff(prob, x_all, u_all, NaN, prob.p, df, dl, dϕ, dg, dψ, kwargs_) #=t_all=#
             is_updated = false
         end
 
         # Step 2: Backward sweep = Compute optimal control law and cost-to-go function
-        hddp_status, expected_reduction, dv, α_all, β_all, γ_all, Δλ = backward_sweep(prob, model_quadprog, x_all, u_all, NaN, prob.p, λ, Δx_all, df, dl, dϕ, dg, dψ, Δ_trust_region, expected_reduction, dv, α_all, β_all, γ_all, Δλ) #=t_all=#
+        hddp_status, expected_reduction, dv, α_all, β_all, γ_all, Δλ = backward_sweep(prob, model_quadprog, x_all, u_all, NaN, prob.p, λ, Δx_all, df, dl, dϕ, dg, dψ, Δ_trust_region, expected_reduction, dv, α_all, β_all, γ_all, Δλ, kwargs_) #=t_all=#
 
         # Step 3: Convergence test
         ΔJ_expected = sum(expected_reduction[1, :] + expected_reduction[2, :])
-        if abs(ΔJ_expected) < prob.kwargs.tol_optimal && sum(ψ_constr) < prob.kwargs.tol_feasible && hddp_status == :backward_success
+        if abs(ΔJ_expected) < kwargs_.tol_optimal && sum(ψ_constr) < kwargs_.tol_feasible && hddp_status == :backward_success
             hddp_status = :solved
 
             # Update Trace
@@ -246,16 +234,16 @@ function solve(prob::HDDP; kwargs...)
         if hddp_status == :backward_success
 
             @tensor u_all_new[i, k] = u_all[i, k] + α_all[i, k] + γ_all[i, j, k] * Δλ[j]
-            x_all_new, u_all_new, l_cost_all_new, ϕ_cost_new, ψ_constr_new = forward_sweep_propagate(prob, x_all, u_all, NaN, prob.p, β_all, Δ_trust_region, x_all_new, u_all_new, l_cost_all_new) #=t_all=#
+            x_all_new, u_all_new, l_cost_all_new, ϕ_cost_new, ψ_constr_new = forward_sweep_propagate(prob, x_all, u_all, NaN, prob.p, β_all, Δ_trust_region, x_all_new, u_all_new, l_cost_all_new, kwargs_) #=t_all=#
             ΔJ_actual = sum(l_cost_all_new) + ϕ_cost_new + (λ + Δλ)' * ψ_constr_new - sum(l_cost_all) - ϕ_cost - λ' * ψ_constr
             ρ_rate = ΔJ_actual / ΔJ_expected
 
             # Trust Region Update
-            if (ρ_rate >= 1.0 - prob.kwargs.trust_region_ϵ1) # && (ρ_rate <= 1.0 + prob.kwargs.trust_region_ϵ1)
-                Δ_trust_region = minimum([(1.0 + prob.kwargs.trust_region_κ) * Δ_trust_region, prob.kwargs.Δ_trust_region_max])
+            if (ρ_rate >= 1.0 - kwargs_.trust_region_ϵ1) # && (ρ_rate <= 1.0 + kwargs_.trust_region_ϵ1)
+                Δ_trust_region = minimum([(1.0 + kwargs_.trust_region_κ) * Δ_trust_region, kwargs_.Δ_trust_region_max])
                 hddp_status = :forward_success
             end
-            if (ρ_rate >= 1.0 - prob.kwargs.trust_region_ϵ2) # && (ρ_rate <= 1.0 + prob.kwargs.trust_region_ϵ2)
+            if (ρ_rate >= 1.0 - kwargs_.trust_region_ϵ2) # && (ρ_rate <= 1.0 + kwargs_.trust_region_ϵ2)
                 hddp_status = :forward_success
             else
                 hddp_status = :forward_failure
@@ -264,7 +252,7 @@ function solve(prob::HDDP; kwargs...)
         end
 
         # Check the trust region radius
-        if Δ_trust_region <= prob.kwargs.Δ_trust_region_min
+        if Δ_trust_region <= kwargs_.Δ_trust_region_min
             hddp_status = :trust_region_failed
             @warn "Trust region radius is too small (Δ_trust_region = " * string(Δ_trust_region) * ")"
             break
@@ -299,7 +287,7 @@ function solve(prob::HDDP; kwargs...)
 
         else
             # Change Trust Region Radius
-            Δ_trust_region = maximum([(1.0 - prob.kwargs.trust_region_κ) * Δ_trust_region, prob.kwargs.Δ_trust_region_min])
+            Δ_trust_region = maximum([(1.0 - kwargs_.trust_region_κ) * Δ_trust_region, kwargs_.Δ_trust_region_min])
 
             # Print Status
             if !kwargs_.is_silent
