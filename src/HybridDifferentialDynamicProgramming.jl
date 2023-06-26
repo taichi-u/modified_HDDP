@@ -227,6 +227,15 @@ function solve(prob::HDDP; kwargs...)
         ΔJ_expected = sum(expected_reduction[1, :] + expected_reduction[2, :])
         if abs(ΔJ_expected) < prob.kwargs.tol_optimal && sum(ψ_constr) < prob.kwargs.tol_feasible && hddp_status == :backward_success
             hddp_status = :solved
+
+            # Update Trace
+            push!(trace, :update, iter, true)
+            push!(trace, :cost, iter, sum(l_cost_all) + ϕ_cost)
+            push!(trace, :phase_constraint, iter, sum(ψ_constr))
+            push!(trace, :dj_exp, iter, ΔJ_expected)
+            push!(trace, :dj_act, iter, ΔJ_actual)
+            push!(trace, :trust_region_Δ, iter, Δ_trust_region)
+
             break
         else
             # PsUpdate
@@ -280,7 +289,7 @@ function solve(prob::HDDP; kwargs...)
                 @printf("| %6d | %s | %+.2e | %+.2e | %+.2e | %+.2e | %+.2e | %s |\n", iter, "UPDATED", sum(l_cost_all) + ϕ_cost, ΔJ_expected, ΔJ_actual, sum(ψ_constr), log10(Δ_trust_region), string(hddp_status)[1:3])
             end
 
-            # Update Trace
+            # Add Trace
             push!(trace, :update, iter, true)
             push!(trace, :cost, iter, sum(l_cost_all) + ϕ_cost)
             push!(trace, :phase_constraint, iter, sum(ψ_constr))
@@ -297,7 +306,7 @@ function solve(prob::HDDP; kwargs...)
                 @printf("| %6d | %s | %+.2e | %+.2e | %+.2e | %+.2e | %+.2e | %s |\n", iter, "Oops...", sum(l_cost_all) + ϕ_cost, ΔJ_expected, ΔJ_actual, sum(ψ_constr), log10(Δ_trust_region), string(hddp_status)[1:3])
             end
 
-            # Update Trace
+            # Add Trace
             push!(trace, :update, iter, false)
             push!(trace, :cost, iter, sum(l_cost_all) + ϕ_cost)
             push!(trace, :phase_constraint, iter, sum(ψ_constr))
