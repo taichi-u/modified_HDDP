@@ -80,7 +80,7 @@ function backward_sweep(prob, model_quadprog, x_all, u_all, t_all, p, λ, Δx_al
         qλλ = 0.5 * (qλλ + qλλ')
 
         # Compute Trust-region Coefficient
-        quu_reg, trqp_status, _ = trustregion_quadprog(quu, qu, Δ_trust_region, kwargs.trust_region)
+        quu_reg, trqp_status, _ = trustregion_quadprog(quu, qu, Δ_trust_region, kwargs.trustregion)
         if trqp_status != :optimal
             status = :backward_failure
             return status, expected_reduction, dv, α_all, β_all, γ_all, Δλ
@@ -90,15 +90,15 @@ function backward_sweep(prob, model_quadprog, x_all, u_all, t_all, p, λ, Δx_al
         eig_set = eigen(quu_reg)
         s2 = eig_set.values
         s2_inv = 1.0 ./ s2
-        s2_inv[s2.<kwargs.ϵ_svd_trust_region] .= 0.0
+        s2_inv[s2.<kwargs.trustregion.ϵ_svd] .= 0.0
         quu_inv = eig_set.vectors * diagm(s2_inv) * (eig_set.vectors')
 
         # Calculate Quadratic Programming to Search Active Constraints
         qp_pmat = sparse(quu_reg)
         qp_qvec = qu
-        qp_amat = sparse(dg.du[:, :, k] .+ kwargs.near_zero_s)
+        qp_amat = sparse(dg.du[:, :, k] .+ kwargs.quadprog.near_zero_s)
         qp_ub = -g[:, k]
-        OSQP.setup!(model_quadprog; P=qp_pmat, q=qp_qvec, A=qp_amat, u=qp_ub, verbose=!kwargs.quadprog_is_silent)
+        OSQP.setup!(model_quadprog; P=qp_pmat, q=qp_qvec, A=qp_amat, u=qp_ub, verbose=!kwargs.quadprog.is_silent)
         results = OSQP.solve!(model_quadprog)
 
         if results.info.status != :Solved
@@ -108,7 +108,7 @@ function backward_sweep(prob, model_quadprog, x_all, u_all, t_all, p, λ, Δx_al
         end
 
         # Identification of Active Constraints
-        ind = results.y .> kwargs.near_zero_l
+        ind = results.y .> kwargs.quadprog.near_zero_l
         g_active = g[ind, k]
         dgdx_active = dg.dx[ind, :, k]
         dgdu_active = dg.du[ind, :, k]
@@ -129,7 +129,7 @@ function backward_sweep(prob, model_quadprog, x_all, u_all, t_all, p, λ, Δx_al
         end
 
         # Substitute Control Law
-        β_k = kwargs.safe_guard_param_1 * norm(α_k .+ kwargs.near_zero_s) / maximum([kwargs.safe_guard_param_1 * norm(α_k .+ kwargs.near_zero_s), norm(β_k * Δx_all[:, k])]) * β_k # Lantoine et al. 2012, Part 2, Eq.(8)
+        β_k = kwargs.safe_guard_param_1 * norm(α_k .+ kwargs.quadprog.near_zero_s) / maximum([kwargs.safe_guard_param_1 * norm(α_k .+ kwargs.quadprog.near_zero_s), norm(β_k * Δx_all[:, k])]) * β_k # Lantoine et al. 2012, Part 2, Eq.(8)
         α_all[:, k] = α_k
         β_all[:, :, k] = β_k
         γ_all[:, :, k] = γ_k
@@ -154,7 +154,7 @@ function backward_sweep(prob, model_quadprog, x_all, u_all, t_all, p, λ, Δx_al
         qλ = dv.dλ[:, 1]
         qλλ = dv.dλλ[:, :, 1]
         qλλ = 0.5 * (qλλ + qλλ')
-        qλλ_reg, trqp_status, Δλ = trustregion_quadprog(-qλλ, -qλ, Δ_trust_region * kwargs.trust_region_scaling_for_λ, kwargs.trust_region)
+        qλλ_reg, trqp_status, Δλ = trustregion_quadprog(-qλλ, -qλ, Δ_trust_region * kwargs.trustregion.scaling_for_λ, kwargs.trustregion)
         if trqp_status != :optimal
             status = :backward_failure
             Δλ = zeros(prob.nλ)
