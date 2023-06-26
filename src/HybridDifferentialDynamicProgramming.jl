@@ -131,7 +131,7 @@ function solve(prob::HDDP; kwargs...)
         is_silent=false, # Silent mode
         # reltol=1.0e-10, # Relative Tolerance
         # abstol=1.0e-10, # Absolute Tolerance
-        trustregion=(;
+        trust_region=(;
             Δ_ini=1.0e-1, # Initial value of trust region radius
             Δ_max=1.0e+1, # Maximum value of trust region radius
             Δ_min=1.0e-8, # Minimum value of trust region radius
@@ -190,7 +190,7 @@ function solve(prob::HDDP; kwargs...)
 
     is_updated = true # Update flag
     hddp_status = :initial # HDDP initial status
-    Δ_trust_region = kwargs_.trustregion.Δ_ini # Trust region radius
+    Δ_trust_region = kwargs_.trust_region.Δ_ini # Trust region radius
 
     model_quadprog = OSQP.Model() # Quadratic Programming Model
 
@@ -249,11 +249,11 @@ function solve(prob::HDDP; kwargs...)
             ρ_rate = ΔJ_actual / ΔJ_expected
 
             # Trust Region Update
-            if (ρ_rate >= 1.0 - kwargs_.trustregion.ϵ1) # && (ρ_rate <= 1.0 + kwargs_.trustregion.ϵ1)
-                Δ_trust_region = minimum([(1.0 + kwargs_.trustregion.κ) * Δ_trust_region, kwargs_.trustregion.Δ_max])
+            if (ρ_rate >= 1.0 - kwargs_.trust_region.ϵ1) # && (ρ_rate <= 1.0 + kwargs_.trust_region.ϵ1)
+                Δ_trust_region = minimum([(1.0 + kwargs_.trust_region.κ) * Δ_trust_region, kwargs_.trust_region.Δ_max])
                 hddp_status = :forward_success
             end
-            if (ρ_rate >= 1.0 - kwargs_.trustregion.ϵ2) # && (ρ_rate <= 1.0 + kwargs_.trustregion.ϵ2)
+            if (ρ_rate >= 1.0 - kwargs_.trust_region.ϵ2) # && (ρ_rate <= 1.0 + kwargs_.trust_region.ϵ2)
                 hddp_status = :forward_success
             else
                 hddp_status = :forward_failure
@@ -262,7 +262,7 @@ function solve(prob::HDDP; kwargs...)
         end
 
         # Check the trust region radius
-        if Δ_trust_region <= kwargs_.trustregion.Δ_min
+        if Δ_trust_region <= kwargs_.trust_region.Δ_min
             hddp_status = :trust_region_failed
             @warn "Trust region radius is too small (Δ_trust_region = " * string(Δ_trust_region) * ")"
             break
@@ -297,7 +297,7 @@ function solve(prob::HDDP; kwargs...)
 
         else
             # Change Trust Region Radius
-            Δ_trust_region = maximum([(1.0 - kwargs_.trustregion.κ) * Δ_trust_region, kwargs_.trustregion.Δ_min])
+            Δ_trust_region = maximum([(1.0 - kwargs_.trust_region.κ) * Δ_trust_region, kwargs_.trust_region.Δ_min])
 
             # Print Status
             if !kwargs_.is_silent
