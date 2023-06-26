@@ -1,5 +1,5 @@
 title = "Initial guess file for double integrator problem"
-datetime = 2023-06-20T00:02:28.848971
+datetime = 2023-06-20T00:02:28.848Z
 comment = "This sample problem corresponds to used in MATLAB DDP"
 
 [[phase]]
