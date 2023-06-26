@@ -155,9 +155,9 @@ function solve(prob::HDDP; kwargs...)
         safe_guard_param_1=1.0e+3, # Safe guarding parameter 1
         safe_guard_param_2=1.0e+3 # Safe guarding parameter 2
     )
-    kwargs_ = merge(defaults, kwargs)
+    option = merge(defaults, kwargs)
 
-    if !kwargs_.is_silent
+    if !option.is_silent
         @printf("======================================================================================\n")
         @printf("               Hybrid Differential Dynamic Programming (HDDP) - v0.0.0                \n")
         @printf("======================================================================================\n")
@@ -190,21 +190,21 @@ function solve(prob::HDDP; kwargs...)
 
     is_updated = true # Update flag
     hddp_status = :initial # HDDP initial status
-    Δ_trust_region = kwargs_.trust_region.Δ_ini # Trust region radius
+    Δ_trust_region = option.trust_region.Δ_ini # Trust region radius
 
     model_quadprog = OSQP.Model() # Quadratic Programming Model
 
     # Step 0: Forward sweep propagate trajectory
-    x_all_new, u_all_new, l_cost_all_new, ϕ_cost, ψ_constr = forward_sweep_propagate(prob, x_all, u_all, NaN, prob.p, β_all, Δ_trust_region, x_all_new, u_all_new, l_cost_all_new, kwargs_) #=t_all=#
+    x_all_new, u_all_new, l_cost_all_new, ϕ_cost, ψ_constr = forward_sweep_propagate(prob, x_all, u_all, NaN, prob.p, β_all, Δ_trust_region, x_all_new, u_all_new, l_cost_all_new, option) #=t_all=#
     x_all .= x_all_new
     u_all .= u_all_new
     l_cost_all .= l_cost_all_new
 
-    elapsed_time = @elapsed for iter = 1:kwargs_.max_minor_iter
+    elapsed_time = @elapsed for iter = 1:option.max_minor_iter
 
         ΔJ_expected, ΔJ_actual = 1.0e15, 1.0e15
 
-        if !kwargs_.is_silent
+        if !option.is_silent
             if ((iter - 1) % 10) == 0
                 @printf("+--------+---------+-----------+-----------+-----------+-----------+-----------+-----+\n")
                 @printf("|  iter  | update  |  cost J   |  exp. ΔJ  |  act. ΔJ  | ψ_constr  | log10(Δ)  | aux |\n")
@@ -214,16 +214,16 @@ function solve(prob::HDDP; kwargs...)
 
         # Step 1: Forward sweep = Differentiate dynamics and cost along new trajectory
         if is_updated
-            df, dl, dϕ, dg, dψ = forward_sweep_diff(prob, x_all, u_all, NaN, prob.p, df, dl, dϕ, dg, dψ, kwargs_) #=t_all=#
+            df, dl, dϕ, dg, dψ = forward_sweep_diff(prob, x_all, u_all, NaN, prob.p, df, dl, dϕ, dg, dψ, option) #=t_all=#
             is_updated = false
         end
 
         # Step 2: Backward sweep = Compute optimal control law and cost-to-go function
-        hddp_status, expected_reduction, dv, α_all, β_all, γ_all, Δλ = backward_sweep(prob, model_quadprog, x_all, u_all, NaN, prob.p, λ, Δx_all, df, dl, dϕ, dg, dψ, Δ_trust_region, expected_reduction, dv, α_all, β_all, γ_all, Δλ, kwargs_) #=t_all=#
+        hddp_status, expected_reduction, dv, α_all, β_all, γ_all, Δλ = backward_sweep(prob, model_quadprog, x_all, u_all, NaN, prob.p, λ, Δx_all, df, dl, dϕ, dg, dψ, Δ_trust_region, expected_reduction, dv, α_all, β_all, γ_all, Δλ, option) #=t_all=#
 
         # Step 3: Convergence test
         ΔJ_expected = sum(expected_reduction[1, :] + expected_reduction[2, :])
-        if abs(ΔJ_expected) < kwargs_.tol_optimal && sum(ψ_constr) < kwargs_.tol_feasible && hddp_status == :backward_success
+        if abs(ΔJ_expected) < option.tol_optimal && sum(ψ_constr) < option.tol_feasible && hddp_status == :backward_success
             hddp_status = :solved
 
             # Update Trace
@@ -244,16 +244,16 @@ function solve(prob::HDDP; kwargs...)
         if hddp_status == :backward_success
 
             @tensor u_all_new[i, k] = u_all[i, k] + α_all[i, k] + γ_all[i, j, k] * Δλ[j]
-            x_all_new, u_all_new, l_cost_all_new, ϕ_cost_new, ψ_constr_new = forward_sweep_propagate(prob, x_all, u_all, NaN, prob.p, β_all, Δ_trust_region, x_all_new, u_all_new, l_cost_all_new, kwargs_) #=t_all=#
+            x_all_new, u_all_new, l_cost_all_new, ϕ_cost_new, ψ_constr_new = forward_sweep_propagate(prob, x_all, u_all, NaN, prob.p, β_all, Δ_trust_region, x_all_new, u_all_new, l_cost_all_new, option) #=t_all=#
             ΔJ_actual = sum(l_cost_all_new) + ϕ_cost_new + (λ + Δλ)' * ψ_constr_new - sum(l_cost_all) - ϕ_cost - λ' * ψ_constr
             ρ_rate = ΔJ_actual / ΔJ_expected
 
             # Trust Region Update
-            if (ρ_rate >= 1.0 - kwargs_.trust_region.ϵ1) # && (ρ_rate <= 1.0 + kwargs_.trust_region.ϵ1)
-                Δ_trust_region = minimum([(1.0 + kwargs_.trust_region.κ) * Δ_trust_region, kwargs_.trust_region.Δ_max])
+            if (ρ_rate >= 1.0 - option.trust_region.ϵ1) # && (ρ_rate <= 1.0 + option.trust_region.ϵ1)
+                Δ_trust_region = minimum([(1.0 + option.trust_region.κ) * Δ_trust_region, option.trust_region.Δ_max])
                 hddp_status = :forward_success
             end
-            if (ρ_rate >= 1.0 - kwargs_.trust_region.ϵ2) # && (ρ_rate <= 1.0 + kwargs_.trust_region.ϵ2)
+            if (ρ_rate >= 1.0 - option.trust_region.ϵ2) # && (ρ_rate <= 1.0 + option.trust_region.ϵ2)
                 hddp_status = :forward_success
             else
                 hddp_status = :forward_failure
@@ -262,7 +262,7 @@ function solve(prob::HDDP; kwargs...)
         end
 
         # Check the trust region radius
-        if Δ_trust_region <= kwargs_.trust_region.Δ_min
+        if Δ_trust_region <= option.trust_region.Δ_min
             hddp_status = :trust_region_failed
             @warn "Trust region radius is too small (Δ_trust_region = " * string(Δ_trust_region) * ")"
             break
@@ -283,7 +283,7 @@ function solve(prob::HDDP; kwargs...)
             is_updated = true
 
             # Print Status
-            if !kwargs_.is_silent
+            if !option.is_silent
                 @printf("| %6d | %s | %+.2e | %+.2e | %+.2e | %+.2e | %+.2e | %s |\n", iter, "UPDATED", sum(l_cost_all) + ϕ_cost, ΔJ_expected, ΔJ_actual, sum(ψ_constr), log10(Δ_trust_region), string(hddp_status)[1:3])
             end
 
@@ -297,10 +297,10 @@ function solve(prob::HDDP; kwargs...)
 
         else
             # Change Trust Region Radius
-            Δ_trust_region = maximum([(1.0 - kwargs_.trust_region.κ) * Δ_trust_region, kwargs_.trust_region.Δ_min])
+            Δ_trust_region = maximum([(1.0 - option.trust_region.κ) * Δ_trust_region, option.trust_region.Δ_min])
 
             # Print Status
-            if !kwargs_.is_silent
+            if !option.is_silent
                 @printf("| %6d | %s | %+.2e | %+.2e | %+.2e | %+.2e | %+.2e | %s |\n", iter, "Oops...", sum(l_cost_all) + ϕ_cost, ΔJ_expected, ΔJ_actual, sum(ψ_constr), log10(Δ_trust_region), string(hddp_status)[1:3])
             end
 
@@ -317,7 +317,7 @@ function solve(prob::HDDP; kwargs...)
     end
 
     # Print Final Results
-    if !kwargs_.is_silent
+    if !option.is_silent
         (minutes, seconds) = fldmod(elapsed_time, 60)
         (hours, minutes) = fldmod(minutes, 60)
 

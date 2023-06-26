@@ -21,7 +21,7 @@ Trust Region Quadratic Programming
 - `status` : status of the solution
 - `s` : solution vector
 """
-function trustregion_quadprog(h_mat, g, Δ, kwargs)
+function trustregion_quadprog(h_mat, g, Δ, option)
     # Step 0: Initialization of Parameters
     n = size(h_mat, 1)
     λ = 0.0
@@ -39,7 +39,7 @@ function trustregion_quadprog(h_mat, g, Δ, kwargs)
         if !issuccess(chol)
             # Step 1
             eig_set = eigen(h_mat)
-            λ = -minimum(eig_set.values) * (1.0 + kwargs.λ₁⁺)
+            λ = -minimum(eig_set.values) * (1.0 + option.λ₁⁺)
             # Step 2
             chol = cholesky(h_mat + λ * Matrix{Float64}(I, n, n), check=false)
         end
@@ -55,7 +55,7 @@ function trustregion_quadprog(h_mat, g, Δ, kwargs)
 
             # Step 3: Inactive Constraints??
             if norm(s) <= Δ
-                if abs(λ) < kwargs.nearly_zero || abs(norm(s) - Δ) < kwargs.nearly_zero
+                if abs(λ) < option.nearly_zero || abs(norm(s) - Δ) < option.nearly_zero
                     # Step 3a
                     # Stop
                 else
@@ -84,7 +84,7 @@ function trustregion_quadprog(h_mat, g, Δ, kwargs)
             else
                 # Step 4: Newton's Method
                 count = 0
-                while abs(norm(s) - Δ) > (kwargs.κ_easy * Δ)
+                while abs(norm(s) - Δ) > (option.κ_easy * Δ)
                     # Step 5: Update λ
                     w = l_mat \ s
                     λ = λ + (norm(s) - Δ) / Δ * (dot(s, s) / dot(w, w))
@@ -102,7 +102,7 @@ function trustregion_quadprog(h_mat, g, Δ, kwargs)
                     s = -(h_mat + λ * Matrix{Float64}(I, n, n)) \ g
 
                     count += 1
-                    if count > kwargs.max_iter
+                    if count > option.max_iter
                         @warn "function trustregion_quadprog(): Maximum iteration reached."
                         status = :max_iter
                         break
@@ -111,7 +111,7 @@ function trustregion_quadprog(h_mat, g, Δ, kwargs)
             end
 
             h_mat_mod = h_mat + λ * Matrix{Float64}(I, n, n)
-            if abs(λ) > kwargs.λ_max
+            if abs(λ) > option.λ_max
                 @warn "function trustregion_quadprog(): λ is too large. (λ = " * string(λ) * ")"
                 status = :max_lambda
             end

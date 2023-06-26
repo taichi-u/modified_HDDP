@@ -22,7 +22,7 @@ Forward Sweep Propagation (without Computaion of Derivatives)
 - `ϕ_cost`: Phase cost.
 - `ψ_constr`: Phase constraint.
 """
-function forward_sweep_propagate(prob, x_all, u_all, t_all, p, β_all, Δ_trust_region, x_all_new, u_all_new, l_cost_all_new, kwargs) # Without reference trajectory
+function forward_sweep_propagate(prob, x_all, u_all, t_all, p, β_all, Δ_trust_region, x_all_new, u_all_new, l_cost_all_new, option) # Without reference trajectory
     # println("Forward Sweep Called!!")
     x_all_new .= 0.0
     x_all_new[:, 1] = prob.x0
@@ -31,7 +31,7 @@ function forward_sweep_propagate(prob, x_all, u_all, t_all, p, β_all, Δ_trust_
         dx = x_all_new[:, k] - x_all[:, k] # Difference between new and old state
         du = (u_all_new[:, k] + β_all[:, :, k] * dx) - u_all[:, k] # Difference between new and old control
 
-        u_all_new[:, k] = u_all[:, k] + kwargs.safe_guard_param_2 * Δ_trust_region / max(kwargs.safe_guard_param_2 * Δ_trust_region, norm(du)) * du # New control
+        u_all_new[:, k] = u_all[:, k] + option.safe_guard_param_2 * Δ_trust_region / max(option.safe_guard_param_2 * Δ_trust_region, norm(du)) * du # New control
 
         # Propagate Trajectories
         x_all_new[:, k+1] = dynamics_func(x_all_new[:, k], u_all_new[:, k], NaN, p)
@@ -65,7 +65,7 @@ Forward Sweep Calculation of Derivatives
 - `dg`: Stage constraint function derivatives.
 - `dψ`: Phase constraint function derivatives.
 """
-function forward_sweep_diff(prob, x_all, u_all, t_all, p, df::DiffFxup, dl::DiffLxup, dϕ::Diffϕx, dg::DiffGxup, dψ::Diffψx, kwargs)
+function forward_sweep_diff(prob, x_all, u_all, t_all, p, df::DiffFxup, dl::DiffLxup, dϕ::Diffϕx, dg::DiffGxup, dψ::Diffψx, option)
     df = dynamics_func_diff(x_all, u_all, t_all, p, df)
     dl = stage_cost_func_diff(x_all, u_all, t_all, p, dl)
     dϕ = phase_cost_func_diff(x_all[:, end], p, dϕ)
