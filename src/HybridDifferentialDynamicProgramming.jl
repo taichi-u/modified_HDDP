@@ -5,6 +5,7 @@ using OSQP
 using TensorOperations
 using Dates
 using TOML
+using NamedTupleTools
 
 export HDDP
 export solve
@@ -162,7 +163,7 @@ function solve(prob::HDDP; kwargs...)
             safe_guard_param=1.0e+3 # Safe guarding parameter 2
         )
     )
-    option = merge(defaults, kwargs)
+    option = NamedTuple(merge_recursive(defaults, NamedTuple(kwargs)))
 
     if !option.is_silent
         @printf("======================================================================================\n")
@@ -356,14 +357,14 @@ function output_toml(file_trjdata, x0, u_all, λ, p; title="HDDP solution: " * f
 
     # Data Formatting
     data = Dict(
-        "title" => title,
-        "datetime" => date_now,
-        "comment" => comment,
-        "phase" => [Dict(
-            "state_node" => x0,
-            "control_fwd" => [u_all[i, :] for i in 1:size(u_all, 1)],
-            "lagrange_multiplier" => λ,
-            "static_param" => p
+        :title => title,
+        :datetime => date_now,
+        :comment => comment,
+        :phase => [Dict(
+            :state_node => x0,
+            :control_fwd => [u_all[i, :] for i in 1:size(u_all, 1)],
+            :lagrange_multiplier => λ,
+            :static_param => p
         ),]
     )
 
@@ -372,32 +373,5 @@ function output_toml(file_trjdata, x0, u_all, λ, p; title="HDDP solution: " * f
     end
 
 end
-
-# def output_toml(self, file_trjdata, file_config):
-#     """Output TOML Files Used in Trajectory Optimization
-
-#     Args:
-#         file_trjdata (str): File Name of Trajectory Data
-#         file_config (str): File Name of Configuration
-
-#     Returns:
-#         N/A
-
-#     """
-#     dt_now = datetime.datetime.now()
-
-#     # SNOPT Default Options
-#     trjdata_dict = self._iniguess
-#     trjdata_dict['phase'] = self._vm.unpack(self.result.x)
-#     self._vm.unscale(trjdata_dict['phase'], is_packed=False)
-
-#     trjdata_dict['datetime'] = dt_now
-#     toml.dump(trjdata_dict, open(file_trjdata, mode='w'),
-#                 encoder=toml.TomlNumpyEncoder())
-#     # Output
-#     config_out = self._config
-#     config_out['datetime'] = dt_now
-#     toml.dump(config_out, open(file_config, mode='w'),
-#                 encoder=toml.TomlNumpyEncoder())
 
 end # module DifferentialDynamicProgramming
