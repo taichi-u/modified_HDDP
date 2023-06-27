@@ -1,4 +1,3 @@
-# module DoubleIntegrator
 using LinearAlgebra
 
 export DoubleIntegrator

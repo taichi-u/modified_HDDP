@@ -18,7 +18,7 @@ include("forward_sweep.jl")
 include("backward_sweep.jl")
 include("trustregion_quadprog.jl")
 include("model_double_integrator.jl")
-
+include("model_lqr.jl")
 
 """
 Initialization function of the HybridDifferentialDynamicProgramming module, 
@@ -62,7 +62,7 @@ struct HDDP
     p::Array{Float64,1} # Static parameters
 
     # Constructor of the Struct
-    function HDDP(model, iniguess)
+    function HDDP(model::T, iniguess) where {T<:HDDPModel}
         # Getting Initial Guess Data
         x0_ = iniguess["phase"][1]["state_node"]
         u_all_guess_ = reduce(hcat, iniguess["phase"][1]["control_fwd"])'
