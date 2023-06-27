@@ -11,15 +11,13 @@ export HDDP
 export solve
 export output_toml
 
-include("aux_diff.jl")
-include("model_double_integrator.jl")
-using .DoubleIntegrator
-# include("model_lqr.jl")
-# using .LQR
+abstract type HDDPModel end
 
+include("aux_diff.jl")
 include("forward_sweep.jl")
 include("backward_sweep.jl")
 include("trustregion_quadprog.jl")
+include("model_double_integrator.jl")
 
 
 """
@@ -50,6 +48,7 @@ end
 """
 struct HDDP
     # Fields
+    model # Model of the problem
     nₓ::Integer # Dimension of the state vector
     nᵤ::Integer # Dimension of the control vector
     nₚ::Integer # Dimension of the static parameter vector
@@ -63,7 +62,7 @@ struct HDDP
     p::Array{Float64,1} # Static parameters
 
     # Constructor of the Struct
-    function HDDP(iniguess)
+    function HDDP(model, iniguess)
         # Getting Initial Guess Data
         x0_ = iniguess["phase"][1]["state_node"]
         u_all_guess_ = reduce(hcat, iniguess["phase"][1]["control_fwd"])'
@@ -79,6 +78,7 @@ struct HDDP
 
         # Substitute the value to the fields
         new(
+            model,
             nₓ_,
             nᵤ_,
             nₚ_,

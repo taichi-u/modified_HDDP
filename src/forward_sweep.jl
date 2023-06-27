@@ -34,11 +34,11 @@ function forward_sweep_propagate(prob, x_all, u_all, t_all, p, β_all, Δ_trust_
         u_all_new[:, k] = u_all[:, k] + option.forward.safe_guard_param * Δ_trust_region / max(option.forward.safe_guard_param * Δ_trust_region, norm(du)) * du # New control
 
         # Propagate Trajectories
-        x_all_new[:, k+1] = dynamics_func(x_all_new[:, k], u_all_new[:, k], NaN, p)
-        l_cost_all_new[k] = stage_cost_func(x_all_new[:, k], u_all_new[:, k], NaN, p)[1]
+        x_all_new[:, k+1] = prob.model.dynamics_func(x_all_new[:, k], u_all_new[:, k], NaN, p)
+        l_cost_all_new[k] = prob.model.stage_cost_func(x_all_new[:, k], u_all_new[:, k], NaN, p)[1]
     end
-    ϕ_cost = phase_cost_func(x_all_new[:, end], p)
-    ψ_constr = phase_constraint_func(x_all_new[:, end], p)
+    ϕ_cost = prob.model.phase_cost_func(x_all_new[:, end], p)
+    ψ_constr = prob.model.phase_constraint_func(x_all_new[:, end], p)
 
     return x_all_new, u_all_new, l_cost_all_new, ϕ_cost, ψ_constr
 end
@@ -66,11 +66,11 @@ Forward Sweep Calculation of Derivatives
 - `dψ`: Phase constraint function derivatives.
 """
 function forward_sweep_diff(prob, x_all, u_all, t_all, p, df::DiffFxup, dl::DiffLxup, dϕ::Diffϕx, dg::DiffGxup, dψ::Diffψx, option)
-    df = dynamics_func_diff(x_all, u_all, t_all, p, df)
-    dl = stage_cost_func_diff(x_all, u_all, t_all, p, dl)
-    dϕ = phase_cost_func_diff(x_all[:, end], p, dϕ)
-    dg = stage_constraint_func_diff(x_all, u_all, t_all, p, dg)
-    dψ = phase_constraint_func_diff(x_all[:, end], p, dψ)
+    df = prob.model.dynamics_func_diff(x_all, u_all, t_all, p, df)
+    dl = prob.model.stage_cost_func_diff(x_all, u_all, t_all, p, dl)
+    dϕ = prob.model.phase_cost_func_diff(x_all[:, end], p, dϕ)
+    dg = prob.model.stage_constraint_func_diff(x_all, u_all, t_all, p, dg)
+    dψ = prob.model.phase_constraint_func_diff(x_all[:, end], p, dψ)
 
     return df, dl, dϕ, dg, dψ
 end
