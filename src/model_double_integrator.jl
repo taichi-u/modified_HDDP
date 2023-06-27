@@ -15,16 +15,16 @@ struct DoubleIntegrator <: HDDPModel
     phase_constraint_func_diff::Function
     function DoubleIntegrator()
         return new(
-            _stage_cost_func,
-            _stage_cost_func_diff,
-            _phase_cost_func,
-            _phase_cost_func_diff,
-            _dynamics_func,
-            _dynamics_func_diff,
-            _stage_constraint_func,
-            _stage_constraint_func_diff,
-            _phase_constraint_func,
-            _phase_constraint_func_diff)
+            stage_cost_func_di,
+            stage_cost_func_diff_di,
+            phase_cost_func_di,
+            phase_cost_func_diff_di,
+            dynamics_func_di,
+            dynamics_func_diff_di,
+            stage_constraint_func_di,
+            stage_constraint_func_diff_di,
+            phase_constraint_func_di,
+            phase_constraint_func_diff_di)
     end
 end
 
@@ -44,7 +44,7 @@ Stage Cost Function of Double Integrator Problem
 # Returns
 - `l`: Stage cost values.
 """
-function _stage_cost_func(x_all, u_all, t_all, p; cu=1.0, eps=1.0e-6)
+function stage_cost_func_di(x_all, u_all, t_all, p; cu=1.0, eps=1.0e-6)
     l = cu * sqrt.(u_all .^ 2 .+ eps)
     return l
 end
@@ -66,7 +66,7 @@ Derivatives of Stage Cost Function of Double Integrator Problem
 # Returns
 - `dl`: Derivatives of stage cost (For output).
 """
-function _stage_cost_func_diff(x_all, u_all, t_all, p, dl; cu=1.0, eps=1.0e-6)
+function stage_cost_func_diff_di(x_all, u_all, t_all, p, dl; cu=1.0, eps=1.0e-6)
     # Pre calculation
     u_norm = sqrt.(u_all .^ 2 .+ eps)
 
@@ -99,7 +99,7 @@ Phase Cost Function of Double Integrator Problem
 # Returns
 - `ϕ`: Phase cost values.
 """
-function _phase_cost_func(xf, p; cxf=[1.0e1, 1.0e1], xf_target=[0.0, 0.0])
+function phase_cost_func_di(xf, p; cxf=[1.0e1, 1.0e1], xf_target=[0.0, 0.0])
     ϕ = cxf' * (xf - xf_target) .^ 2
     return ϕ
 end
@@ -119,7 +119,7 @@ Derivatives of Phase Cost Function of Double Integrator Problem
 # Returns
 - `dϕ`: Derivatives of phase cost (For output).
 """
-function _phase_cost_func_diff(xf, p, dϕ; cxf=[1.0e1, 1.0e1], xf_target=[0.0, 0.0])
+function phase_cost_func_diff_di(xf, p, dϕ; cxf=[1.0e1, 1.0e1], xf_target=[0.0, 0.0])
     dϕ.dx = 2.0 * cxf .* (xf - xf_target)
     dϕ.dxx = 2.0 * diagm(cxf)
     return dϕ
@@ -142,14 +142,14 @@ Dynamics Function of Double Integrator Problem
 # Returns
 - `x_next_all`: All next state vectors along trajectory.
 """
-function _dynamics_func(x_all::Array{Float64,2}, u_all::Array{Float64,2}, t_all, p; a_mat=[1.0 0.15; 0.0 1.0], b_mat=[0; 0.25])
+function dynamics_func_di(x_all::Array{Float64,2}, u_all::Array{Float64,2}, t_all, p; a_mat=[1.0 0.15; 0.0 1.0], b_mat=[0; 0.25])
 
     x_next_all = a_mat * x_all + b_mat * u_all
 
     return x_next_all
 end
 
-function _dynamics_func(x::Array{Float64,1}, u::Array{Float64,1}, t, p; a_mat=[1.0 0.15; 0.0 1.0], b_mat=[0; 0.25])
+function dynamics_func_di(x::Array{Float64,1}, u::Array{Float64,1}, t, p; a_mat=[1.0 0.15; 0.0 1.0], b_mat=[0; 0.25])
 
     x_next = a_mat * x + b_mat * u[1] # TODO: 1次元にのみ対応している状態
 
@@ -173,7 +173,7 @@ Derivatives of Dynamics Function of Double Integrator Problem
 # Returns
 - `df`: Derivatives of dynamics (For output).
 """
-function _dynamics_func_diff(x_all, u_all, t_all, p, df; a_mat=[1.0 0.15; 0.0 1.0], b_mat=[0; 0.25])
+function dynamics_func_diff_di(x_all, u_all, t_all, p, df; a_mat=[1.0 0.15; 0.0 1.0], b_mat=[0; 0.25])
 
     n_stage = size(x_all, 2)
 
@@ -213,7 +213,7 @@ Stage Constraint Function of Double Integrator Problem
 ([0.0, 0.0, -1.0], [0.0 0.0; 0.0 0.0; 0.0 0.0], [2.0, 2.0, 0.0])
 ```
 """
-function _stage_constraint_func(x_all, u_all, t_all, p; u_ub=1.0)
+function stage_constraint_func_di(x_all, u_all, t_all, p; u_ub=1.0)
     g_all = u_all .^ 2 .- u_ub
     return g_all
 end
@@ -234,7 +234,7 @@ Derivatives of Stage Constraint Function of Double Integrator Problem
 # Returns
 - `dg`: Derivatives of stage constraint (For output).
 """
-function _stage_constraint_func_diff(x_all, u_all, t_all, p, dg; u_ub=1.0)
+function stage_constraint_func_diff_di(x_all, u_all, t_all, p, dg; u_ub=1.0)
     dg.dx .= 0.0
     dg.du .= 0.0
     dg.du[1, 1, :] = 2.0 * u_all
@@ -256,7 +256,7 @@ Phase Constraint Function
 - `ψ`: Phase constraint values.
 ```
 """
-function _phase_constraint_func(xf, p; xf_target=[0.0, 0.0])
+function phase_constraint_func_di(xf, p; xf_target=[0.0, 0.0])
     ψ = xf - xf_target
     return ψ
 end
@@ -275,7 +275,7 @@ Derivatives of Phase Constraint Function
 # Returns
 - `dψ`: Derivatives of phase constraint (For output).
 """
-function _phase_constraint_func_diff(xf, p, dψ; xf_target=[0.0, 0.0])
+function phase_constraint_func_diff_di(xf, p, dψ; xf_target=[0.0, 0.0])
     dψ.dx .= 0.0
     dψ.dx[1:2, 1:2] = Matrix{Float64}(I, 2, 2)
     dψ.dxx .= 0.0
