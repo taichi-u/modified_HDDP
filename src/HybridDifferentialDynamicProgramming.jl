@@ -357,21 +357,24 @@ function output_toml(file_trjdata, x0, u_all, λ, p; title="HDDP solution: " * f
 
     # Data Formatting
     data = Dict(
-        :title => title,
-        :datetime => date_now,
-        :comment => comment,
-        :phase => [Dict(
-            :state_node => x0,
-            :control_fwd => [u_all[i, :] for i in 1:size(u_all, 1)],
-            :lagrange_multiplier => λ,
-            :static_param => p
+        "title" => title,
+        "datetime" => date_now,
+        "comment" => comment,
+        "phase" => [Dict(
+            "state_node" => x0,
+            "control_fwd" => [u_all[i, :] for i in 1:size(u_all, 1)],
+            "lagrange_multiplier" => λ,
+            "static_param" => p
         ),]
     )
 
+    # Output to TOML file
     open(file_trjdata, "w") do io
         TOML.print(io, data)
     end
 
+    # Return data for reoptimization
+    data
 end
 
 end # module DifferentialDynamicProgramming
