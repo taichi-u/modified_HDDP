@@ -19,7 +19,6 @@ include("backward_sweep.jl")
 include("trustregion_quadprog.jl")
 include("model_double_integrator.jl")
 include("model_lqr.jl")
-include("model_lqr_constrained.jl")
 
 """
 Initialization function of the HybridDifferentialDynamicProgramming module, 

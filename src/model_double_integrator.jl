@@ -3,6 +3,20 @@ using NamedTupleTools
 
 export DoubleIntegrator
 
+"""
+DoubleIntegrator{K}(; kwargs...)
+
+Constructor of the Struct `DoubleIntegrator{K}`.
+
+# Keyword Arguments
+- `cu`: Coefficient of stage cost (default value is 1.0).
+- `cxf`: Coefficient of phase cost (defaults value is [1.0e1, 1.0e1]).
+- `xf_target`: Target final state vectors (default value is [0.0, 0.0]).
+- `a_mat`: Coefficient Matrix A (default value is [1.0 0.15; 0.0 1.0]).
+- `b_mat`: Coefficient Matrix B (default value is [0; 0.25])
+- `u_ub`: Upper bound of control inputs (default value is 1.0).
+- `eps`: Small value (default value is 1.0e-6)
+"""
 struct DoubleIntegrator{K} <: HDDPModel
     stage_cost_func::Function
     stage_cost_func_diff::Function
@@ -41,10 +55,6 @@ struct DoubleIntegrator{K} <: HDDPModel
         - `t_all`: All time along trajectory.
         - `p`: Static parameters.
 
-        # Keyword Arguments
-        - `cu`: Coefficient of stage cost (default value is 1.0).
-        - `eps`: Small value (default value is 1.0e-6)
-
         # Returns
         - `l`: Stage cost values.
         """
@@ -62,10 +72,6 @@ struct DoubleIntegrator{K} <: HDDPModel
         - `t_all`: All time along trajectory.
         - `p`: Static parameters.
         - `dl`: Derivatives of stage cost (For output).
-
-        # Keyword Arguments
-        - `cu`: Coefficient of stage cost (default value is 1.0).
-        - `eps`: Small value (default value is 1.0e-6)
 
         # Returns
         - `dl`: Derivatives of stage cost (For output).
@@ -96,10 +102,6 @@ struct DoubleIntegrator{K} <: HDDPModel
         - `xf`: Final state vectors on trajectory.
         - `p`: Static parameters.
 
-        # Keyword Arguments
-        - `cxf`: Coefficient of phase cost (defaults value is [1.0e1, 1.0e1]).
-        - `xf_target`: Target final state vectors (default value is [0.0, 0.0]).
-
         # Returns
         - `ϕ`: Phase cost values.
         """
@@ -115,10 +117,6 @@ struct DoubleIntegrator{K} <: HDDPModel
         - `xf`: Final state vectors on trajectory.
         - `p`: Static parameters.
         - `dϕ`: Derivatives of phase cost (For output).
-
-        # Keyword Arguments
-        - `cxf`: Coefficient of phase cost (defaults value is [1.0e1, 1.0e1]).
-        - `xf_target`: Target final state vectors (default value is [0.0, 0.0]).
 
         # Returns
         - `dϕ`: Derivatives of phase cost (For output).
@@ -138,10 +136,6 @@ struct DoubleIntegrator{K} <: HDDPModel
         - `u_all`: All control vectors along trajectory.
         - `t_all`: All time along trajectory.
         - `p`: Static parameters.
-
-        # Keyword Arguments
-        - `a_mat`: Coefficient Matrix A (default value is [1.0 0.15; 0.0 1.0]).
-        - `b_mat`: Coefficient Matrix B (default value is [0; 0.25])
 
         # Returns
         - `x_next_all`: All next state vectors along trajectory.
@@ -169,10 +163,6 @@ struct DoubleIntegrator{K} <: HDDPModel
         - `t_all`: All time along trajectory.
         - `p`: Static parameters.
         - `df`: Derivatives of dynamics (For output).
-
-        # Keyword Arguments
-        - `a_mat`: Coefficient Matrix A (default value is [1.0 0.15; 0.0 1.0]).
-        - `b_mat`: Coefficient Matrix B (default value is [0; 0.25])
 
         # Returns
         - `df`: Derivatives of dynamics (For output).
@@ -204,9 +194,6 @@ struct DoubleIntegrator{K} <: HDDPModel
         - `t_all`: All time along trajectory.
         - `p`: Static parameters.
 
-        # Keyword Arguments
-        - `u_ub`: Upper bound of control inputs (default value is 1.0).
-
         # Example
         ```
         > x_all = [-2.0 0.0 
@@ -232,9 +219,6 @@ struct DoubleIntegrator{K} <: HDDPModel
         - `p`: Static parameters.
         - `dg`: Derivatives of stage constraint (For output).
 
-        # Keyword Arguments
-        - `u_ub`: Upper bound of control inputs (default value is 1.0).
-
         # Returns
         - `dg`: Derivatives of stage constraint (For output).
         """
@@ -253,9 +237,6 @@ struct DoubleIntegrator{K} <: HDDPModel
         - `xf`: Final state vectors on trajectory.
         - `p`: Static parameters.
 
-        # Keyword Arguments
-        - `xf_target`: Target final state vectors (default value is [0.0, 0.0]).
-
         # Returns
         - `ψ`: Phase constraint values.
         ```
@@ -271,10 +252,6 @@ struct DoubleIntegrator{K} <: HDDPModel
         # Arguments
         - `xf`: Final state vectors on trajectory.
         - `p`: Static parameters.
-
-        # Keyword Arguments
-        - `xf_target`: Target final state vectors (default value is [0.0, 0.0]).
-        - `dψ`: Derivatives of phase constraint (For output).
 
         # Returns
         - `dψ`: Derivatives of phase constraint (For output).
