@@ -82,10 +82,10 @@ struct HDDP
             nₓ_,
             nᵤ_,
             nₚ_,
-            1,            #= n_g =#
-            n_λ_,
+            model.num_stage_constraints, # n_g
+            model.num_phase_constraints, # n_λ
             n_stage_,
-            1,            #= m_phase_ =#
+            length(iniguess["phase"]),            #= m_phase_ =#
             x0_,
             u_all_guess_,
             λ_,
