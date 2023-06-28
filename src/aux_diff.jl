@@ -1,5 +1,3 @@
-export DiffLxup, DiffFxup, Diffϕx, DiffGxup, Diffψx, DiffVxλ
-
 """
 Struct defines the derivatives of the stage cost function L.
 """
