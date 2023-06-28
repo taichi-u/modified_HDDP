@@ -17,7 +17,7 @@ struct LQRConstrained <: HDDPModel
     """
     Constructor of Constrained LQR
     """
-    function LQRConstrained()
+    function LQRConstrained(; kwargs...)
 
         """ 
         Stage Cost Function of Linear-Quadratic Regulator Problem

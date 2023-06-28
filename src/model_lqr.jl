@@ -17,7 +17,7 @@ struct LQR <: HDDPModel
     """
     Constructor of LQR
     """
-    function LQR()
+    function LQR(; kwargs...)
 
         """ 
         Stage Cost Function of Linear-Quadratic Regulator Problem

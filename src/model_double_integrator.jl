@@ -17,7 +17,7 @@ struct DoubleIntegrator <: HDDPModel
     """
     Constructor of Double Integrator
     """
-    function DoubleIntegrator()
+    function DoubleIntegrator(; kwargs...)
         """ 
         Stage Cost Function of Double Integrator Problem
 
