@@ -1,12 +1,22 @@
+using Dates
+using TOML
+
+export generate_trjdata, save_trjdata
+
 """
-Output the results of HDDP to TOML files.
+Generate trajectory data from the results of HDDP
 
 # Arguments
-- `file_trjdata`: File name of trajectory Data
+- `x0`: Initial state vector.
+- `u_all`: Control input vectors on trajectory.
+- `λ`: Lagrange multiplier vectors on trajectory.
+- `p`: Static parameters.
+
+# Keyword Arguments
 - `title`: Title of the TOML file (default value is "HDDP solution: <file_name>")
 - `comment`: Comment of the TOML file (default value is "N/A")
 """
-function output_toml(file_trjdata, x0, u_all, λ, p; title="HDDP solution: " * file_trjdata, comment="N/A")
+function generate_trjdata(x0, u_all, λ, p; title="HDDP solution: " * file_trjdata, comment="N/A")
     date_now = Dates.now()
 
     # Data Formatting
@@ -22,11 +32,33 @@ function output_toml(file_trjdata, x0, u_all, λ, p; title="HDDP solution: " * f
         ),]
     )
 
+    # Return data for reoptimization
+    return data
+end
+
+"""
+Save and output the results of HDDP to TOML files.
+
+# Arguments
+- `file_trjdata`: File name of trajectory Data
+- `x_all`: State vectors on trajectory.
+- `u_all`: Control input vectors on trajectory.
+- `λ`: Lagrange multiplier vectors on trajectory.
+- `p`: Static parameters.
+
+# Keyword Arguments
+- `title`: Title of the TOML file (default value is "HDDP solution: <file_name>")
+- `comment`: Comment of the TOML file (default value is "N/A")
+"""
+function save_trjdata(file_trjdata, x_all, u_all, λ, p; title="HDDP solution: " * file_trjdata, comment="N/A")
+
+    data = generate_trjdata(x_all[:, 1], u_all, λ, p; title=title, comment=comment)
+
     # Output to TOML file
     open(file_trjdata, "w") do io
         TOML.print(io, data)
     end
 
     # Return data for reoptimization
-    data
+    return data
 end

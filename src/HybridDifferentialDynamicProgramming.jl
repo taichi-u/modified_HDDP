@@ -9,7 +9,6 @@ using NamedTupleTools
 
 export HDDP
 export solve
-export output_toml
 
 abstract type HDDPModel end
 
