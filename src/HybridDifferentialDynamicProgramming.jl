@@ -125,6 +125,22 @@ Solve Hybrid Differential Dynamic Programming (HDDP) problem.
 - `backward.near_zero_l` : Near zero value larger (quadprog) (default value is 1.0e-15)
 - `backward.safe_guard_param` : Safe guarding parameter 1 (default value is 1.0e+3)
 - `forward.safe_guard_param` : Safe guarding parameter 2 (default value is 1.0e+3)
+
+# Return
+- `hddp_status`: HDDP status
+- `trace`: Trace of optimization steps
+- `HDDPResults`: HDDP results includings
+    - `x_all`: State trajectory
+    - `u_all`: Control on trajectory
+    - `λ`: Lagrange multiplier
+    - `p`: Static parameters
+    - `l_cost_all`: Cost on trajectory
+    - `ϕ_cost`: Phase cost
+    - `ψ_constr`: Phase constraint
+    - `α_all`: Open loop control policy
+    - `β_all`: Linear closed loop control policy with respect to the state
+    - `γ_all`: Closed loop control policy with respect to phase constraints
+
 """
 function solve(prob::HDDP; kwargs...)
 
@@ -340,8 +356,7 @@ function solve(prob::HDDP; kwargs...)
         @printf("======================================================================================\n")
     end
 
-    return hddp_status, trace, x_all, u_all, λ, prob.p, l_cost_all, ϕ_cost, ψ_constr
-
+    return hddp_status, trace, HDDPResults(x_all, u_all, λ, prob.p, l_cost_all, ϕ_cost, ψ_constr, α_all, β_all, γ_all)
 end
 
 end # module DifferentialDynamicProgramming

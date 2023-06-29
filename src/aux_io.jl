@@ -1,8 +1,45 @@
 using Dates
 using TOML
 
+export HDDPResults
 export load_trjdata_from_toml, load_config_from_toml
 export generate_trjdata, save_trjdata_to_toml
+
+"""
+Struct of HDDP results.
+
+# Attributes
+- `x_all`: State trajectory
+- `u_all`: Control on trajectory
+- `λ`: Lagrange multiplier
+- `p`: Static parameters
+- `l_cost_all`: Cost on trajectory
+- `ϕ_cost`: Phase cost
+- `ψ_constr`: Phase constraint
+- `α_all`: Open loop control policy
+- `β_all`: Linear closed loop control policy with respect to the state
+- `γ_all`: Closed loop control policy with respect to phase constraints
+"""
+mutable struct HDDPResults
+    x_all::Array{Float64,2}
+    u_all::Array{Float64,2}
+    λ::Array{Float64,1}
+    p::Array{Float64,1}
+    l_cost_all::Array{Float64,1}
+    ϕ_cost::Float64
+    ψ_constr::Array{Float64,1}
+    α_all::Array{Float64,2}
+    β_all::Array{Float64,3}
+    γ_all::Array{Float64,3}
+
+    """
+    Constructor of HDDPResults.
+    """
+    function HDDPResults(x_all, u_all, λ, p, l_cost_all, ϕ_cost, ψ_constr, α_all, β_all, γ_all)
+        new(x_all, u_all, λ, p, l_cost_all, ϕ_cost, ψ_constr, α_all, β_all, γ_all)
+    end
+end
+
 
 """ 
 Load trajectory data from TOML file.
@@ -41,10 +78,7 @@ end
 Generate trajectory data from the results of HDDP
 
 # Arguments
-- `x0`: Initial state vector.
-- `u_all`: Control input vectors on trajectory.
-- `λ`: Lagrange multiplier vectors on trajectory.
-- `p`: Static parameters.
+- `result`: HDDPResults
 
 # Keyword Arguments
 - `title`: Title of the TOML file (default value is "HDDP solution: <file_name>")
@@ -53,7 +87,7 @@ Generate trajectory data from the results of HDDP
 # Return
 - `data`: Trajectory data
 """
-function generate_trjdata(x0, u_all, λ, p; title="HDDP solution: " * file_trjdata, comment="N/A")
+function generate_trjdata(result::HDDPResults; title="HDDP solution: " * file_trjdata, comment="N/A")
     date_now = Dates.now()
 
     # Data Formatting
@@ -62,10 +96,10 @@ function generate_trjdata(x0, u_all, λ, p; title="HDDP solution: " * file_trjda
         "datetime" => date_now,
         "comment" => comment,
         "phase" => [Dict(
-            "state_node" => x0,
-            "control_fwd" => [u for u in eachrow(u_all)],
-            "lagrange_multiplier" => λ,
-            "static_param" => p
+            "state_node" => result.x_all[:, 1],
+            "control_fwd" => [u for u in eachrow(result.u_all)],
+            "lagrange_multiplier" => result.λ,
+            "static_param" => result.p
         ),]
     )
 
@@ -77,11 +111,8 @@ end
 Save and output the results of HDDP to TOML files.
 
 # Arguments
-- `file_name`: File name of trajectory Data
-- `x_all`: State vectors on trajectory.
-- `u_all`: Control input vectors on trajectory.
-- `λ`: Lagrange multiplier vectors on trajectory.
-- `p`: Static parameters.
+- `result`: HDDPResults.
+- `file_name`: File name of trajectory data.
 
 # Keyword Arguments
 - `title`: Title of the TOML file (default value is "HDDP solution: <file_name>")
@@ -90,9 +121,9 @@ Save and output the results of HDDP to TOML files.
 # Return
 - `data`: Trajectory data
 """
-function save_trjdata_to_toml(file_name, x_all, u_all, λ, p; title="HDDP solution: " * file_name, comment="N/A")
+function save_trjdata_to_toml(result::HDDPResults, file_name; title="HDDP solution: " * file_name, comment="N/A")
 
-    data = generate_trjdata(x_all[:, 1], u_all, λ, p; title=title, comment=comment)
+    data = generate_trjdata(result; title=title, comment=comment)
 
     # Output to TOML file
     open(file_name, "w") do io
