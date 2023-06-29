@@ -41,7 +41,7 @@ end
 Generate trajectory data from the results of HDDP
 
 # Arguments
-- `result`: Trajectory
+- `results`: Trajectory
 
 # Keyword Arguments
 - `title`: Title of the TOML file (default value is "HDDP solution: <file_name>")
@@ -50,7 +50,7 @@ Generate trajectory data from the results of HDDP
 # Return
 - `data`: Trajectory data
 """
-function generate_trjdata(result::Trajectory; title="HDDP solution: " * file_trjdata, comment="N/A")
+function generate_trjdata(results::Trajectory; title="HDDP solution: " * file_trjdata, comment="N/A")
     date_now = Dates.now()
 
     # Data Formatting
@@ -59,10 +59,10 @@ function generate_trjdata(result::Trajectory; title="HDDP solution: " * file_trj
         "datetime" => date_now,
         "comment" => comment,
         "phase" => [Dict(
-            "state_node" => result.x_all[:, 1],
-            "control_fwd" => [u for u in eachrow(result.u_all)],
-            "lagrange_multiplier" => result.λ,
-            "static_param" => result.p
+            "state_node" => results.x_all[:, 1],
+            "control_fwd" => [u for u in eachrow(results.u_all)],
+            "lagrange_multiplier" => results.λ,
+            "static_param" => results.p
         ),]
     )
 
@@ -74,7 +74,7 @@ end
 Save and output the results of HDDP to TOML files.
 
 # Arguments
-- `result`: Trajectory.
+- `results`: Trajectory.
 - `file_name`: File name of trajectory data.
 
 # Keyword Arguments
@@ -84,9 +84,9 @@ Save and output the results of HDDP to TOML files.
 # Return
 - `data`: Trajectory data
 """
-function save_trjdata_to_toml(result::Trajectory, file_name; title="HDDP solution: " * file_name, comment="N/A")
+function save_trjdata_to_toml(results::Trajectory, file_name; title="HDDP solution: " * file_name, comment="N/A")
 
-    data = generate_trjdata(result; title=title, comment=comment)
+    data = generate_trjdata(results; title=title, comment=comment)
 
     # Output to TOML file
     open(file_name, "w") do io
