@@ -12,8 +12,8 @@ export solve
 
 abstract type HDDPModel end
 
-include("aux/aux_type.jl")
 include("aux/aux_diff.jl")
+include("aux/aux_type.jl")
 include("aux/aux_io.jl")
 include("forward_sweep.jl")
 include("backward_sweep.jl")
