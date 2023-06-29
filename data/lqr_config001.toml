@@ -10,6 +10,3 @@ tol_feasible=1.0e-3
 [trust_region]
 "Δ_ini"=1.0e+5
 "scaling_for_λ"=1.0e-10
-
-[backward]
-safe_guard_param=1.0e+1

@@ -12,13 +12,14 @@ export solve
 
 abstract type HDDPModel end
 
-include("aux_diff.jl")
-include("aux_io.jl")
+include("aux/aux_type.jl")
+include("aux/aux_diff.jl")
+include("aux/aux_io.jl")
 include("forward_sweep.jl")
 include("backward_sweep.jl")
 include("trustregion_quadprog.jl")
-include("model_double_integrator.jl")
-include("model_lqr.jl")
+include("model/model_double_integrator.jl")
+include("model/model_lqr.jl")
 
 """
 Initialization function of the HybridDifferentialDynamicProgramming module, 
