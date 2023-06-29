@@ -1,15 +1,7 @@
-# This is a configration file of multiple shooting trajectory optimization
+# This is a configration file of Hybrid DDP
 title = "Configration file for double integrator problem"
 datetime = 2023-06-25T23:04:09.000Z
 comment = "This sample problem corresponds to used in MATLAB DDP"
 
 # Configration
-max_minor_iter=100
-tol_feasible=1.0e+10
-
-[trust_region]
-"Δ_ini"=1.0e+5
-"scaling_for_λ"=1.0e-10
-
-[backward]
-safe_guard_param=1.0e+1
+max_minor_iter=1000
