@@ -199,17 +199,17 @@ function solve(prob::HDDP; kwargs...)
     )
     Δx_all = zeros(prob.nₓ, prob.n_stage + 1) # Change in state trajectory
     Δλ = zeros(prob.n_λ) # Change in Lagrange multiplier
-    π_all = ControlPolicy(
+    policy = ControlPolicy(
         zeros(prob.nᵤ, prob.n_stage), # α_all, Open loop control policy
         zeros(prob.nᵤ, prob.nₓ, prob.n_stage), # β_all, Linear closed loop control policy with respect to the state
         zeros(prob.nᵤ, prob.n_λ, prob.n_stage), # γ_all, Closed loop control policy with respect to phase constraints
     )
-    cost_constraints = CostConstraints(
+    costs = CostConstraints(
         zeros(prob.n_stage), # l_cost_all, Cost on trajectory
         0.0, # ϕ_cost, Phase cost
         zeros(prob.n_λ), # ψ_constr, Phase constraint
     )
-    cost_constraints_new = CostConstraints(
+    costs_new = CostConstraints(
         zeros(prob.n_stage), # l_cost_all_new, Cost on trajectory
         0.0, # ϕ_cost_new, Phase cost
         zeros(prob.n_λ), # ψ_constr_new, Phase constraint
@@ -232,7 +232,7 @@ function solve(prob::HDDP; kwargs...)
     model_quadprog = OSQP.Model() # Quadratic Programming Model
 
     # Step 0: Forward sweep propagate trajectory
-    traj_new, cost_constraints = forward_sweep_propagate(prob, traj, π_all, Δ_trust_region, traj_new, cost_constraints, option)
+    traj_new, costs = forward_sweep_propagate(prob, traj, policy, Δ_trust_region, traj_new, costs, option)
     traj.x_all .= traj_new.x_all
     traj.u_all .= traj_new.u_all
 
@@ -255,17 +255,17 @@ function solve(prob::HDDP; kwargs...)
         end
 
         # Step 2: Backward sweep = Compute optimal control law and cost-to-go function
-        hddp_status, expected_reduction, dv, π_all, Δλ = backward_sweep(prob, model_quadprog, traj, Δx_all, diffs, Δ_trust_region, expected_reduction, dv, π_all, Δλ, option)
+        hddp_status, expected_reduction, dv, policy, Δλ = backward_sweep(prob, model_quadprog, traj, Δx_all, diffs, Δ_trust_region, expected_reduction, dv, policy, Δλ, option)
 
         # Step 3: Convergence test
         ΔJ_expected = sum(expected_reduction[1, :] + expected_reduction[2, :])
-        if abs(ΔJ_expected) < option.tol_optimal && sum(cost_constraints.ψ_constr) < option.tol_feasible && hddp_status == :backward_success
+        if abs(ΔJ_expected) < option.tol_optimal && sum(costs.ψ_constr) < option.tol_feasible && hddp_status == :backward_success
             hddp_status = :solved
 
             # Update Trace
             push!(trace, :update, iter, true)
-            push!(trace, :cost, iter, sum(cost_constraints.l_cost_all) + cost_constraints.ϕ_cost)
-            push!(trace, :phase_constraint, iter, sum(cost_constraints.ψ_constr))
+            push!(trace, :cost, iter, sum(costs.l_cost_all) + costs.ϕ_cost)
+            push!(trace, :phase_constraint, iter, sum(costs.ψ_constr))
             push!(trace, :dj_exp, iter, ΔJ_expected)
             push!(trace, :dj_act, iter, NaN)
             push!(trace, :trust_region_Δ, iter, Δ_trust_region)
@@ -279,9 +279,9 @@ function solve(prob::HDDP; kwargs...)
         # Step 4: Forward-sweep and trust-region update
         if hddp_status == :backward_success
 
-            @tensor traj_new.u_all[i, k] = traj.u_all[i, k] + π_all.α_all[i, k] + π_all.γ_all[i, j, k] * Δλ[j]
-            traj_new, cost_constraints_new = forward_sweep_propagate(prob, traj, π_all, Δ_trust_region, traj_new, cost_constraints_new, option)
-            ΔJ_actual = sum(cost_constraints_new.l_cost_all) + cost_constraints_new.ϕ_cost + (traj.λ + Δλ)' * cost_constraints_new.ψ_constr - sum(cost_constraints.l_cost_all) - cost_constraints.ϕ_cost - traj.λ' * cost_constraints.ψ_constr
+            @tensor traj_new.u_all[i, k] = traj.u_all[i, k] + policy.α_all[i, k] + policy.γ_all[i, j, k] * Δλ[j]
+            traj_new, costs_new = forward_sweep_propagate(prob, traj, policy, Δ_trust_region, traj_new, costs_new, option)
+            ΔJ_actual = sum(costs_new.l_cost_all) + costs_new.ϕ_cost + (traj.λ + Δλ)' * costs_new.ψ_constr - sum(costs.l_cost_all) - costs.ϕ_cost - traj.λ' * costs.ψ_constr
             ρ_rate = ΔJ_actual / ΔJ_expected
 
             # Trust Region Update
@@ -312,21 +312,21 @@ function solve(prob::HDDP; kwargs...)
             traj.x_all .= traj_new.x_all
             Δx_all .= traj_new.x_all .- traj.x_all
             traj.u_all .= traj_new.u_all
-            cost_constraints.l_cost_all .= cost_constraints_new.l_cost_all
-            cost_constraints.ϕ_cost = cost_constraints_new.ϕ_cost
-            cost_constraints.ψ_constr = cost_constraints_new.ψ_constr
+            costs.l_cost_all .= costs_new.l_cost_all
+            costs.ϕ_cost = costs_new.ϕ_cost
+            costs.ψ_constr = costs_new.ψ_constr
             traj.λ += Δλ
             is_updated = true
 
             # Print Status
             if !option.is_silent
-                @printf("| %6d | %s | %+.2e | %+.2e | %+.2e | %+.2e | %+.2e | %s |\n", iter, "UPDATED", sum(cost_constraints.l_cost_all) + cost_constraints.ϕ_cost, ΔJ_expected, ΔJ_actual, sum(cost_constraints.ψ_constr), log10(Δ_trust_region), string(hddp_status)[1:3])
+                @printf("| %6d | %s | %+.2e | %+.2e | %+.2e | %+.2e | %+.2e | %s |\n", iter, "UPDATED", sum(costs.l_cost_all) + costs.ϕ_cost, ΔJ_expected, ΔJ_actual, sum(costs.ψ_constr), log10(Δ_trust_region), string(hddp_status)[1:3])
             end
 
             # Add Trace
             push!(trace, :update, iter, true)
-            push!(trace, :cost, iter, sum(cost_constraints.l_cost_all) + cost_constraints.ϕ_cost)
-            push!(trace, :phase_constraint, iter, sum(cost_constraints.ψ_constr))
+            push!(trace, :cost, iter, sum(costs.l_cost_all) + costs.ϕ_cost)
+            push!(trace, :phase_constraint, iter, sum(costs.ψ_constr))
             push!(trace, :dj_exp, iter, ΔJ_expected)
             push!(trace, :dj_act, iter, ΔJ_actual)
             push!(trace, :trust_region_Δ, iter, Δ_trust_region)
@@ -337,13 +337,13 @@ function solve(prob::HDDP; kwargs...)
 
             # Print Status
             if !option.is_silent
-                @printf("| %6d | %s | %+.2e | %+.2e | %+.2e | %+.2e | %+.2e | %s |\n", iter, "Oops...", sum(cost_constraints.l_cost_all) + cost_constraints.ϕ_cost, ΔJ_expected, ΔJ_actual, sum(cost_constraints.ψ_constr), log10(Δ_trust_region), string(hddp_status)[1:3])
+                @printf("| %6d | %s | %+.2e | %+.2e | %+.2e | %+.2e | %+.2e | %s |\n", iter, "Oops...", sum(costs.l_cost_all) + costs.ϕ_cost, ΔJ_expected, ΔJ_actual, sum(costs.ψ_constr), log10(Δ_trust_region), string(hddp_status)[1:3])
             end
 
             # Add Trace
             push!(trace, :update, iter, false)
-            push!(trace, :cost, iter, sum(cost_constraints.l_cost_all) + cost_constraints.ϕ_cost)
-            push!(trace, :phase_constraint, iter, sum(cost_constraints.ψ_constr))
+            push!(trace, :cost, iter, sum(costs.l_cost_all) + costs.ϕ_cost)
+            push!(trace, :phase_constraint, iter, sum(costs.ψ_constr))
             push!(trace, :dj_exp, iter, ΔJ_expected)
             push!(trace, :dj_act, iter, ΔJ_actual)
             push!(trace, :trust_region_Δ, iter, Δ_trust_region)

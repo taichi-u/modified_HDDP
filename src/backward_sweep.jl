@@ -25,7 +25,7 @@ Backward Sweep Calculation of HDDP
 - `Δ_trust_region`: Trust region radius.
 - `expected_reduction`: Expected reduction of cost (for output).
 - `dv`: Derivatives of cost-to-go approximation (for output).
-- `π_all`: All control policy along trajectory (for output) includes:
+- `policy`: All control policy along trajectory (for output) includes:
     - `α_all`: All linear open loop control policy along trajectory (for output).
     - `β_all`: All linear closed loop control policy with respect to state along trajectory (for output).
     - `γ_all`: All linear closed loop control policy with respect to Lagrange multiplier along trajectory (for output).
@@ -35,13 +35,13 @@ Backward Sweep Calculation of HDDP
 - `status`: status of the solution
 - `expected_reduction`: Expected reduction of cost.
 - `dv`: Derivatives of cost-to-go approximation.
-- `π_all`: All control policy along trajectory includes:
+- `policy`: All control policy along trajectory includes:
     - `α_all`: All linear closed loop control policy along trajectory.
     - `β_all`: All linear closed loop control policy along trajectory.
     - `γ_all`: All linear closed loop control policy along trajectory.
 - `Δλ`: Lagrange multiplier update.
 """
-function backward_sweep(prob, model_quadprog, traj, Δx_all, diffs, Δ_trust_region, expected_reduction, dv, π_all, Δλ, option)
+function backward_sweep(prob, model_quadprog, traj, Δx_all, diffs, Δ_trust_region, expected_reduction, dv, policy, Δλ, option)
     # Initialization
     status = :backward_success
     expected_reduction .= 0.0
@@ -50,9 +50,9 @@ function backward_sweep(prob, model_quadprog, traj, Δx_all, diffs, Δ_trust_reg
     dv.dxx .= 0.0
     dv.dλλ .= 0.0
     dv.dxλ .= 0.0
-    π_all.α_all .= 0.0
-    π_all.β_all .= 0.0
-    π_all.γ_all .= 0.0
+    policy.α_all .= 0.0
+    policy.β_all .= 0.0
+    policy.γ_all .= 0.0
 
     # Calculate Constraint
     g = prob.model.stage_constraint_func(traj.x_all, traj.u_all, NaN, traj.p) # NaN = traj.t_all
@@ -86,7 +86,7 @@ function backward_sweep(prob, model_quadprog, traj, Δx_all, diffs, Δ_trust_reg
         quu_reg, trqp_status, _ = trustregion_quadprog(quu, qu, Δ_trust_region, option.trust_region)
         if trqp_status != :optimal
             status = :backward_failure
-            return status, expected_reduction, dv, π_all, Δλ
+            return status, expected_reduction, dv, policy, Δλ
         end
 
         # Compute Inverse
@@ -133,9 +133,9 @@ function backward_sweep(prob, model_quadprog, traj, Δx_all, diffs, Δ_trust_reg
 
         # Substitute Control Law
         β_k = option.backward.safe_guard_param * norm(α_k .+ option.backward.near_zero_s) / maximum([option.backward.safe_guard_param * norm(α_k .+ option.backward.near_zero_s), norm(β_k * Δx_all[:, k])]) * β_k # Lantoine et al. 2012, Part 2, Eq.(8)
-        π_all.α_all[:, k] = α_k
-        π_all.β_all[:, :, k] = β_k
-        π_all.γ_all[:, :, k] = γ_k
+        policy.α_all[:, k] = α_k
+        policy.β_all[:, :, k] = β_k
+        policy.γ_all[:, :, k] = γ_k
 
         # Update Cost-to-go Approximation
         # See Jacobson and Mayne's DDP book p.107
@@ -169,5 +169,5 @@ function backward_sweep(prob, model_quadprog, traj, Δx_all, diffs, Δ_trust_reg
         expected_reduction[:, end] = [qλ' * Δλ; 0.5 * Δλ' * qλλ * Δλ]
     end
 
-    return status, expected_reduction, dv, π_all, Δλ
+    return status, expected_reduction, dv, policy, Δλ
 end

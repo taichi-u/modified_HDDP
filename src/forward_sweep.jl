@@ -10,7 +10,7 @@ Forward Sweep Propagation (without Computaion of Derivatives)
     - `u_all`: All control vectors along trajectory.
     - `t_all`: All time along trajectory.
     - `p`: Static parameters.
-- `π_all`: All control policy along trajectory includes:
+- `policy`: All control policy along trajectory includes:
     - `α_all`: All linear open loop control policy along trajectory.
     - `β_all`: All linear closed loop control policy with respect to state along trajectory.
     - `γ_all`: All linear closed loop control policy with respect to Lagrange multiplier along trajectory.
@@ -20,7 +20,7 @@ Forward Sweep Propagation (without Computaion of Derivatives)
     - `u_all_new`: Updated all control vectors along trajectory (for output).
     - `t_all_new`: Updated all time along trajectory (for output).
     - `p`: Static parameters.
-- `cost_constraints`: Cost and constraint(for output) values includes:
+- `costs`: Cost and constraint(for output) values includes:
     - `l_cost_all`: Updated all cost vectors along trajectory (for output).
     - `ϕ_cost`: Updated phase cost (for output).
     - `ψ_constr`: Updated phase constraint (for output).
@@ -31,30 +31,30 @@ Forward Sweep Propagation (without Computaion of Derivatives)
     - `u_all_new`: Updated all control vectors along trajectory.
     - `t_all_new`: Updated all time along trajectory.
     - `p`: Static parameters.
-- `cost_constraints`: Cost and constraint(for output) values includes:
+- `costs`: Cost and constraint(for output) values includes:
     - `l_cost_all`: Updated all cost vectors along trajectory.
     - `ϕ_cost`: Updated phase cost.
     - `ψ_constr`: Updated phase constraint.
 """
-function forward_sweep_propagate(prob, traj, π_all, Δ_trust_region, traj_new, cost_constraints, option) # Without reference trajectory
+function forward_sweep_propagate(prob, traj, policy, Δ_trust_region, traj_new, costs, option) # Without reference trajectory
     # println("Forward Sweep Called!!")
     traj_new.x_all .= 0.0
     traj_new.x_all[:, 1] = prob.x0
 
     for k = 1:prob.n_stage
         dx = traj_new.x_all[:, k] - traj.x_all[:, k] # Difference between new and old state
-        du = (traj_new.u_all[:, k] + π_all.β_all[:, :, k] * dx) - traj.u_all[:, k] # Difference between new and old control
+        du = (traj_new.u_all[:, k] + policy.β_all[:, :, k] * dx) - traj.u_all[:, k] # Difference between new and old control
 
         traj_new.u_all[:, k] = traj.u_all[:, k] + option.forward.safe_guard_param * Δ_trust_region / max(option.forward.safe_guard_param * Δ_trust_region, norm(du)) * du # New control
 
         # Propagate Trajectories
         traj_new.x_all[:, k+1] = prob.model.dynamics_func(traj_new.x_all[:, k], traj_new.u_all[:, k], NaN, traj.p)
-        cost_constraints.l_cost_all[k] = prob.model.stage_cost_func(traj_new.x_all[:, k], traj_new.u_all[:, k], NaN, traj.p)[1]
+        costs.l_cost_all[k] = prob.model.stage_cost_func(traj_new.x_all[:, k], traj_new.u_all[:, k], NaN, traj.p)[1]
     end
-    cost_constraints.ϕ_cost = prob.model.phase_cost_func(traj_new.x_all[:, end], traj.p)
-    cost_constraints.ψ_constr = prob.model.phase_constraint_func(traj_new.x_all[:, end], traj.p)
+    costs.ϕ_cost = prob.model.phase_cost_func(traj_new.x_all[:, end], traj.p)
+    costs.ψ_constr = prob.model.phase_constraint_func(traj_new.x_all[:, end], traj.p)
 
-    return traj_new, cost_constraints
+    return traj_new, costs
 end
 
 """
