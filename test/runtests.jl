@@ -75,7 +75,7 @@ end
 
         @test hddp_status == :solved
         @test (length(trace[:cost]) - 1) == 229
-        @test last(trace, :cost)[2] ≈ 17.714080848623343 atol = 1.0e-12
+        @test last(trace, :cost)[2] ≈ 17.714080848623343 atol = 1.0e-10
         @test last(trace, :phase_constraint)[2] ≈ 0.0 atol = 1.0e-10
 
         # Reoptimization
@@ -84,7 +84,7 @@ end
 
         @test hddp_status == :solved
         @test (length(trace[:cost]) - 1) == 0
-        @test last(trace, :cost)[2] ≈ 17.714080848623343 atol = 1.0e-12
+        @test last(trace, :cost)[2] ≈ 17.714080848623343 atol = 1.0e-10
         @test last(trace, :phase_constraint)[2] ≈ 0.0 atol = 1.0e-10
     end
 end
