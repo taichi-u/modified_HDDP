@@ -357,7 +357,7 @@ function solve(prob::HDDP; kwargs...)
         @printf("======================================================================================\n")
     end
 
-    return hddp_status, trace, HDDPResults(x_all, u_all, λ, prob.p, l_cost_all, ϕ_cost, ψ_constr, α_all, β_all, γ_all)
+    return hddp_status, trace, Trajectory(x_all, u_all, λ, prob.p)
 end
 
 end # module DifferentialDynamicProgramming
