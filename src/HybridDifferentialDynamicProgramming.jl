@@ -182,11 +182,6 @@ function solve(prob::HDDP; kwargs...)
     )
     option = NamedTuple(merge_recursive(defaults, NamedTuple(kwargs)))
 
-    if !isempty(kwargs)
-        if keys(kwargs)
-        end
-    end
-
     if !option.is_silent
         @printf("======================================================================================\n")
         @printf("               Hybrid Differential Dynamic Programming (HDDP) - v0.0.0                \n")
