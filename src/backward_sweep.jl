@@ -10,32 +10,35 @@ Backward Sweep Calculation of HDDP
 # Arguments
 - `prob`: HDDP problem definition.
 - `model_quadprog`: OSQP model for quadratic programming.
-- `x_all`: All state vectors along trajectory.
-- `u_all`: All control vectors along trajectory.
-- `t_all`: All time along trajectory.
-- `p`: Static parameters.
-- `λ`: Lagrange multiplier of phase constraint.
+- `traj`: Trajectory data includes:
+    - `x_all`: All state vectors along trajectory.
+    - `u_all`: All control vectors along trajectory.
+    - `p`: Static parameters.
+    - `λ`: Lagrange multiplier of phase constraint.
 - `Δx_all`: Difference between new and old state.
-- `df`: Dynamics function derivatives.
-- `dl`: Stage cost function derivatives.
-- `dϕ`: Phase cost function derivatives.
-- `dg`: Stage constraint function derivatives.
-- `dψ`: Phase constraint function derivatives.
+- `diffs`: Derivatives of cost and constraints includes:
+    - `df`: Dynamics function derivatives.
+    - `dl`: Stage cost function derivatives.
+    - `dϕ`: Phase cost function derivatives.
+    - `dg`: Stage constraint function derivatives.
+    - `dψ`: Phase constraint function derivatives.
 - `Δ_trust_region`: Trust region radius.
 - `expected_reduction`: Expected reduction of cost (for output).
 - `dv`: Derivatives of cost-to-go approximation (for output).
-- `α_all`: All linear open loop control policy along trajectory (for output).
-- `β_all`: All linear closed loop control policy with respect to state along trajectory (for output).
-- `γ_all`: All linear closed loop control policy with respect to Lagrange multiplier along trajectory (for output).
+- `π_all`: All control policy along trajectory (for output) includes:
+    - `α_all`: All linear open loop control policy along trajectory (for output).
+    - `β_all`: All linear closed loop control policy with respect to state along trajectory (for output).
+    - `γ_all`: All linear closed loop control policy with respect to Lagrange multiplier along trajectory (for output).
 - `Δλ`: Lagrange multiplier update (for output).
 
 # Returns
 - `status`: status of the solution
 - `expected_reduction`: Expected reduction of cost.
 - `dv`: Derivatives of cost-to-go approximation.
-- `α_all`: All linear closed loop control policy along trajectory.
-- `β_all`: All linear closed loop control policy along trajectory.
-- `γ_all`: All linear closed loop control policy along trajectory.
+- `π_all`: All control policy along trajectory includes:
+    - `α_all`: All linear closed loop control policy along trajectory.
+    - `β_all`: All linear closed loop control policy along trajectory.
+    - `γ_all`: All linear closed loop control policy along trajectory.
 - `Δλ`: Lagrange multiplier update.
 """
 function backward_sweep(prob, model_quadprog, traj, Δx_all, diffs, Δ_trust_region, expected_reduction, dv, π_all, Δλ, option)
