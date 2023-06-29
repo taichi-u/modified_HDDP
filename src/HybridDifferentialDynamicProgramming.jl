@@ -362,7 +362,7 @@ function output_toml(file_trjdata, x0, u_all, λ, p; title="HDDP solution: " * f
         "comment" => comment,
         "phase" => [Dict(
             "state_node" => x0,
-            "control_fwd" => [u_all[i, :] for i in 1:size(u_all, 1)],
+            "control_fwd" => [u for u in eachrow(u_all)],
             "lagrange_multiplier" => λ,
             "static_param" => p
         ),]
