@@ -1,28 +1,17 @@
 using Revise
 using LinearAlgebra
 using HybridDifferentialDynamicProgramming
-using TOML
-using NamedTupleTools
 
 # Load Data
 current_directory = dirname(abspath(@__FILE__))
-iniguess = TOML.parsefile(current_directory * "/../data/doubleinteg_traj_optimal001.toml")
-config = TOML.parsefile(current_directory * "/../data/doubleinteg_config001.toml")
+iniguess = load_trjdata_from_toml(current_directory * "/../data/lqr_traj_iniguess001.toml")
+config = load_config_from_toml(current_directory * "/../data/lqr_config001.toml")
 
-# f_helper(x) = x
-# f_helper(d::Dict) = NamedTuple(Symbol(k) => f_helper(v) for (k, v) in d)
-# symbol_nt(d::Dict) = f_helper(d)
+# Solve Problem
+model = LQR()
+prob = HDDP(model, iniguess)
+hddp_status, trace, results = solve(prob; config...)
+# solve(prob, max_minor_iter=1000, trust_region=(; Δ_ini=1.0e+5, scaling_for_λ=1.0e-10), tol_feasible=1.0e-3)
 
-# config2 = symbol_nt(config)
-
-prob = HDDP(iniguess)
-hddp_status, trace, x_all, u_all, λ, p, l_cost_all, ϕ_cost, ψ_constr = solve(prob)
-
-# Reoptimization
-iniguess_reopt = deepcopy(iniguess)
-iniguess_reopt["phase"][1]["control_fwd"] = [vec(u_all)]
-u_all_guess_ = reduce(hcat, iniguess_reopt["phase"][1]["control_fwd"])'
-iniguess_reopt["phase"][1]["lagrange_multiplier"] = λ
-
-prob_reopt = HDDP(iniguess_reopt)
-hddp_status, trace, x_all, u_all, λ, p, l_cost_all, ϕ_cost, ψ_constr = solve(prob_reopt)
+# Save Data
+save_trjdata_to_toml(results, current_directory * "/../data/lqr_traj_optimal001.toml", title="Initial guess file for LQR problem", comment="This sample problem corresponds to used in MATLAB DDP")

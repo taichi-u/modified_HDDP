@@ -9,17 +9,17 @@ using NamedTupleTools
 
 export HDDP
 export solve
-export output_toml
 
 abstract type HDDPModel end
 
-include("aux_diff.jl")
+include("aux/aux_diff.jl")
+include("aux/aux_type.jl")
+include("aux/aux_io.jl")
 include("forward_sweep.jl")
 include("backward_sweep.jl")
 include("trustregion_quadprog.jl")
-include("model_double_integrator.jl")
-include("model_lqr.jl")
-include("model_lqr_constrained.jl")
+include("model/model_double_integrator.jl")
+include("model/model_lqr.jl")
 
 """
 Initialization function of the HybridDifferentialDynamicProgramming module, 
@@ -83,10 +83,10 @@ struct HDDP
             nₓ_,
             nᵤ_,
             nₚ_,
-            1,            #= n_g =#
-            n_λ_,
+            model.num_stage_constraints, # n_g
+            model.num_phase_constraints, # n_λ
             n_stage_,
-            1,            #= m_phase_ =#
+            length(iniguess["phase"]),            #= m_phase_ =#
             x0_,
             u_all_guess_,
             λ_,
@@ -126,6 +126,16 @@ Solve Hybrid Differential Dynamic Programming (HDDP) problem.
 - `backward.near_zero_l` : Near zero value larger (quadprog) (default value is 1.0e-15)
 - `backward.safe_guard_param` : Safe guarding parameter 1 (default value is 1.0e+3)
 - `forward.safe_guard_param` : Safe guarding parameter 2 (default value is 1.0e+3)
+
+# Return
+- `hddp_status`: HDDP status
+- `trace`: Trace of optimization steps
+- `Trajectory`: HDDP results includings
+    - `x_all`: State trajectory
+    - `u_all`: Control on trajectory
+    - `λ`: Lagrange multiplier
+    - `p`: Static parameters
+
 """
 function solve(prob::HDDP; kwargs...)
 
@@ -174,27 +184,45 @@ function solve(prob::HDDP; kwargs...)
 
     # Initialization
     trace = MVHistory() # Trace of optimization steps
-    x_all = zeros(prob.nₓ, prob.n_stage + 1) # State trajectory
-    x_all[:, 1] = prob.x0 # Initial state
-    x_all_new = zeros(prob.nₓ, prob.n_stage + 1) # New state trajectory
+    traj = Trajectory(
+        zeros(prob.nₓ, prob.n_stage + 1), # x_all, State trajectory
+        copy(prob.u_all_guess), # u_all, Control on trajectory
+        copy(prob.λ), # λ, Lagrange multiplier
+        copy(prob.p) # p, Static parameters
+    )
+    traj.x_all[:, 1] .= prob.x0 # Initial state
+    traj_new = Trajectory(
+        zeros(prob.nₓ, prob.n_stage + 1), # x_all_new, State trajectory
+        copy(prob.u_all_guess), # u_all_new, Control on trajectory
+        copy(prob.λ), # λ_new, Lagrange multiplier
+        copy(prob.p) # p_new, Static parameters
+    )
     Δx_all = zeros(prob.nₓ, prob.n_stage + 1) # Change in state trajectory
-    u_all = prob.u_all_guess # Control along trajectory
-    u_all_new = copy(u_all) # New control along trajectory
-    λ = prob.λ # Lagrange multiplier
     Δλ = zeros(prob.n_λ) # Change in Lagrange multiplier
+    policy = ControlPolicy(
+        zeros(prob.nᵤ, prob.n_stage), # α_all, Open loop control policy
+        zeros(prob.nᵤ, prob.nₓ, prob.n_stage), # β_all, Linear closed loop control policy with respect to the state
+        zeros(prob.nᵤ, prob.n_λ, prob.n_stage), # γ_all, Closed loop control policy with respect to phase constraints
+    )
+    costs = CostConstraints(
+        zeros(prob.n_stage), # l_cost_all, Cost on trajectory
+        0.0, # ϕ_cost, Phase cost
+        zeros(prob.n_λ), # ψ_constr, Phase constraint
+    )
+    costs_new = CostConstraints(
+        zeros(prob.n_stage), # l_cost_all_new, Cost on trajectory
+        0.0, # ϕ_cost_new, Phase cost
+        zeros(prob.n_λ), # ψ_constr_new, Phase constraint
+    )
+    diffs = Differentials(
+        DiffFxup(prob.nₓ, prob.nᵤ, prob.nₚ, prob.n_stage), # df, Derivative of dynamics along trajectory
+        DiffLxup(prob.nₓ, prob.nᵤ, prob.nₚ, prob.n_stage), # dl, Derivative of stage cost along trajectory
+        Diffϕx(prob.nₓ), # dϕ, Derivative of phase cost
+        DiffGxup(prob.nₓ, prob.nᵤ, prob.nₚ, prob.n_g, prob.n_stage), # dg, Derivative of terminal cost
+        Diffψx(prob.n_λ, prob.nₓ), # dψ, Derivative of phase constraint
+    )
 
     expected_reduction = zeros(2, prob.n_stage)
-    α_all = zeros(prob.nᵤ, prob.n_stage) # Open loop control policy
-    β_all = zeros(prob.nᵤ, prob.nₓ, prob.n_stage) # Linear closed loop control policy
-    γ_all = zeros(prob.nᵤ, prob.n_λ, prob.n_stage) # Closed loop term to phase constraints
-    l_cost_all = zeros(prob.n_stage) # Cost along trajectory
-    l_cost_all_new = zeros(prob.n_stage) # New cost along trajectory
-
-    dl = DiffLxup(prob.nₓ, prob.nᵤ, prob.nₚ, prob.n_stage) # Derivative of stage cost along trajectory
-    df = DiffFxup(prob.nₓ, prob.nᵤ, prob.nₚ, prob.n_stage) # Derivative of dynamics along trajectory
-    dϕ = Diffϕx(prob.nₓ) # Derivative of phase cost
-    dg = DiffGxup(prob.nₓ, prob.nᵤ, prob.nₚ, prob.n_g, prob.n_stage) # Derivative of terminal cost
-    dψ = Diffψx(prob.n_λ, prob.nₓ) # Derivative of phase constraint
     dv = DiffVxλ(prob.nₓ, prob.n_λ, prob.n_stage) # Derivative of cost-to-go function
 
     is_updated = true # Update flag
@@ -204,10 +232,9 @@ function solve(prob::HDDP; kwargs...)
     model_quadprog = OSQP.Model() # Quadratic Programming Model
 
     # Step 0: Forward sweep propagate trajectory
-    x_all_new, u_all_new, l_cost_all_new, ϕ_cost, ψ_constr = forward_sweep_propagate(prob, x_all, u_all, NaN, prob.p, β_all, Δ_trust_region, x_all_new, u_all_new, l_cost_all_new, option) #=t_all=#
-    x_all .= x_all_new
-    u_all .= u_all_new
-    l_cost_all .= l_cost_all_new
+    traj_new, costs = forward_sweep_propagate(prob, traj, policy, Δ_trust_region, traj_new, costs, option)
+    traj.x_all .= traj_new.x_all
+    traj.u_all .= traj_new.u_all
 
     elapsed_time = @elapsed for iter = 1:option.max_minor_iter
 
@@ -223,22 +250,22 @@ function solve(prob::HDDP; kwargs...)
 
         # Step 1: Forward sweep = Differentiate dynamics and cost along new trajectory
         if is_updated
-            df, dl, dϕ, dg, dψ = forward_sweep_diff(prob, x_all, u_all, NaN, prob.p, df, dl, dϕ, dg, dψ, option) #=t_all=#
+            diffs = forward_sweep_diff(prob, traj, diffs, option) #=t_all=#
             is_updated = false
         end
 
         # Step 2: Backward sweep = Compute optimal control law and cost-to-go function
-        hddp_status, expected_reduction, dv, α_all, β_all, γ_all, Δλ = backward_sweep(prob, model_quadprog, x_all, u_all, NaN, prob.p, λ, Δx_all, df, dl, dϕ, dg, dψ, Δ_trust_region, expected_reduction, dv, α_all, β_all, γ_all, Δλ, option) #=t_all=#
+        hddp_status, expected_reduction, dv, policy, Δλ = backward_sweep(prob, model_quadprog, traj, Δx_all, diffs, Δ_trust_region, expected_reduction, dv, policy, Δλ, option)
 
         # Step 3: Convergence test
         ΔJ_expected = sum(expected_reduction[1, :] + expected_reduction[2, :])
-        if abs(ΔJ_expected) < option.tol_optimal && sum(ψ_constr) < option.tol_feasible && hddp_status == :backward_success
+        if abs(ΔJ_expected) < option.tol_optimal && sum(costs.ψ_constr) < option.tol_feasible && hddp_status == :backward_success
             hddp_status = :solved
 
             # Update Trace
             push!(trace, :update, iter, true)
-            push!(trace, :cost, iter, sum(l_cost_all) + ϕ_cost)
-            push!(trace, :phase_constraint, iter, sum(ψ_constr))
+            push!(trace, :cost, iter, sum(costs.l_cost_all) + costs.ϕ_cost)
+            push!(trace, :phase_constraint, iter, sum(costs.ψ_constr))
             push!(trace, :dj_exp, iter, ΔJ_expected)
             push!(trace, :dj_act, iter, NaN)
             push!(trace, :trust_region_Δ, iter, Δ_trust_region)
@@ -252,9 +279,9 @@ function solve(prob::HDDP; kwargs...)
         # Step 4: Forward-sweep and trust-region update
         if hddp_status == :backward_success
 
-            @tensor u_all_new[i, k] = u_all[i, k] + α_all[i, k] + γ_all[i, j, k] * Δλ[j]
-            x_all_new, u_all_new, l_cost_all_new, ϕ_cost_new, ψ_constr_new = forward_sweep_propagate(prob, x_all, u_all, NaN, prob.p, β_all, Δ_trust_region, x_all_new, u_all_new, l_cost_all_new, option) #=t_all=#
-            ΔJ_actual = sum(l_cost_all_new) + ϕ_cost_new + (λ + Δλ)' * ψ_constr_new - sum(l_cost_all) - ϕ_cost - λ' * ψ_constr
+            @tensor traj_new.u_all[i, k] = traj.u_all[i, k] + policy.α_all[i, k] + policy.γ_all[i, j, k] * Δλ[j]
+            traj_new, costs_new = forward_sweep_propagate(prob, traj, policy, Δ_trust_region, traj_new, costs_new, option)
+            ΔJ_actual = sum(costs_new.l_cost_all) + costs_new.ϕ_cost + (traj.λ + Δλ)' * costs_new.ψ_constr - sum(costs.l_cost_all) - costs.ϕ_cost - traj.λ' * costs.ψ_constr
             ρ_rate = ΔJ_actual / ΔJ_expected
 
             # Trust Region Update
@@ -282,24 +309,24 @@ function solve(prob::HDDP; kwargs...)
             # Update Penalty (if needed)
 
             # Update trajectory
-            x_all .= x_all_new
-            Δx_all .= x_all_new .- x_all
-            u_all .= u_all_new
-            l_cost_all .= l_cost_all_new
-            ϕ_cost = ϕ_cost_new
-            ψ_constr = ψ_constr_new
-            λ += Δλ
+            traj.x_all .= traj_new.x_all
+            Δx_all .= traj_new.x_all .- traj.x_all
+            traj.u_all .= traj_new.u_all
+            costs.l_cost_all .= costs_new.l_cost_all
+            costs.ϕ_cost = costs_new.ϕ_cost
+            costs.ψ_constr = costs_new.ψ_constr
+            traj.λ += Δλ
             is_updated = true
 
             # Print Status
             if !option.is_silent
-                @printf("| %6d | %s | %+.2e | %+.2e | %+.2e | %+.2e | %+.2e | %s |\n", iter, "UPDATED", sum(l_cost_all) + ϕ_cost, ΔJ_expected, ΔJ_actual, sum(ψ_constr), log10(Δ_trust_region), string(hddp_status)[1:3])
+                @printf("| %6d | %s | %+.2e | %+.2e | %+.2e | %+.2e | %+.2e | %s |\n", iter, "UPDATED", sum(costs.l_cost_all) + costs.ϕ_cost, ΔJ_expected, ΔJ_actual, sum(costs.ψ_constr), log10(Δ_trust_region), string(hddp_status)[1:3])
             end
 
             # Add Trace
             push!(trace, :update, iter, true)
-            push!(trace, :cost, iter, sum(l_cost_all) + ϕ_cost)
-            push!(trace, :phase_constraint, iter, sum(ψ_constr))
+            push!(trace, :cost, iter, sum(costs.l_cost_all) + costs.ϕ_cost)
+            push!(trace, :phase_constraint, iter, sum(costs.ψ_constr))
             push!(trace, :dj_exp, iter, ΔJ_expected)
             push!(trace, :dj_act, iter, ΔJ_actual)
             push!(trace, :trust_region_Δ, iter, Δ_trust_region)
@@ -310,13 +337,13 @@ function solve(prob::HDDP; kwargs...)
 
             # Print Status
             if !option.is_silent
-                @printf("| %6d | %s | %+.2e | %+.2e | %+.2e | %+.2e | %+.2e | %s |\n", iter, "Oops...", sum(l_cost_all) + ϕ_cost, ΔJ_expected, ΔJ_actual, sum(ψ_constr), log10(Δ_trust_region), string(hddp_status)[1:3])
+                @printf("| %6d | %s | %+.2e | %+.2e | %+.2e | %+.2e | %+.2e | %s |\n", iter, "Oops...", sum(costs.l_cost_all) + costs.ϕ_cost, ΔJ_expected, ΔJ_actual, sum(costs.ψ_constr), log10(Δ_trust_region), string(hddp_status)[1:3])
             end
 
             # Add Trace
             push!(trace, :update, iter, false)
-            push!(trace, :cost, iter, sum(l_cost_all) + ϕ_cost)
-            push!(trace, :phase_constraint, iter, sum(ψ_constr))
+            push!(trace, :cost, iter, sum(costs.l_cost_all) + costs.ϕ_cost)
+            push!(trace, :phase_constraint, iter, sum(costs.ψ_constr))
             push!(trace, :dj_exp, iter, ΔJ_expected)
             push!(trace, :dj_act, iter, ΔJ_actual)
             push!(trace, :trust_region_Δ, iter, Δ_trust_region)
@@ -333,7 +360,7 @@ function solve(prob::HDDP; kwargs...)
         @printf("======================================================================================\n")
         @printf("* HDDP Results\n")
         @printf("- Status: %s\n", string(hddp_status))
-        @printf("- Iterations: %6d\n", ValueHistories.length(trace, :cost) - 1)
+        @printf("- Iterations: %6d\n", length(trace[:cost]) - 1)
         @printf("- Objective value: %12.7e\n", last(trace, :cost)[2])
         @printf("- Phase constraints value: %12.7e\n", last(trace, :phase_constraint)[2])
         @printf("- Expected cost reduction: %12.7e\n", last(trace, :dj_exp)[2])
@@ -341,38 +368,7 @@ function solve(prob::HDDP; kwargs...)
         @printf("======================================================================================\n")
     end
 
-    return hddp_status, trace, x_all, u_all, λ, prob.p, l_cost_all, ϕ_cost, ψ_constr
-
-end
-
-"""
-Output the results of HDDP to TOML files.
-
-# Arguments
-- `file_trjdata`: File name of trajectory Data
-- `title`: Title of the TOML file (default value is "HDDP solution: <file_name>")
-- `comment`: Comment of the TOML file (default value is "N/A")
-"""
-function output_toml(file_trjdata, x0, u_all, λ, p; title="HDDP solution: " * file_trjdata, comment="N/A")
-    date_now = Dates.now()
-
-    # Data Formatting
-    data = Dict(
-        :title => title,
-        :datetime => date_now,
-        :comment => comment,
-        :phase => [Dict(
-            :state_node => x0,
-            :control_fwd => [u_all[i, :] for i in 1:size(u_all, 1)],
-            :lagrange_multiplier => λ,
-            :static_param => p
-        ),]
-    )
-
-    open(file_trjdata, "w") do io
-        TOML.print(io, data)
-    end
-
+    return hddp_status, trace, traj
 end
 
 end # module DifferentialDynamicProgramming

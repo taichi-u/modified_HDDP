@@ -10,35 +10,38 @@ Backward Sweep Calculation of HDDP
 # Arguments
 - `prob`: HDDP problem definition.
 - `model_quadprog`: OSQP model for quadratic programming.
-- `x_all`: All state vectors along trajectory.
-- `u_all`: All control vectors along trajectory.
-- `t_all`: All time along trajectory.
-- `p`: Static parameters.
-- `λ`: Lagrange multiplier of phase constraint.
+- `traj`: Trajectory data includes:
+    - `x_all`: All state vectors along trajectory.
+    - `u_all`: All control vectors along trajectory.
+    - `p`: Static parameters.
+    - `λ`: Lagrange multiplier of phase constraint.
 - `Δx_all`: Difference between new and old state.
-- `df`: Dynamics function derivatives.
-- `dl`: Stage cost function derivatives.
-- `dϕ`: Phase cost function derivatives.
-- `dg`: Stage constraint function derivatives.
-- `dψ`: Phase constraint function derivatives.
+- `diffs`: Derivatives of cost and constraints includes:
+    - `df`: Dynamics function derivatives.
+    - `dl`: Stage cost function derivatives.
+    - `dϕ`: Phase cost function derivatives.
+    - `dg`: Stage constraint function derivatives.
+    - `dψ`: Phase constraint function derivatives.
 - `Δ_trust_region`: Trust region radius.
 - `expected_reduction`: Expected reduction of cost (for output).
 - `dv`: Derivatives of cost-to-go approximation (for output).
-- `α_all`: All linear open loop control policy along trajectory (for output).
-- `β_all`: All linear closed loop control policy with respect to state along trajectory (for output).
-- `γ_all`: All linear closed loop control policy with respect to Lagrange multiplier along trajectory (for output).
+- `policy`: All control policy along trajectory (for output) includes:
+    - `α_all`: All linear open loop control policy along trajectory (for output).
+    - `β_all`: All linear closed loop control policy with respect to state along trajectory (for output).
+    - `γ_all`: All linear closed loop control policy with respect to Lagrange multiplier along trajectory (for output).
 - `Δλ`: Lagrange multiplier update (for output).
 
 # Returns
 - `status`: status of the solution
 - `expected_reduction`: Expected reduction of cost.
 - `dv`: Derivatives of cost-to-go approximation.
-- `α_all`: All linear closed loop control policy along trajectory.
-- `β_all`: All linear closed loop control policy along trajectory.
-- `γ_all`: All linear closed loop control policy along trajectory.
+- `policy`: All control policy along trajectory includes:
+    - `α_all`: All linear closed loop control policy along trajectory.
+    - `β_all`: All linear closed loop control policy along trajectory.
+    - `γ_all`: All linear closed loop control policy along trajectory.
 - `Δλ`: Lagrange multiplier update.
 """
-function backward_sweep(prob, model_quadprog, x_all, u_all, t_all, p, λ, Δx_all, df, dl, dϕ, dg, dψ, Δ_trust_region, expected_reduction, dv, α_all, β_all, γ_all, Δλ, option)
+function backward_sweep(prob, model_quadprog, traj, Δx_all, diffs, Δ_trust_region, expected_reduction, dv, policy, Δλ, option)
     # Initialization
     status = :backward_success
     expected_reduction .= 0.0
@@ -47,33 +50,33 @@ function backward_sweep(prob, model_quadprog, x_all, u_all, t_all, p, λ, Δx_al
     dv.dxx .= 0.0
     dv.dλλ .= 0.0
     dv.dxλ .= 0.0
-    α_all .= 0.0
-    β_all .= 0.0
-    γ_all .= 0.0
+    policy.α_all .= 0.0
+    policy.β_all .= 0.0
+    policy.γ_all .= 0.0
 
     # Calculate Constraint
-    g = prob.model.stage_constraint_func(x_all, u_all, t_all, p)
-    ψ = prob.model.phase_constraint_func(x_all[:, end], p)
+    g = prob.model.stage_constraint_func(traj.x_all, traj.u_all, NaN, traj.p) # NaN = traj.t_all
+    ψ = prob.model.phase_constraint_func(traj.x_all[:, end], traj.p)
 
     # Set terminal Condition
-    dv.dx[:, end] .= dϕ.dx + (dψ.dx') * λ
+    dv.dx[:, end] .= diffs.dϕ.dx + (diffs.dψ.dx') * traj.λ
     dv.dλ[:, end] .= ψ
-    @tensor dv.dxx[:, :, end][i, j] := dϕ.dxx[i, j] + dψ.dxx[k, i, j] * λ[k]
+    @tensor dv.dxx[:, :, end][i, j] := diffs.dϕ.dxx[i, j] + diffs.dψ.dxx[k, i, j] * traj.λ[k]
     dv.dλλ[:, :, end] .= 0.0
-    dv.dxλ[:, :, end] .= dψ.dx'
+    dv.dxλ[:, :, end] .= diffs.dψ.dx'
 
     for k = prob.n_stage:-1:1
         # Principle of Optimality Vk(x) = Lk(x,u) + Vk+1(f(x,u))
         # Ref. Jacobson and Mayer's DDP book pp.103, and Lin and Arora's paper
-        qx = dl.dx[:, k] + df.dx[:, :, k]' * dv.dx[:, k+1]
-        qu = dl.du[:, k] + df.du[:, :, k]' * dv.dx[:, k+1]
+        qx = diffs.dl.dx[:, k] + diffs.df.dx[:, :, k]' * dv.dx[:, k+1]
+        qu = diffs.dl.du[:, k] + diffs.df.du[:, :, k]' * dv.dx[:, k+1]
         qλ = dv.dλ[:, k+1]
-        @tensor qxx[i, j] := dl.dxx[:, :, k][i, j] + dv.dxx[:, :, k+1][m, n] * df.dx[:, :, k][m, i] * df.dx[:, :, k][n, j] + dv.dx[:, k+1][l] * df.dxx[:, :, :, k][l, i, j]
-        @tensor quu[i, j] := dl.duu[:, :, k][i, j] + dv.dxx[:, :, k+1][m, n] * df.du[:, :, k][m, i] * df.du[:, :, k][n, j] + dv.dx[:, k+1][l] * df.duu[:, :, :, k][l, i, j]
+        @tensor qxx[i, j] := diffs.dl.dxx[:, :, k][i, j] + dv.dxx[:, :, k+1][m, n] * diffs.df.dx[:, :, k][m, i] * diffs.df.dx[:, :, k][n, j] + dv.dx[:, k+1][l] * diffs.df.dxx[:, :, :, k][l, i, j]
+        @tensor quu[i, j] := diffs.dl.duu[:, :, k][i, j] + dv.dxx[:, :, k+1][m, n] * diffs.df.du[:, :, k][m, i] * diffs.df.du[:, :, k][n, j] + dv.dx[:, k+1][l] * diffs.df.duu[:, :, :, k][l, i, j]
         qλλ = dv.dλλ[:, :, k+1]
-        @tensor qxu[i, j] := dl.dxu[:, :, k][i, j] + dv.dxx[:, :, k+1][m, n] * df.dx[:, :, k][m, i] * df.du[:, :, k][n, j] + dv.dx[:, k+1][l] * df.dxu[:, :, :, k][l, i, j]
-        @tensor qxλ[i, j] := dv.dxλ[:, :, k+1][l, j] * df.dx[:, :, k][l, i]
-        @tensor quλ[i, j] := dv.dxλ[:, :, k+1][l, j] * df.du[:, :, k][l, i]
+        @tensor qxu[i, j] := diffs.dl.dxu[:, :, k][i, j] + dv.dxx[:, :, k+1][m, n] * diffs.df.dx[:, :, k][m, i] * diffs.df.du[:, :, k][n, j] + dv.dx[:, k+1][l] * diffs.df.dxu[:, :, :, k][l, i, j]
+        @tensor qxλ[i, j] := dv.dxλ[:, :, k+1][l, j] * diffs.df.dx[:, :, k][l, i]
+        @tensor quλ[i, j] := dv.dxλ[:, :, k+1][l, j] * diffs.df.du[:, :, k][l, i]
 
         # Regularization
         quu = 0.5 * (quu + quu')
@@ -83,7 +86,7 @@ function backward_sweep(prob, model_quadprog, x_all, u_all, t_all, p, λ, Δx_al
         quu_reg, trqp_status, _ = trustregion_quadprog(quu, qu, Δ_trust_region, option.trust_region)
         if trqp_status != :optimal
             status = :backward_failure
-            return status, expected_reduction, dv, α_all, β_all, γ_all, Δλ
+            return status, expected_reduction, dv, policy, Δλ
         end
 
         # Compute Inverse
@@ -96,7 +99,7 @@ function backward_sweep(prob, model_quadprog, x_all, u_all, t_all, p, λ, Δx_al
         # Calculate Quadratic Programming to Search Active Constraints
         qp_pmat = sparse(quu_reg)
         qp_qvec = qu
-        qp_amat = sparse(dg.du[:, :, k] .+ option.backward.near_zero_s)
+        qp_amat = sparse(diffs.dg.du[:, :, k] .+ option.backward.near_zero_s)
         qp_ub = -g[:, k]
         OSQP.setup!(model_quadprog; P=qp_pmat, q=qp_qvec, A=qp_amat, u=qp_ub, verbose=!option.backward.is_silent_quadprog)
         results = OSQP.solve!(model_quadprog)
@@ -110,8 +113,8 @@ function backward_sweep(prob, model_quadprog, x_all, u_all, t_all, p, λ, Δx_al
         # Identification of Active Constraints
         ind = results.y .> option.backward.near_zero_l
         g_active = g[ind, k]
-        dgdx_active = dg.dx[ind, :, k]
-        dgdu_active = dg.du[ind, :, k]
+        dgdx_active = diffs.dg.dx[ind, :, k]
+        dgdu_active = diffs.dg.du[ind, :, k]
 
         # Find control law
         if sum(ind) > 0
@@ -130,9 +133,9 @@ function backward_sweep(prob, model_quadprog, x_all, u_all, t_all, p, λ, Δx_al
 
         # Substitute Control Law
         β_k = option.backward.safe_guard_param * norm(α_k .+ option.backward.near_zero_s) / maximum([option.backward.safe_guard_param * norm(α_k .+ option.backward.near_zero_s), norm(β_k * Δx_all[:, k])]) * β_k # Lantoine et al. 2012, Part 2, Eq.(8)
-        α_all[:, k] = α_k
-        β_all[:, :, k] = β_k
-        γ_all[:, :, k] = γ_k
+        policy.α_all[:, k] = α_k
+        policy.β_all[:, :, k] = β_k
+        policy.γ_all[:, :, k] = γ_k
 
         # Update Cost-to-go Approximation
         # See Jacobson and Mayne's DDP book p.107
@@ -166,5 +169,5 @@ function backward_sweep(prob, model_quadprog, x_all, u_all, t_all, p, λ, Δx_al
         expected_reduction[:, end] = [qλ' * Δλ; 0.5 * Δλ' * qλλ * Δλ]
     end
 
-    return status, expected_reduction, dv, α_all, β_all, γ_all, Δλ
+    return status, expected_reduction, dv, policy, Δλ
 end
