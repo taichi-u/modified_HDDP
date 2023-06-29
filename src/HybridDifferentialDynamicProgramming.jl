@@ -14,6 +14,7 @@ export output_toml
 abstract type HDDPModel end
 
 include("aux_diff.jl")
+include("aux_io.jl")
 include("forward_sweep.jl")
 include("backward_sweep.jl")
 include("trustregion_quadprog.jl")
@@ -342,39 +343,6 @@ function solve(prob::HDDP; kwargs...)
 
     return hddp_status, trace, x_all, u_all, λ, prob.p, l_cost_all, ϕ_cost, ψ_constr
 
-end
-
-"""
-Output the results of HDDP to TOML files.
-
-# Arguments
-- `file_trjdata`: File name of trajectory Data
-- `title`: Title of the TOML file (default value is "HDDP solution: <file_name>")
-- `comment`: Comment of the TOML file (default value is "N/A")
-"""
-function output_toml(file_trjdata, x0, u_all, λ, p; title="HDDP solution: " * file_trjdata, comment="N/A")
-    date_now = Dates.now()
-
-    # Data Formatting
-    data = Dict(
-        "title" => title,
-        "datetime" => date_now,
-        "comment" => comment,
-        "phase" => [Dict(
-            "state_node" => x0,
-            "control_fwd" => [u for u in eachrow(u_all)],
-            "lagrange_multiplier" => λ,
-            "static_param" => p
-        ),]
-    )
-
-    # Output to TOML file
-    open(file_trjdata, "w") do io
-        TOML.print(io, data)
-    end
-
-    # Return data for reoptimization
-    data
 end
 
 end # module DifferentialDynamicProgramming
