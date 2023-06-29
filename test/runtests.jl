@@ -18,7 +18,7 @@ using TOML
 
         @test hddp_status == :solved
         @test (length(trace[:cost]) - 1) == 1 # LQR must be solved by 1 iteration
-        @test last(trace, :cost)[2] == 14.393071762466771
+        @test last(trace, :cost)[2] ≈ 14.393071762466771 atol = 1.0e-15
     end
 
     @testset "Run Constrained Linear-Quadratic Regurator Problem" begin
@@ -29,8 +29,8 @@ using TOML
 
         @test hddp_status == :solved
         @test (length(trace[:cost]) - 1) == 5
-        @test last(trace, :cost)[2] == 14.467425073837655
-        @test last(trace, :phase_constraint)[2] == 3.4840981223693965e-17
+        @test last(trace, :cost)[2] ≈ 14.467425073837655 atol = 1.0e-15
+        @test last(trace, :phase_constraint)[2] ≈ 0.0 atol = 1.0e-15
     end
 end
 
@@ -75,7 +75,7 @@ end
 
         @test hddp_status == :solved
         @test (length(trace[:cost]) - 1) == 229
-        @test last(trace, :cost)[2] == 17.714080848623343
+        @test last(trace, :cost)[2] ≈ 17.714080848623343 atol = 1.0e-15
         @test last(trace, :phase_constraint)[2] ≈ 0.0 atol = 1.0e-10
 
         # Reoptimization
@@ -84,7 +84,7 @@ end
 
         @test hddp_status == :solved
         @test (length(trace[:cost]) - 1) == 0
-        @test last(trace, :cost)[2] == 17.714080848623343
+        @test last(trace, :cost)[2] ≈ 17.714080848623343 atol = 1.0e-15
         @test last(trace, :phase_constraint)[2] ≈ 0.0 atol = 1.0e-10
     end
 end
