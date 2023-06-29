@@ -22,25 +22,25 @@ Forward Sweep Propagation (without Computaion of Derivatives)
 - `ϕ_cost`: Phase cost.
 - `ψ_constr`: Phase constraint.
 """
-function forward_sweep_propagate(prob, x_all, u_all, t_all, p, β_all, Δ_trust_region, x_all_new, u_all_new, l_cost_all_new, option) # Without reference trajectory
+function forward_sweep_propagate(prob, traj, π_all, Δ_trust_region, traj_new, cost_constraints, option) # Without reference trajectory
     # println("Forward Sweep Called!!")
-    x_all_new .= 0.0
-    x_all_new[:, 1] = prob.x0
+    traj_new.x_all .= 0.0
+    traj_new.x_all[:, 1] = prob.x0
 
     for k = 1:prob.n_stage
-        dx = x_all_new[:, k] - x_all[:, k] # Difference between new and old state
-        du = (u_all_new[:, k] + β_all[:, :, k] * dx) - u_all[:, k] # Difference between new and old control
+        dx = traj_new.x_all[:, k] - traj.x_all[:, k] # Difference between new and old state
+        du = (traj_new.u_all[:, k] + π_all.β_all[:, :, k] * dx) - traj.u_all[:, k] # Difference between new and old control
 
-        u_all_new[:, k] = u_all[:, k] + option.forward.safe_guard_param * Δ_trust_region / max(option.forward.safe_guard_param * Δ_trust_region, norm(du)) * du # New control
+        traj_new.u_all[:, k] = traj.u_all[:, k] + option.forward.safe_guard_param * Δ_trust_region / max(option.forward.safe_guard_param * Δ_trust_region, norm(du)) * du # New control
 
         # Propagate Trajectories
-        x_all_new[:, k+1] = prob.model.dynamics_func(x_all_new[:, k], u_all_new[:, k], NaN, p)
-        l_cost_all_new[k] = prob.model.stage_cost_func(x_all_new[:, k], u_all_new[:, k], NaN, p)[1]
+        traj_new.x_all[:, k+1] = prob.model.dynamics_func(traj_new.x_all[:, k], traj_new.u_all[:, k], NaN, traj.p)
+        cost_constraints.l_cost_all[k] = prob.model.stage_cost_func(traj_new.x_all[:, k], traj_new.u_all[:, k], NaN, traj.p)[1]
     end
-    ϕ_cost = prob.model.phase_cost_func(x_all_new[:, end], p)
-    ψ_constr = prob.model.phase_constraint_func(x_all_new[:, end], p)
+    cost_constraints.ϕ_cost = prob.model.phase_cost_func(traj_new.x_all[:, end], traj.p)
+    cost_constraints.ψ_constr = prob.model.phase_constraint_func(traj_new.x_all[:, end], traj.p)
 
-    return x_all_new, u_all_new, l_cost_all_new, ϕ_cost, ψ_constr
+    return traj_new, cost_constraints
 end
 
 """
@@ -65,12 +65,12 @@ Forward Sweep Calculation of Derivatives
 - `dg`: Stage constraint function derivatives.
 - `dψ`: Phase constraint function derivatives.
 """
-function forward_sweep_diff(prob, x_all, u_all, t_all, p, df::DiffFxup, dl::DiffLxup, dϕ::Diffϕx, dg::DiffGxup, dψ::Diffψx, option)
-    df = prob.model.dynamics_func_diff(x_all, u_all, t_all, p, df)
-    dl = prob.model.stage_cost_func_diff(x_all, u_all, t_all, p, dl)
-    dϕ = prob.model.phase_cost_func_diff(x_all[:, end], p, dϕ)
-    dg = prob.model.stage_constraint_func_diff(x_all, u_all, t_all, p, dg)
-    dψ = prob.model.phase_constraint_func_diff(x_all[:, end], p, dψ)
+function forward_sweep_diff(prob, traj, diffs, option)
+    diffs.df = prob.model.dynamics_func_diff(traj.x_all, traj.u_all, NaN, traj.p, diffs.df) # NaN = traj.t_all
+    diffs.dl = prob.model.stage_cost_func_diff(traj.x_all, traj.u_all, NaN, traj.p, diffs.dl) # NaN = traj.t_all
+    diffs.dϕ = prob.model.phase_cost_func_diff(traj.x_all[:, end], traj.p, diffs.dϕ)
+    diffs.dg = prob.model.stage_constraint_func_diff(traj.x_all, traj.u_all, NaN, traj.p, diffs.dg) # NaN = traj.t_all
+    diffs.dψ = prob.model.phase_constraint_func_diff(traj.x_all[:, end], traj.p, diffs.dψ)
 
-    return df, dl, dϕ, dg, dψ
+    return diffs
 end
