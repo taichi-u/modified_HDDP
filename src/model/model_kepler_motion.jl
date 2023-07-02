@@ -49,8 +49,8 @@ struct KeplerMotion{K} <: HDDPModel
         params = NamedTuple(merge_recursive(defaults, NamedTuple(kwargs)))
 
         # Number of stage and phase constraints
-        _num_stage_constraints = 1
-        _num_phase_constraints = 2
+        _num_stage_constraints = 1 # Low-thrust constraint
+        _num_phase_constraints = 6 # Rendezvous Problem
 
         """ 
         Stage Cost Function of Kepler Motion
