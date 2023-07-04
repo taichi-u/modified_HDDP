@@ -1,5 +1,6 @@
 using LinearAlgebra
 using NamedTupleTools
+using .TwoBodyPropagator
 
 export KeplerMotion
 
@@ -41,8 +42,7 @@ struct KeplerMotion{K} <: HDDPModel
             cu=1.0,
             cxf=[1.0e+1, 1.0e+1],
             xf_target=[0.0, 0.0],
-            a_mat=[1.0 0.15; 0.0 1.0],
-            b_mat=[0; 0.25],
+            μ=132712440041.9393, # GM of the Sun
             u_ub=1.0,
             eps=1.0e-6
         )
@@ -148,16 +148,11 @@ struct KeplerMotion{K} <: HDDPModel
         """
         function _dynamics_func(x_all::Array{Float64,2}, u_all::Array{Float64,2}, t_all, p)
 
-            x_next_all = params.a_mat * x_all + params.b_mat * u_all
+            # Propagate Two-Body Problem
+            tbp = TwoBodyProblem(x0, tspan, μ=params.μ, need_stm=false)
+            t_all, state_all = propagate(tbp)
 
             return x_next_all
-        end
-
-        function _dynamics_func(x::Array{Float64,1}, u::Array{Float64,1}, t, p)
-
-            x_next = params.a_mat * x + params.b_mat * u[1] # TODO: 1次元にのみ対応している状態
-
-            return x_next
         end
 
         """
@@ -175,7 +170,9 @@ struct KeplerMotion{K} <: HDDPModel
         """
         function _dynamics_func_diff(x_all, u_all, t_all, p, df)
 
-            n_stage = size(x_all, 2)
+            # Propagate Two-Body Problem
+            tbp = TwoBodyProblem(x0, tspan, μ=params.μ, need_stm=true)
+            t_all, state_all = propagate(tbp)
 
             df.dx = repeat(params.a_mat, outer=(1, 1, n_stage))
             df.du = repeat(params.b_mat, outer=(1, 1, n_stage))
