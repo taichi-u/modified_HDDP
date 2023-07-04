@@ -43,6 +43,8 @@ struct KeplerMotion{K} <: HDDPModel
             cxf=[1.0e+1, 1.0e+1],
             xf_target=[0.0, 0.0],
             μ=132712440041.9393, # GM of the Sun
+            Δt=753386.4, # sec where Δt = 8.72 days
+            #tof=348.79*86400.0, # Time of flight
             u_ub=1.0,
             eps=1.0e-6
         )
@@ -148,11 +150,15 @@ struct KeplerMotion{K} <: HDDPModel
         """
         function _dynamics_func(x_all::Array{Float64,2}, u_all::Array{Float64,2}, t_all, p)
 
-            # Propagate Two-Body Problem
-            tbp = TwoBodyProblem(x0, tspan, μ=params.μ, need_stm=false)
-            t_all, state_all = propagate(tbp)
+            # Number of stages
+            y0 = [vec(x_all[:, 1]), vec(u_all[:, 1])]
+            tspan = (0.0, param.Δt)
 
-            return x_next_all
+            # Propagate Two-Body Problem
+            tbp = TwoBodyProblem(y0, tspan, μ=params.μ, need_stm=false)
+            _, state_all = propagate(tbp)
+
+            return state_all[1:7,end]
         end
 
         """
@@ -170,16 +176,25 @@ struct KeplerMotion{K} <: HDDPModel
         """
         function _dynamics_func_diff(x_all, u_all, t_all, p, df)
 
-            # Propagate Two-Body Problem
-            tbp = TwoBodyProblem(x0, tspan, μ=params.μ, need_stm=true)
-            t_all, state_all = propagate(tbp)
+            n_stage = size(x_all, 2)
 
-            df.dx = repeat(params.a_mat, outer=(1, 1, n_stage))
-            df.du = repeat(params.b_mat, outer=(1, 1, n_stage))
+            for k in 1:n_stage
+                # Number of stages
+                x0 = [vec(x_all[:, k]), vec(u_all[:, k])]
+                tspan = (0.0, param.Δt)
+
+                # Propagate Two-Body Problem
+                tbp = TwoBodyProblem(x0, tspan, μ=params.μ, need_stm=true)
+                _, state_all, Φ_all, Ψ_all = propagate(tbp)
+
+                df.dx[:,:,k] = Φ_all[1:7, 1:7, end]
+                df.du[:,:,k] = Φ_all[1:7, 8:10, end]
+                df.dxx[:,:,:,k] = Ψ_all[1:7, 1:7, 1:7, end]
+                df.dxu[:,:,:,k] = Ψ_all[1:7, 1:7, 8:10, end]
+                df.duu[:,:,:,k] = Ψ_all[1:7, 8:10, 8:10, end]
+            end
+
             df.dp .= 0.0
-            df.dxx .= 0.0
-            df.duu .= 0.0
-            df.dxu .= 0.0
             df.dpp .= 0.0
             df.dxp .= 0.0
             df.dup .= 0.0
