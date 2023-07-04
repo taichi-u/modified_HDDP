@@ -174,14 +174,14 @@ struct KeplerMotion{K} <: HDDPModel
         # Returns
         - `df`: Derivatives of dynamics (For output).
         """
-        function _dynamics_func_diff(x_all, u_all, t_all, p, df)
+        function _dynamics_func_diff(x_all, u_all, t_all, p, df) 
 
             n_stage = size(x_all, 2)
 
             for k in 1:n_stage
                 # Number of stages
                 x0 = [vec(x_all[:, k]), vec(u_all[:, k])]
-                tspan = (0.0, param.Δt)
+                tspan = (0.0, param.Δt) # TODO: t_allを使うようにしたい
 
                 # Propagate Two-Body Problem
                 tbp = TwoBodyProblem(x0, tspan, μ=params.μ, need_stm=true)
