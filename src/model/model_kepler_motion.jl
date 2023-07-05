@@ -40,12 +40,13 @@ struct KeplerMotion{K} <: HDDPModel
         # Merge keyword argments
         defaults = (;
             cu=1.0,
-            cxf=[1.0e+1, 1.0e+1],
-            xf_target=[0.0, 0.0],
+            cxf=[1.0e+1, 1.0e+1, 1.0e+1, 1.0e+2, 1.0e+2, 1.0e+2],
+            xf_target=[-172682023.0, 176959469.0, 7948912.0, -16.427384, -14.860506, 9.21486e-2],
             μ=132712440041.9393, # GM of the Sun
             Δt=753386.4, # sec where Δt = 8.72 days
             #tof=348.79*86400.0, # Time of flight
-            u_ub=1.0,
+            isp = 2000.0, #= s =#
+            max_thrust=0.5e-3, # kN
             eps=1.0e-6
         )
         params = NamedTuple(merge_recursive(defaults, NamedTuple(kwargs)))
@@ -89,8 +90,6 @@ struct KeplerMotion{K} <: HDDPModel
             n_stage = size(u_all, 2)
             u_norm = sqrt.(u_all[1,:].^2 .+ u_all[2,:].^2 .+ u_all[3,:].^2 .+ params.eps)
 
-            # repeat(params.b_mat, outer=(1, 1, n_stage))
-
             # Derivatives of stage cost
             for k in 1:n_stage
                 dl.du[:,k] = params.cu * u_all[:,k] ./ u_norm[k]
@@ -120,7 +119,7 @@ struct KeplerMotion{K} <: HDDPModel
         - `ϕ`: Phase cost values.
         """
         function _phase_cost_func(xf, p)
-            ϕ = params.cxf' * (xf - params.xf_target) .^ 2
+            ϕ = params.cxf' * (xf[1:6] - params.xf_target) .^ 2
             return ϕ
         end
 
@@ -136,7 +135,7 @@ struct KeplerMotion{K} <: HDDPModel
         - `dϕ`: Derivatives of phase cost (For output).
         """
         function _phase_cost_func_diff(xf, p, dϕ)
-            dϕ.dx = 2.0 * params.cxf .* (xf - params.xf_target)
+            dϕ.dx = 2.0 * params.cxf .* (xf[1:6] - params.xf_target)
             dϕ.dxx = 2.0 * diagm(params.cxf)
             return dϕ
         end
@@ -161,7 +160,7 @@ struct KeplerMotion{K} <: HDDPModel
             tspan = (0.0, param.Δt)
 
             # Propagate Two-Body Problem
-            tbp = TwoBodyProblem(y0, tspan, μ=params.μ, need_stm=false)
+            tbp = TwoBodyProblem(y0, tspan, μ=params.μ, isp=params.isp, need_stm=false)
             _, state_all = propagate(tbp)
 
             return state_all[1:7,end]
@@ -190,7 +189,7 @@ struct KeplerMotion{K} <: HDDPModel
                 tspan = (0.0, param.Δt) # TODO: t_allを使うようにしたい
 
                 # Propagate Two-Body Problem
-                tbp = TwoBodyProblem(x0, tspan, μ=params.μ, need_stm=true)
+                tbp = TwoBodyProblem(x0, tspan, μ=params.μ, isp=params.isp, need_stm=true)
                 _, state_all, Φ_all, Ψ_all = propagate(tbp)
 
                 df.dx[:,:,k] = Φ_all[1:7, 1:7, end]
