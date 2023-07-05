@@ -77,7 +77,7 @@ function trustregion_quadprog(h_mat, g, Δ, option)
                     c1 = dot(s, u1)
                     c2 = dot(s, s) - Δ^2
                     if (c1^2 - c2) > 0
-                        α = -c1 + [sqrt(c1^2 - c2), -sqrt(c1^2 - c2)]
+                        α = -c1 .+ [sqrt(c1^2 - c2), -sqrt(c1^2 - c2)]
                         ind_min = findmin([dot(g, s + α[1] * u1) + 0.5 * dot(s + α[1] * u1, h_mat * (s + α[1] * u1)),
                             dot(g, s + α[2] * u1) + 0.5 * dot(s + α[2] * u1, h_mat * (s + α[2] * u1))])[2]
                         s = s + α[ind_min] * u1

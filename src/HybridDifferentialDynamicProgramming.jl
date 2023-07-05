@@ -21,6 +21,7 @@ include("backward_sweep.jl")
 include("trustregion_quadprog.jl")
 include("model/model_double_integrator.jl")
 include("model/model_lqr.jl")
+include("model/model_kepler_motion.jl")
 
 """
 Initialization function of the HybridDifferentialDynamicProgramming module, 

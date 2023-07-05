@@ -38,15 +38,20 @@ struct KeplerMotion{K} <: HDDPModel
     """
     function KeplerMotion(; kwargs...)
         # Merge keyword argments
+        lsf = 1.0e8
+        tsf = 1.0e6
+        msf = 1.0
         defaults = (;
+            lsf=lsf,
+            tsf=tsf,
             cu=1.0,
             cxf=[1.0e+1, 1.0e+1, 1.0e+1, 1.0e+2, 1.0e+2, 1.0e+2],
-            xf_target=[-172682023.0, 176959469.0, 7948912.0, -16.427384, -14.860506, 9.21486e-2],
-            μ=132712440041.9393, # GM of the Sun
-            Δt=753386.4, # sec where Δt = 8.72 days
+            xf_target=[-172682023.0/lsf, 176959469.0/lsf, 7948912.0/lsf, -16.427384/(lsf/tsf), -14.860506/(lsf/tsf), 9.21486e-2/(lsf/tsf)],
+            μ=(132712440041.9393/(lsf^3/tsf^2)), # GM of the Sun, km3/s2
+            Δt=753386.4/tsf, # sec where Δt = 8.72 days
             #tof=348.79*86400.0, # Time of flight
-            isp = 2000.0, #= s =#
-            max_thrust=0.5e-3, # kN
+            isp = 2000.0/tsf, #= s =#
+            max_thrust=0.5e-3/(msf*lsf/tsf^2), # kN
             eps=1.0e-6
         )
         params = NamedTuple(merge_recursive(defaults, NamedTuple(kwargs)))
@@ -136,7 +141,7 @@ struct KeplerMotion{K} <: HDDPModel
         """
         function _phase_cost_func_diff(xf, p, dϕ)
             dϕ.dx .= 0.0
-            dΦ.dxx .= 0.0
+            dϕ.dxx .= 0.0
             dϕ.dx[1:6] = 2.0 * params.cxf .* (xf[1:6] - params.xf_target)
             dϕ.dxx[1:6,1:6] = 2.0 * diagm(params.cxf)
             return dϕ
@@ -155,14 +160,14 @@ struct KeplerMotion{K} <: HDDPModel
         # Returns
         - `x_next_all`: All next state vectors along trajectory.
         """
-        function _dynamics_func(x_all::Array{Float64,2}, u_all::Array{Float64,2}, t_all, p)
+        function _dynamics_func(x_all, u_all, t_all, p)
 
             # Number of stages
-            y0 = [vec(x_all[:, 1]), vec(u_all[:, 1])]
-            tspan = (0.0, param.Δt)
+            y0 = vcat(vec(x_all[:, 1]), vec(u_all[:, 1]))
+            tspan = (0.0, params.Δt)
 
             # Propagate Two-Body Problem
-            tbp = TwoBodyProblem(y0, tspan, μ=params.μ, isp=params.isp, need_stm=false)
+            tbp = TwoBodyProblem(y0, tspan, μ=params.μ, isp=params.isp, g0=9.8e-3/(lsf/tsf^2), need_stm=false)
             _, state_all = propagate(tbp)
 
             return state_all[1:7,end]
@@ -187,11 +192,11 @@ struct KeplerMotion{K} <: HDDPModel
 
             for k in 1:n_stage
                 # Number of stages
-                x0 = [vec(x_all[:, k]), vec(u_all[:, k])]
-                tspan = (0.0, param.Δt) # TODO: t_allを使うようにしたい
+                x0 = vcat(vec(x_all[:, k]), vec(u_all[:, k]))
+                tspan = (0.0, params.Δt) # TODO: t_allを使うようにしたい
 
                 # Propagate Two-Body Problem
-                tbp = TwoBodyProblem(x0, tspan, μ=params.μ, isp=params.isp, need_stm=true)
+                tbp = TwoBodyProblem(x0, tspan, μ=params.μ, isp=params.isp, g0=9.8e-3/(lsf/tsf^2), need_stm=true)
                 _, state_all, Φ_all, Ψ_all = propagate(tbp)
 
                 df.dx[:,:,k] = Φ_all[1:7, 1:7, end]
@@ -221,8 +226,9 @@ struct KeplerMotion{K} <: HDDPModel
         ```
         """
         function _stage_constraint_func(x_all, u_all, t_all, p)
+            n_stage = size(u_all, 2)
             g_all = u_all[1,:].^2 .+ u_all[2,:].^2 .+ u_all[3,:].^2 .- params.max_thrust.^2
-            return g_all
+            return reshape(g_all,1,n_stage)
         end
 
         """
