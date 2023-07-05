@@ -32,7 +32,7 @@ function trustregion_quadprog(h_mat, g, Δ, option)
     # Step 0: Initialization of Parameters
     n = size(h_mat, 1)
     λ = 0.0
-    status = :init
+    status = :optimal
 
     if sum(isinf.(h_mat)) > 0 || sum(isnan.(h_mat)) > 0
         @warn "function trustregion_quadprog(): the Hessiam matrix `h_mat` has inf/nan number"
@@ -125,7 +125,7 @@ function trustregion_quadprog(h_mat, g, Δ, option)
         end
     end
 
-    status = :optimal
+    # status = :optimal
 
     return h_mat_mod, status, s #, λ
 end

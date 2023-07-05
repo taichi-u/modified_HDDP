@@ -160,12 +160,12 @@ function backward_sweep(prob, model_quadprog, traj, Δx_all, diffs, Δ_trust_reg
         qλλ_reg, trqp_status, Δλ = trustregion_quadprog(-qλλ, -qλ, Δ_trust_region * option.trust_region.scaling_for_λ, option.trust_region)
         if trqp_status != :optimal
             status = :backward_failure
-            Δλ = zeros(prob.nλ)
+            Δλ = zeros(prob.n_λ)
         end
 
         expected_reduction[:, end] = [qλ' * Δλ; 0.5 * Δλ' * qλλ * Δλ]
     else
-        Δλ = zeros(prob.nλ)
+        Δλ = zeros(prob.n_λ)
         expected_reduction[:, end] = [qλ' * Δλ; 0.5 * Δλ' * qλλ * Δλ]
     end
 
