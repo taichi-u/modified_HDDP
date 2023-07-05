@@ -25,8 +25,8 @@ Constructor of the Struct `TwoBodyProblem{K}`.
 """
 struct TwoBodyProblem{K}
     # Fields
-    x0 #::Array{Float64,1} NOTE: ForwardDiffを走らせるためにはあえて型指定しない方が良い
-    tspan #::Tuple{Float64,Float64} NOTE: ForwardDiffを走らせるためにはあえて型指定しない方が良い
+    x0 #::Array{Float64,1} NOTE: To run `ForwardDiff``, it is better not to specify the type.
+    tspan #::Tuple{Float64,Float64} NOTE: To run `ForwardDiff``, it is better not to specify the type.
     kwargs::K
 
     # Constructor of the Struct
