@@ -16,7 +16,8 @@ git clone git@github.com:naoyaozaki/HybridDifferentialDynamicProgramming.jl.git
 3. Activate the `HybridDifferentialDynamicProgramming` package by typing
 
 ```
-activate .
+pkg> activate .
+pkg> instantiate
 ```
 
 4. (If necessary) Run test code by typing `test` in the package mode
