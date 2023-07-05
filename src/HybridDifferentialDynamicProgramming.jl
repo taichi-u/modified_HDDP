@@ -12,6 +12,7 @@ export solve
 
 abstract type HDDPModel end
 
+include("dynamics/SolarSystemDynamics.jl")
 include("dynamics/TwoBodyPropagator.jl")
 include("aux/aux_diff.jl")
 include("aux/aux_type.jl")
