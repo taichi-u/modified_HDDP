@@ -67,7 +67,7 @@ struct KeplerMotion{K} <: HDDPModel
         - `l`: Stage cost values.
         """
         function _stage_cost_func(x_all, u_all, t_all, p)
-            l = params.cu * sqrt.(u_all .^ 2 .+ params.eps)
+            l = params.cu * sqrt.(u_all[1,:].^2 .+ u_all[2,:].^2 .+ u_all[3,:].^2 .+ params.eps)
             return l
         end
 
@@ -86,14 +86,20 @@ struct KeplerMotion{K} <: HDDPModel
         """
         function _stage_cost_func_diff(x_all, u_all, t_all, p, dl)
             # Pre calculation
-            u_norm = sqrt.(u_all .^ 2 .+ params.eps)
+            n_stage = size(u_all, 2)
+            u_norm = sqrt.(u_all[1,:].^2 .+ u_all[2,:].^2 .+ u_all[3,:].^2 .+ params.eps)
+
+            # repeat(params.b_mat, outer=(1, 1, n_stage))
 
             # Derivatives of stage cost
+            for k in 1:n_stage
+                dl.du[:,k] = params.cu * u_all[:,k] ./ u_norm[k]
+                dl.duu[:,:,k] = (params.cu/u_norm[k]).* Matrix{Float64}(I,3,3) .- (params.cu/u_norm[k]^3) * (u_all[:,k]*u_all[:,k]')
+            end
+
             dl.dx .= 0.0
-            dl.du = params.cu * u_all ./ u_norm
             dl.dp .= 0.0
             dl.dxx .= 0.0
-            dl.duu[1, 1, :] = params.cu * (params.eps ./ u_norm .^ 3)
             dl.dxu .= 0.0
             dl.dpp .= 0.0
             dl.dxp .= 0.0
@@ -176,7 +182,7 @@ struct KeplerMotion{K} <: HDDPModel
         """
         function _dynamics_func_diff(x_all, u_all, t_all, p, df) 
 
-            n_stage = size(x_all, 2)
+            n_stage = size(u_all, 2)
 
             for k in 1:n_stage
                 # Number of stages
