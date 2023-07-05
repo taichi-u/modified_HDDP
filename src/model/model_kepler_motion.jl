@@ -44,7 +44,7 @@ struct KeplerMotion{K} <: HDDPModel
         defaults = (;
             lsf=lsf,
             tsf=tsf,
-            cu=1.0,
+            cu=0.2,
             cxf=[1.0e+1, 1.0e+1, 1.0e+1, 1.0e+2, 1.0e+2, 1.0e+2],
             xf_target=[-172682023.0/lsf, 176959469.0/lsf, 7948912.0/lsf, -16.427384/(lsf/tsf), -14.860506/(lsf/tsf), 9.21486e-2/(lsf/tsf)],
             μ=(132712440041.9393/(lsf^3/tsf^2)), # GM of the Sun, km3/s2
