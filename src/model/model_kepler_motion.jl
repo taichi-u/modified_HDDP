@@ -135,8 +135,10 @@ struct KeplerMotion{K} <: HDDPModel
         - `dϕ`: Derivatives of phase cost (For output).
         """
         function _phase_cost_func_diff(xf, p, dϕ)
-            dϕ.dx = 2.0 * params.cxf .* (xf[1:6] - params.xf_target)
-            dϕ.dxx = 2.0 * diagm(params.cxf)
+            dϕ.dx .= 0.0
+            dΦ.dxx .= 0.0
+            dϕ.dx[1:6] = 2.0 * params.cxf .* (xf[1:6] - params.xf_target)
+            dϕ.dxx[1:6,1:6] = 2.0 * diagm(params.cxf)
             return dϕ
         end
 
@@ -216,19 +218,10 @@ struct KeplerMotion{K} <: HDDPModel
         - `u_all`: All control vectors along trajectory.
         - `t_all`: All time along trajectory.
         - `p`: Static parameters.
-
-        # Example
-        ```
-        > x_all = [-2.0 0.0 
-        >          -2.0 0.03333
-        >          -1.98889 0.06666]
-        > u_all = [1.0,1.0,0.0]
-        > stage_constraint_func_lqr(x_all, u_all, NaN)
-        ([0.0, 0.0, -1.0], [0.0 0.0; 0.0 0.0; 0.0 0.0], [2.0, 2.0, 0.0])
         ```
         """
         function _stage_constraint_func(x_all, u_all, t_all, p)
-            g_all = u_all .^ 2 .- params.u_ub
+            g_all = u_all[1,:].^2 .+ u_all[2,:].^2 .+ u_all[3,:].^2 .- params.max_thrust.^2
             return g_all
         end
 
@@ -248,7 +241,7 @@ struct KeplerMotion{K} <: HDDPModel
         function _stage_constraint_func_diff(x_all, u_all, t_all, p, dg)
             dg.dx .= 0.0
             dg.du .= 0.0
-            dg.du[_num_stage_constraints, 1, :] = 2.0 * u_all
+            dg.du[_num_stage_constraints, :, :] = 2.0 * u_all
             dg.dp .= 0.0
             return dg
         end
@@ -265,7 +258,7 @@ struct KeplerMotion{K} <: HDDPModel
         ```
         """
         function _phase_constraint_func(xf, p)
-            ψ = xf - params.xf_target
+            ψ = xf[1:6] - params.xf_target
             return ψ
         end
 
@@ -281,7 +274,7 @@ struct KeplerMotion{K} <: HDDPModel
         """
         function _phase_constraint_func_diff(xf, p, dψ)
             dψ.dx .= 0.0
-            dψ.dx[1:_num_phase_constraints, 1:2] = Matrix{Float64}(I, _num_phase_constraints, 2)
+            dψ.dx[1:6,1:6] = Matrix{Float64}(I, 6, 6)
             dψ.dxx .= 0.0
             return dψ
         end
