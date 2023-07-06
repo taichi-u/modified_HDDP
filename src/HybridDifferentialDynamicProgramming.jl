@@ -225,7 +225,7 @@ function solve(prob::HDDP; kwargs...)
         Diffψx(prob.n_λ, prob.nₓ), # dψ, Derivative of phase constraint
     )
 
-    expected_reduction = zeros(2, prob.n_stage)
+    expected_reduction = zeros(2, prob.n_stage+1)
     dv = DiffVxλ(prob.nₓ, prob.n_λ, prob.n_stage) # Derivative of cost-to-go function
 
     is_updated = true # Update flag

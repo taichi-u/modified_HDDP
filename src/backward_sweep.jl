@@ -61,7 +61,7 @@ function backward_sweep(prob, model_quadprog, traj, Δx_all, diffs, Δ_trust_reg
     # Set terminal Condition
     dv.dx[:, end] .= diffs.dϕ.dx + (diffs.dψ.dx') * traj.λ
     dv.dλ[:, end] .= ψ
-    @tensor dv.dxx[:, :, end][i, j] := diffs.dϕ.dxx[i, j] + diffs.dψ.dxx[k, i, j] * traj.λ[k]
+    @tensor dv.dxx[:, :, end][i, j] = diffs.dϕ.dxx[i, j] + diffs.dψ.dxx[k, i, j] * traj.λ[k]
     dv.dλλ[:, :, end] .= 0.0
     dv.dxλ[:, :, end] .= diffs.dψ.dx'
 
@@ -111,7 +111,7 @@ function backward_sweep(prob, model_quadprog, traj, Δx_all, diffs, Δ_trust_reg
         end
 
         # Identification of Active Constraints
-        ind = results.y .> option.backward.near_zero_l
+        ind = results.y .> 0.0 #option.backward.near_zero_l
         g_active = g[ind, k]
         dgdx_active = diffs.dg.dx[ind, :, k]
         dgdu_active = diffs.dg.du[ind, :, k]
@@ -140,11 +140,11 @@ function backward_sweep(prob, model_quadprog, traj, Δx_all, diffs, Δ_trust_reg
         # Update Cost-to-go Approximation
         # See Jacobson and Mayne's DDP book p.107
         expected_reduction[:, k] = [qu' * α_k; 0.5 * α_k' * quu * α_k]
-        dv.dx[:, k] = qx + β_k' * qu + qxu * α_k + β_k' * quu * α_k
-        dv.dλ[:, k] = qλ + γ_k' * qu + quλ' * α_k + γ_k' * quu * α_k
-        dv.dxx[:, :, k] = qxx + qxu * β_k + β_k' * qxu' + β_k' * quu * β_k
-        dv.dxλ[:, :, k] = qxλ + qxu * γ_k + β_k' * quλ + β_k' * quu * γ_k
-        dv.dλλ[:, :, k] = qλλ + quλ' * γ_k + γ_k' * quλ + γ_k' * quu * γ_k
+        dv.dx[:, k] = qx + β_k'*qu + qxu*α_k + β_k'*quu*α_k
+        dv.dλ[:, k] = qλ + γ_k'*qu + quλ'*α_k + γ_k'*quu*α_k
+        dv.dxx[:, :, k] = qxx + qxu*β_k + β_k'*qxu' + β_k'*quu*β_k
+        dv.dxλ[:, :, k] = qxλ + qxu*γ_k + β_k'*quλ + β_k'*quu*γ_k
+        dv.dλλ[:, :, k] = qλλ + quλ'*γ_k + γ_k'*quλ + γ_k'*quu*γ_k
 
         # Regularization
         dv.dxx[:, :, k] = 0.5 * (dv.dxx[:, :, k] + dv.dxx[:, :, k]')
