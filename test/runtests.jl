@@ -1,6 +1,7 @@
 using HybridDifferentialDynamicProgramming
 using Test
 using TOML
+using ForwardDiff
 
 
 @testset "LQR Problem" begin
@@ -86,5 +87,129 @@ end
         @test (length(trace[:cost]) - 1) == 0
         @test last(trace, :cost)[2] ≈ 17.714080848623343 atol = 1.0e-10
         @test last(trace, :phase_constraint)[2] ≈ 0.0 atol = 1.0e-10
+    end
+
+    @testset "Two Body Problem Analytical Differentiation" begin
+
+        # Load Model
+        include("../src/aux/aux_diff.jl")
+        model = KeplerMotion()
+        
+        # Set parameters
+        nₓ = 7
+        nᵤ = 3
+        nₚ = 1
+        n_g = 1
+        n_λ = 6
+        n_stage = 1
+
+        # Dynamics Differentiation
+        @testset "Dynamics Function" begin
+            # Conditions
+            x_all = [1.05782e8, -2.05782e8, 5000.0, 15.0, 15.0, 1.0, 100.0]
+            u_all = rand(Float64, (nᵤ, 1))
+
+            # Analytical Differentiation
+            df = DiffFxup(nₓ,nᵤ,nₚ,n_stage)
+            df = model.dynamics_func_diff(x_all,u_all,NaN,NaN,df)
+
+            # Autonomous Differentiation
+            function func_fy_dyn(y_)
+                x_all_ = y_[1:nₓ]
+                u_all_ = y_[nₓ+1:nₓ+nᵤ]
+                return model.dynamics_func(x_all_,u_all_,NaN,NaN)
+            end
+
+            y = vcat(x_all, u_all)
+            df_dy_autodiff = ForwardDiff.jacobian(func_fy_dyn, y)
+            d2f_dy2_autodiff = reshape(ForwardDiff.jacobian(y -> ForwardDiff.jacobian(func_fy_dyn, y), y), nₓ, nₓ+nᵤ, nₓ+nᵤ)
+
+            @test df_dy_autodiff[1:nₓ, 1:nₓ] ≈ df.dx atol = 1.0e-13
+            @test df_dy_autodiff[1:nₓ, nₓ+1:nₓ+nᵤ] ≈ df.du atol = 1.0e-13
+            @test d2f_dy2_autodiff[1:nₓ, 1:nₓ, 1:nₓ] ≈ df.dxx atol = 1.0e-13
+            @test d2f_dy2_autodiff[1:nₓ, 1:nₓ, nₓ+1:nₓ+nᵤ] ≈ df.dxu atol = 1.0e-13
+            @test d2f_dy2_autodiff[1:nₓ, nₓ+1:nₓ+nᵤ, nₓ+1:nₓ+nᵤ] ≈ df.duu atol = 1.0e-13
+
+        end
+
+        # Stage Cost Differentiation
+        @testset "Stage Cost Function" begin
+            # Conditions
+            u_all = rand(Float64, (nᵤ, 1))
+
+            # Analytical Differentiation
+            dl = DiffLxup(nₓ,nᵤ,nₚ,n_stage)
+            dl = model.stage_cost_func_diff(NaN,u_all,NaN,NaN,dl)
+
+            # Autonomous Differentiation
+            function func_fy_cost(y_)
+                return model.stage_cost_func(NaN,y_,NaN,NaN)
+            end
+
+            df_dy_autodiff = ForwardDiff.jacobian(func_fy_cost, u_all)
+            d2f_dy2_autodiff = ForwardDiff.jacobian(u_all -> ForwardDiff.jacobian(func_fy_cost, u_all), u_all)
+
+            @test vec(df_dy_autodiff) ≈ dl.du[1:nᵤ,1] atol = 1.0e-13
+            @test d2f_dy2_autodiff ≈ dl.duu[1:nᵤ,1:nᵤ,1] atol = 1.0e-13
+        end
+
+        # Terminal Cost Differentiation
+        @testset "Terminal Cost Function" begin
+            # Conditions
+            xf = rand(Float64,nₓ)
+
+            # Analytical Differentiation
+            dϕ = Diffϕx(nₓ)
+            dϕ = model.phase_cost_func_diff(xf,NaN,dϕ)
+
+            # Autonomous Differentiation
+            function func_fy_pcost(y_)
+                return model.phase_cost_func(y_,NaN)
+            end
+
+            df_dy_autodiff = ForwardDiff.gradient(func_fy_pcost, xf)
+            d2f_dy2_autodiff = ForwardDiff.jacobian(xf -> ForwardDiff.gradient(func_fy_pcost, xf), xf) 
+
+            @test df_dy_autodiff ≈ dϕ.dx atol = 1.0e-15
+            @test d2f_dy2_autodiff ≈ dϕ.dxx atol = 1.0e-15
+        end
+
+        # Stage Constraint Differentiation
+        @testset "Stage Constraint Function" begin
+            u_all = rand(Float64, (nᵤ, 1))
+
+            # Analytical Differentiation                
+            dg = DiffGxup(nₓ,nᵤ,nₚ,n_g,n_stage)
+            dg = model.stage_constraint_func_diff(NaN,u_all,NaN,NaN,dg)
+
+            # Autonomous Differentiation
+            function func_fy_sconstr(y_)
+                return model.stage_constraint_func(NaN,y_,NaN,NaN)
+            end
+            fy_autodiff = func_fy_sconstr(u_all)
+            df_dy_autodiff = ForwardDiff.jacobian(func_fy_sconstr, u_all)
+
+            @test df_dy_autodiff ≈ dg.du[:,:,n_stage] atol = 1.0e-15
+        end
+
+        # Terminal Constraint Differentiation
+        @testset "Terminal Constraint Function" begin
+            xf = rand(Float64,nₓ)
+
+            # Analytical
+            dψ = Diffψx(n_λ,nₓ)
+            dψ = model.phase_constraint_func_diff(xf,NaN,dψ)
+
+            # Autonomous Differentiation
+            function func_fy_pconstr(y_)
+                return model.phase_constraint_func(y_,NaN)
+            end
+            df_dy_autodiff = ForwardDiff.jacobian(func_fy_pconstr, xf)
+            d2f_dy2_autodiff = reshape(ForwardDiff.jacobian(xf -> ForwardDiff.jacobian(func_fy_pconstr, xf), xf), n_λ,nₓ,nₓ)
+
+            @test df_dy_autodiff ≈ dψ.dx atol = 1.0e-15
+            @test d2f_dy2_autodiff ≈ dψ.dxx atol = 1.0e-15
+        end
+
     end
 end
