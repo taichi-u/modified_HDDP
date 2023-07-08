@@ -32,6 +32,11 @@ struct TwoBodySundmanPropagator{K}
     # Constructor of the Struct
     function TwoBodySundmanPropagator(x0, νspan; kwargs...)
 
+        # Levi-civita symbol
+        levi_civita = zeros(3,3,3)
+        levi_civita[1,2,3] = levi_civita[2,3,1] = levi_civita[3,1,2] = 1.0
+        levi_civita[1,3,2] = levi_civita[3,2,1] = levi_civita[2,1,3] = -1.0
+
         # Merge kwargs with defaults
         defaults = (;
             μ = 132712440041.9393, # GM of the Sun
@@ -42,6 +47,7 @@ struct TwoBodySundmanPropagator{K}
             df_dy = zeros(10, 10), # Jacobian of the EOM (Templrarly set)
             d2f_dy2 = zeros(10, 10, 10), # Hessian of the EOM (Templrarly set)
             δ = Matrix{Float64}(I, 3, 3), # Kronecker delta function
+            ϵ = levi_civita, # Levi-civita symbol
         )
         kwargs_ = merge(defaults, kwargs) # defaults: NamedTuple, kwargs: Dict{Symbol,Any}
 
