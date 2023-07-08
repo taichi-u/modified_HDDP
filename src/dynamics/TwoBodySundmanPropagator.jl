@@ -46,6 +46,9 @@ struct TwoBodySundmanPropagator{K}
             need_stm=true,
             df_dy = zeros(10, 10), # Jacobian of the EOM (Templrarly set)
             d2f_dy2 = zeros(10, 10, 10), # Hessian of the EOM (Templrarly set)
+            dη_dy = zeros(10), # 1st order partial derivatives of η (Templrarly set)
+            d2η_dy2 = zeros(10, 10), # 2nd order partial derivatives of η (Templrarly set)
+            dydt = zeros(10), # Derivative of the state vector (Templrarly set)
             δ = Matrix{Float64}(I, 3, 3), # Kronecker delta function
             ϵ = levi_civita, # Levi-civita symbol
         )
@@ -57,7 +60,7 @@ struct TwoBodySundmanPropagator{K}
 end
 
 """
-   eom_tbp_sundman!(dydν, y, p, t)
+   eom_tbp_sundman!(dydν, y, p, ν)
 
 Computes the equation of motion for the Two body problem.
 
@@ -67,7 +70,7 @@ Computes the equation of motion for the Two body problem.
 - `p`: The parameter sets.
 - `t`: The time.
 """
-function eom_tbp_sundman!(dydν, y, p, t)
+function eom_tbp_sundman!(dydν, y, p, ν)
     # Initialize dx/dt
     dydν .= 0.0
     r = y[1:3]
@@ -76,11 +79,11 @@ function eom_tbp_sundman!(dydν, y, p, t)
     u = y[8:10]
     w0 = p.g0*p.isp
     h = cross(r,v)
-    η = norm(r)^2 / norm(h)
 
     # Compute norm of r and u
     r_norm = norm(r)
     u_norm = sqrt(dot(u,u) + p.eps_mass_leak )
+    η = r_norm^2 / norm(h)
 
     # Return
     ## Calculate Gravitational Acceleration
@@ -95,7 +98,7 @@ function eom_tbp_sundman!(dydν, y, p, t)
 end
 
 """
-   eom_tbp_with_stm_sundman!(dydt, y, p, t)
+   eom_tbp_with_stm_sundman!(dydt, y, p, ν)
 
 Computes the equation of motion for the Two body problem.
 
@@ -105,9 +108,10 @@ Computes the equation of motion for the Two body problem.
 - `p`: The parameter sets.
 - `t`: The time.
 """
-function eom_tbp_with_stm_sundman!(dydt, y, p, t)
+function eom_tbp_with_stm_sundman!(dydν, y, p, ν)
     # Initialize dx/dt
-    dydt .= 0.0
+    p.dydt .= 0.0
+    dydν .= 0.0
     p.df_dy .= 0.0
     p.d2f_dy2 .= 0.0
     r = y[1:3]
@@ -121,6 +125,15 @@ function eom_tbp_with_stm_sundman!(dydt, y, p, t)
     # Compute norm of r and u
     r_norm = norm(r)
     u_norm = sqrt(dot(u,u) + p.eps_mass_leak )
+
+    p.dydt[1:3] = v
+    p.dydt[4:6] = -p.μ .* r ./ r_norm^3 .+ u ./ m
+    p.dydt[7] = -u_norm./w0
+    p.dydt[8:10] .= 0.0
+
+    # Calculate Partial derivatives of η
+    η_diffs!(r,v,p.δ,p.ϵ,p.dη_dy,p.d2η_dy2)
+    η = r_norm^2 / norm(h)
 
     # Compute 1st Order Derivatives
     ## Compute df_dy
@@ -136,6 +149,9 @@ function eom_tbp_with_stm_sundman!(dydt, y, p, t)
     p.df_dy[4:6,8:10] = da_du
     p.df_dy[7,8:10] = dm_du
 
+    ## Sundman Transformation
+    @tensor df_dy_sundman[p,i] := p.dη_dy[i]*p.dydt[p] + η*p.df_dy[p,i]
+
     # Compute 2nd Order Derivatives
     ## Compute func_d2f_dy2
     @tensor d2a_dr2[p, i, j] := 3.0p.μ * (p.δ[p, i]*r[j] + p.δ[p, j]*r[i] + p.δ[i, j]*r[p]) / r_norm^5 - 15.0p.μ * r[i] * r[j] * r[p] / r_norm^7
@@ -150,22 +166,18 @@ function eom_tbp_with_stm_sundman!(dydt, y, p, t)
     p.d2f_dy2[4:6,8:10,7] = reshape(d2a_dmdu,3,3,1)
     p.d2f_dy2[7,8:10,8:10] = d2m_du2
 
-
-    # Return
-    ## Calculate Gravitational Acceleration
-    dydt[1:3] = v
-    dydt[4:6] = -p.μ .* r ./ r_norm^3 .+ u ./ m
-    dydt[7] = -u_norm./w0
-    dydt[8:10] .= 0.0
+    ## Sundman Transformation
+    @tensor d2f_dy2_sundman[p,i,j] := p.d2η_dy2[i,j]*p.dydt[p] + p.dη_dy[i]*p.df_dy[p,j] + p.dη_dy[j]*p.df_dy[p,i] + η*p.d2f_dy2[p,i,j]
 
     ## For STM computation
-    dΦ_dt = p.df_dy * Φ
-    @tensor dΨ_dt[p,q,r] := Φ[j,r] * p.d2f_dy2[p,i,j] * Φ[i,q] + p.df_dy[p,i] * Ψ[i,q,r]
+    dΦ_dt = df_dy_sundman * Φ
+    @tensor dΨ_dt[p,q,r] := Φ[j,r] * d2f_dy2_sundman[p,i,j] * Φ[i,q] + df_dy_sundman[p,i] * Ψ[i,q,r]
 
     # Postprocess
-    dydt[11:110] .= vec(dΦ_dt)
-    dydt[111:1110] .= vec(dΨ_dt)
-
+    dydν[1:10] = η * p.dydt
+    dydν[11:110] .= vec(dΦ_dt)
+    dydν[111:1110] .= vec(dΨ_dt)
+    
 end
 
 function η_diffs!(r, v, δ, ϵ, dη_dy, d2η_dy2)
