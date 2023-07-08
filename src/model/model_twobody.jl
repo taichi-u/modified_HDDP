@@ -24,7 +24,7 @@ struct TwoBodyProblem{K} <: HDDPModel
     params::K
 
     """
-    Constructor of Kepler Motion
+    Constructor of TwoBodyProblem
     """
     function TwoBodyProblem(; kwargs...)
         # Merge keyword argments

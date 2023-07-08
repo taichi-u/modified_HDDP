@@ -25,7 +25,7 @@ struct TwoBodySundman{K} <: HDDPModel
     params::K
 
     """
-    Constructor of Kepler Motion
+    Constructor of TwoBodySundman
     """
     function TwoBodySundman(; kwargs...)
         # Merge keyword argments
@@ -86,10 +86,10 @@ function dynamics_func(model::TwoBodySundman, x_all, u_all, t_all, p)
 
     # Number of stages
     y0 = vcat(vec(x_all[:, 1]), vec(u_all[:, 1]))
-    tspan = (0.0, model.params.Δν)
+    νspan = (0.0, model.params.Δν)
 
     # Propagate Two-Body Problem
-    tbp = TwoBodyPropagator(y0, tspan, μ=model.params.μ, isp=model.params.isp, g0=9.8e-3/(model.params.lsf/model.params.tsf^2), need_stm=false)
+    tbp = TwoBodySundmanPropagator(y0, νspan, μ=model.params.μ, isp=model.params.isp, g0=9.8e-3/(model.params.lsf/model.params.tsf^2), need_stm=false)
     _, state_all = propagate(tbp)
 
     return state_all[1:7,end]
@@ -115,10 +115,10 @@ function dynamics_func_diff(model::TwoBodySundman, x_all, u_all, t_all, p, df)
     for k in 1:n_stage
         # Number of stages
         x0 = vcat(vec(x_all[:, k]), vec(u_all[:, k]))
-        tspan = (0.0, model.params.Δν) # TODO: t_allを使うようにしたい
+        νspan = (0.0, model.params.Δν) # TODO: t_allを使うようにしたい
 
         # Propagate Two-Body Problem
-        tbp = TwoBodyPropagator(x0, tspan, μ=model.params.μ, isp=model.params.isp, g0=9.8e-3/(model.params.lsf/model.params.tsf^2), need_stm=true)
+        tbp = TwoBodySundmanPropagator(x0, νspan, μ=model.params.μ, isp=model.params.isp, g0=9.8e-3/(model.params.lsf/model.params.tsf^2), need_stm=true)
         _, state_all, Φ_all, Ψ_all = propagate(tbp)
 
         df.dx[:,:,k] = Φ_all[1:7, 1:7, end]
