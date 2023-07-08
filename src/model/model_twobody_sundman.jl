@@ -1,13 +1,13 @@
 using LinearAlgebra
 using NamedTupleTools
-using .TwoBodyPropagator
+using .Dynamics
 
-export KeplerMotion
+export TwobodySundman
 
 """
-KeplerMotion{K}(; kwargs...)
+TwobodySundman{K}(; kwargs...)
 
-Constructor of the Struct `KeplerMotion{K}`.
+Constructor of the Struct `TwobodySundman{K}`.
 
 # Keyword Arguments
 - `cu`: Coefficient of stage cost (default value is 1.0).
@@ -18,7 +18,7 @@ Constructor of the Struct `KeplerMotion{K}`.
 - `u_ub`: Upper bound of control inputs (default value is 1.0).
 - `eps`: Small value (default value is 1.0e-6)
 """
-struct KeplerMotion{K} <: HDDPModel
+struct TwobodySundman{K} <: HDDPModel
     stage_cost_func::Function
     stage_cost_func_diff::Function
     phase_cost_func::Function
@@ -36,7 +36,7 @@ struct KeplerMotion{K} <: HDDPModel
     """
     Constructor of Kepler Motion
     """
-    function KeplerMotion(; kwargs...)
+    function TwobodySundman(; kwargs...)
         # Merge keyword argments
         lsf = 1.0e8
         tsf = 1.0e6
@@ -167,7 +167,7 @@ struct KeplerMotion{K} <: HDDPModel
             tspan = (0.0, params.Δt)
 
             # Propagate Two-Body Problem
-            tbp = TwoBodyProblem(y0, tspan, μ=params.μ, isp=params.isp, g0=9.8e-3/(lsf/tsf^2), need_stm=false)
+            tbp = TwoBodyPropagator(y0, tspan, μ=params.μ, isp=params.isp, g0=9.8e-3/(lsf/tsf^2), need_stm=false)
             _, state_all = propagate(tbp)
 
             return state_all[1:7,end]
@@ -196,7 +196,7 @@ struct KeplerMotion{K} <: HDDPModel
                 tspan = (0.0, params.Δt) # TODO: t_allを使うようにしたい
 
                 # Propagate Two-Body Problem
-                tbp = TwoBodyProblem(x0, tspan, μ=params.μ, isp=params.isp, g0=9.8e-3/(lsf/tsf^2), need_stm=true)
+                tbp = TwoBodyPropagator(x0, tspan, μ=params.μ, isp=params.isp, g0=9.8e-3/(lsf/tsf^2), need_stm=true)
                 _, state_all, Φ_all, Ψ_all = propagate(tbp)
 
                 df.dx[:,:,k] = Φ_all[1:7, 1:7, end]

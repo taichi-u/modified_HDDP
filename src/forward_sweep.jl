@@ -48,11 +48,11 @@ function forward_sweep_propagate(prob, traj, policy, Δ_trust_region, traj_new, 
         traj_new.u_all[:, k] = traj.u_all[:, k] + option.forward.safe_guard_param * Δ_trust_region / max(option.forward.safe_guard_param * Δ_trust_region, norm(du)) * du # New control
 
         # Propagate Trajectories
-        traj_new.x_all[:, k+1] = prob.model.dynamics_func(traj_new.x_all[:, k], traj_new.u_all[:, k], NaN, traj.p)
-        costs.l_cost_all[k] = prob.model.stage_cost_func(traj_new.x_all[:, k], traj_new.u_all[:, k], NaN, traj.p)[1]
+        traj_new.x_all[:, k+1] = dynamics_func(prob.model, traj_new.x_all[:, k], traj_new.u_all[:, k], NaN, traj.p)
+        costs.l_cost_all[k] = stage_cost_func(prob.model, traj_new.x_all[:, k], traj_new.u_all[:, k], NaN, traj.p)[1]
     end
-    costs.ϕ_cost = prob.model.phase_cost_func(traj_new.x_all[:, end], traj.p)
-    costs.ψ_constr = prob.model.phase_constraint_func(traj_new.x_all[:, end], traj.p)
+    costs.ϕ_cost = phase_cost_func(prob.model, traj_new.x_all[:, end], traj.p)
+    costs.ψ_constr = phase_constraint_func(prob.model, traj_new.x_all[:, end], traj.p)
 
     return traj_new, costs
 end
@@ -84,11 +84,11 @@ Forward Sweep Calculation of Derivatives
     - `dψ`: Phase constraint function derivatives.
 """
 function forward_sweep_diff(prob, traj, diffs, option)
-    diffs.df = prob.model.dynamics_func_diff(traj.x_all, traj.u_all, NaN, traj.p, diffs.df) # NaN = traj.t_all
-    diffs.dl = prob.model.stage_cost_func_diff(traj.x_all, traj.u_all, NaN, traj.p, diffs.dl) # NaN = traj.t_all
-    diffs.dϕ = prob.model.phase_cost_func_diff(traj.x_all[:, end], traj.p, diffs.dϕ)
-    diffs.dg = prob.model.stage_constraint_func_diff(traj.x_all, traj.u_all, NaN, traj.p, diffs.dg) # NaN = traj.t_all
-    diffs.dψ = prob.model.phase_constraint_func_diff(traj.x_all[:, end], traj.p, diffs.dψ)
+    diffs.df = dynamics_func_diff(prob.model, traj.x_all, traj.u_all, NaN, traj.p, diffs.df) # NaN = traj.t_all
+    diffs.dl = stage_cost_func_diff(prob.model, traj.x_all, traj.u_all, NaN, traj.p, diffs.dl) # NaN = traj.t_all
+    diffs.dϕ = phase_cost_func_diff(prob.model, traj.x_all[:, end], traj.p, diffs.dϕ)
+    diffs.dg = stage_constraint_func_diff(prob.model, traj.x_all, traj.u_all, NaN, traj.p, diffs.dg) # NaN = traj.t_all
+    diffs.dψ = phase_constraint_func_diff(prob.model, traj.x_all[:, end], traj.p, diffs.dψ)
 
     return diffs
 end

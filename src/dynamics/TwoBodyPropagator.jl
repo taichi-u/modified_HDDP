@@ -1,15 +1,15 @@
-module TwoBodyPropagator
+module Dynamics
 using LinearAlgebra
 using TensorOperations
 using DifferentialEquations
 
-export TwoBodyProblem
+export TwoBodyPropagator
 export propagate
 
 """
-TwoBodyProblem{K}(x0, tspan; kwargs...)
+TwoBodyPropagator{K}(x0, tspan; kwargs...)
 
-Constructor of the Struct `TwoBodyProblem{K}`.
+Constructor of the Struct `TwoBodyPropagator{K}`.
 
 # Arguments
 - `x0`: Initial state vector.
@@ -23,14 +23,14 @@ Constructor of the Struct `TwoBodyProblem{K}`.
 - `eps_mass_leak`: Mass leak parameter.
 - `need_stm`: Whether the STM is needed.
 """
-struct TwoBodyProblem{K}
+struct TwoBodyPropagator{K}
     # Fields
     x0 #::Array{Float64,1} NOTE: To run `ForwardDiff``, it is better not to specify the type.
     tspan #::Tuple{Float64,Float64} NOTE: To run `ForwardDiff``, it is better not to specify the type.
     kwargs::K
 
     # Constructor of the Struct
-    function TwoBodyProblem(x0, tspan; kwargs...)
+    function TwoBodyPropagator(x0, tspan; kwargs...)
 
         # Merge kwargs with defaults
         defaults = (;
@@ -164,10 +164,10 @@ end
 Computes the equation of motion for the two body problem.
 
 # Arguments
-- `tbp`: TwoBodyProblem definition
+- `tbp`: TwoBodyPropagator definition
 - `kwargs`: Keyword arguments.
 """
-function propagate(tbp::TwoBodyProblem; kwargs...)
+function propagate(tbp::TwoBodyPropagator; kwargs...)
     # Merge keyword argments
     defaults = (;
         reltol=1.0e-10, # Relative Tolerance

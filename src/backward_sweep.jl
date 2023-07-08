@@ -55,8 +55,8 @@ function backward_sweep(prob, model_quadprog, traj, Δx_all, diffs, Δ_trust_reg
     policy.γ_all .= 0.0
 
     # Calculate Constraint
-    g = prob.model.stage_constraint_func(traj.x_all, traj.u_all, NaN, traj.p) # NaN = traj.t_all
-    ψ = prob.model.phase_constraint_func(traj.x_all[:, end], traj.p)
+    g = stage_constraint_func(prob.model, traj.x_all, traj.u_all, NaN, traj.p) # NaN = traj.t_all
+    ψ = phase_constraint_func(prob.model, traj.x_all[:, end], traj.p)
 
     # Set terminal Condition
     dv.dx[:, end] .= diffs.dϕ.dx + (diffs.dψ.dx') * traj.λ

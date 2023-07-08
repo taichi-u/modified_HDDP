@@ -9,6 +9,11 @@ using NamedTupleTools
 
 export HDDP
 export solve
+export dynamics_func, dynamics_func_diff
+export stage_cost_func, stage_cost_func_diff
+export phase_cost_func, phase_cost_func_diff
+export stage_constraint_func, stage_constraint_func_diff
+export phase_constraint_func, phase_constraint_func_diff
 
 abstract type HDDPModel end
 
@@ -22,7 +27,8 @@ include("backward_sweep.jl")
 include("trustregion_quadprog.jl")
 include("model/model_double_integrator.jl")
 include("model/model_lqr.jl")
-include("model/model_kepler_motion.jl")
+include("model/model_twobody.jl")
+include("model/model_twobody_sundman.jl")
 
 """
 Initialization function of the HybridDifferentialDynamicProgramming module, 
