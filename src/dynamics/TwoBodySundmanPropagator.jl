@@ -1,4 +1,3 @@
-module Dynamics
 using LinearAlgebra
 using TensorOperations
 using DifferentialEquations
@@ -121,6 +120,7 @@ function eom_tbp_with_stm_sundman!(dydν, y, p, ν)
     Φ = reshape(y[11:110], 10, 10)
     Ψ = reshape(y[111:1110], 10, 10, 10)
     w0 = p.g0*p.isp
+    h = cross(r,v)
 
     # Compute norm of r and u
     r_norm = norm(r)
@@ -187,11 +187,10 @@ function η_diffs!(r, v, δ, ϵ, dη_dy, d2η_dy2)
     r_norm = norm(r)
     h = cross(r,v)
     h_norm = norm(h)
-    η = r_norm^2 / h_norm
 
     # Compute 1st Order Derivatives
-    dη_dy[1:3] .= 2.0*r/h_norm - r^2/h^3*cross(v,h)
-    dη_dy[4:6] .= -r^2/h^3*cross(h,r)
+    dη_dy[1:3] = 2.0*r/h_norm - r_norm^2/h_norm^3 * cross(v,h)
+    dη_dy[4:6] = -r_norm^2/h_norm^3 * cross(h,r)
 
     # Compute 2nd Order Derivatives
     @tensor d2η_dv2[i,j] := 3.0*r_norm^2/h_norm^5 * ϵ[i,p,a]*h[p]*r[a]*ϵ[j,q,c]*h[q]*r[c] - r_norm^2/h_norm^3*ϵ[i,p,a]*r[a]*ϵ[j,p,c]*r[c]
@@ -257,7 +256,5 @@ function propagate(tbp::TwoBodySundmanPropagator; kwargs...)
         # Return 
         return ν_all, state_all, Φ_all, Ψ_all
     end
-
-end
 
 end

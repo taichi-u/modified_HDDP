@@ -1,4 +1,3 @@
-module Dynamics
 using LinearAlgebra
 using TensorOperations
 using DifferentialEquations
@@ -208,7 +207,5 @@ function propagate(tbp::TwoBodyPropagator; kwargs...)
         # Return 
         return t_all, state_all, Φ_all, Ψ_all
     end
-
-end
 
 end

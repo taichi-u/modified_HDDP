@@ -17,8 +17,7 @@ export phase_constraint_func, phase_constraint_func_diff
 
 abstract type HDDPModel end
 
-include("dynamics/SolarSystemDynamics.jl")
-include("dynamics/TwoBodyPropagator.jl")
+include("dynamics/Dynamics.jl")
 include("aux/aux_diff.jl")
 include("aux/aux_type.jl")
 include("aux/aux_io.jl")

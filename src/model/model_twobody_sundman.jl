@@ -29,8 +29,8 @@ struct TwoBodySundman{K} <: HDDPModel
     """
     function TwoBodySundman(; kwargs...)
         # Merge keyword argments
-        _lsf = 1.0e8
-        _tsf = 1.0e6
+        _lsf = 1.0e5
+        _tsf = 1.0e5
         _msf = 1.0
         defaults = (;
             lsf=_lsf,
@@ -38,12 +38,12 @@ struct TwoBodySundman{K} <: HDDPModel
             msf=_msf,
             cu=0.2,
             cxf=[1.0e+1, 1.0e+1, 1.0e+1, 1.0e+2, 1.0e+2, 1.0e+2],
-            xf_target=[-172682023.0/_lsf, 176959469.0/_lsf, 7948912.0/_lsf, -16.427384/(_lsf/_tsf), -14.860506/(_lsf/_tsf), 9.21486e-2/(_lsf/_tsf)],
-            μ=(132712440041.9393/(_lsf^3/_tsf^2)), # GM of the Sun, km3/s2
+            xf_target=[+42165.0/_lsf, 100.0/_lsf, 100.0/_lsf, 0.1/(_lsf/_tsf), 3.0746297994327265/(_lsf/_tsf), 0.1/(_lsf/_tsf)],
+            μ=(398600.4354360959/(_lsf^3/_tsf^2)), # GM of the Earth, km3/s2
             Δν=2.0π/100.0, # rad
             #tof=348.79*86400.0, # Time of flight
             isp = 2000.0/_tsf, #= s =#
-            max_thrust=0.5e-3/(_msf*_lsf/_tsf^2), # kN
+            max_thrust=3.5e-3/(_msf*_lsf/_tsf^2), # kN
             eps=1.0e-6
         )
         params = NamedTuple(merge_recursive(defaults, NamedTuple(kwargs)))
