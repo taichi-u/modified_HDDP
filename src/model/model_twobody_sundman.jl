@@ -41,7 +41,6 @@ struct TwoBodySundman{K} <: HDDPModel
             xf_target=[+42165.0/_lsf, 100.0/_lsf, 100.0/_lsf, 0.1/(_lsf/_tsf), 3.0746297994327265/(_lsf/_tsf), 0.1/(_lsf/_tsf)],
             μ=(398600.4354360959/(_lsf^3/_tsf^2)), # GM of the Earth, km3/s2
             Δν=2.0π/100.0, # rad
-            #tof=348.79*86400.0, # Time of flight
             isp = 2000.0/_tsf, #= s =#
             max_thrust=3.5e-3/(_msf*_lsf/_tsf^2), # kN
             eps=1.0e-6

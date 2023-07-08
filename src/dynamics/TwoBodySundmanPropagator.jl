@@ -38,7 +38,7 @@ struct TwoBodySundmanPropagator{K}
 
         # Merge kwargs with defaults
         defaults = (;
-            μ = 132712440041.9393, # GM of the Sun
+            μ = 398600.4354360959, # GM of the Sun
             g0 = 9.8e-3, #= km/s^2 =#
             isp = 3000.0, #= s =#
             eps_mass_leak=1.0e-6, # Mass leak parameter (Small numbers)
@@ -132,7 +132,7 @@ function eom_tbp_with_stm_sundman!(dydν, y, p, ν)
     p.dydt[8:10] .= 0.0
 
     # Calculate Partial derivatives of η
-    η_diffs!(r,v,p.δ,p.ϵ,p.dη_dy,p.d2η_dy2)
+    dη_dy, d2η_dy2 = η_diffs!(r,v,p.δ,p.ϵ,p.dη_dy,p.d2η_dy2)
     η = r_norm^2 / norm(h)
 
     # Compute 1st Order Derivatives
@@ -150,7 +150,7 @@ function eom_tbp_with_stm_sundman!(dydν, y, p, ν)
     p.df_dy[7,8:10] = dm_du
 
     ## Sundman Transformation
-    @tensor df_dy_sundman[p,i] := p.dη_dy[i]*p.dydt[p] + η*p.df_dy[p,i]
+    @tensor df_dy_sundman[p,i] := dη_dy[i]*p.dydt[p] + η*p.df_dy[p,i]
 
     # Compute 2nd Order Derivatives
     ## Compute func_d2f_dy2
@@ -167,7 +167,7 @@ function eom_tbp_with_stm_sundman!(dydν, y, p, ν)
     p.d2f_dy2[7,8:10,8:10] = d2m_du2
 
     ## Sundman Transformation
-    @tensor d2f_dy2_sundman[p,i,j] := p.d2η_dy2[i,j]*p.dydt[p] + p.dη_dy[i]*p.df_dy[p,j] + p.dη_dy[j]*p.df_dy[p,i] + η*p.d2f_dy2[p,i,j]
+    @tensor d2f_dy2_sundman[p,i,j] := d2η_dy2[i,j]*p.dydt[p] + dη_dy[i]*p.df_dy[p,j] + dη_dy[j]*p.df_dy[p,i] + η*p.d2f_dy2[p,i,j]
 
     ## For STM computation
     dΦ_dt = df_dy_sundman * Φ
