@@ -195,7 +195,7 @@ function η_diffs!(r, v, δ, ϵ, dη_dy, d2η_dy2)
     # Compute 2nd Order Derivatives
     @tensor d2η_dv2[i,j] := 3.0*r_norm^2/h_norm^5 * ϵ[i,p,a]*h[p]*r[a]*ϵ[j,q,c]*h[q]*r[c] - r_norm^2/h_norm^3*ϵ[i,p,a]*r[a]*ϵ[j,p,c]*r[c]
     @tensor d2η_dvdr[i,j] := -2.0/h_norm^3 * ϵ[i,p,a]*h[p]*r[a]*r[j] + 3.0*r_norm^2/h_norm^5 * ϵ[i,p,a]*h[p]*r[a]*ϵ[j,d,q]*v[d]*h[q] - r_norm^2/h_norm^3 * ϵ[i,p,a]*r[a]*ϵ[j,d,p]*v[d] - r_norm^2/h_norm^3*ϵ[i,p,j]*h[p]
-    @tensor d2η_dr2[i,j] := 2.0/h_norm * δ[i,j] - 2.0/h_norm^3 * ϵ[j,d,q]*v[d]*h[q]*r[i] - 2.0/h_norm^3*ϵ[i,b,p]*v[b]*h[p]*r[j] + 3.0*r_norm^2/h_norm^5 * ϵ[i,b,p]*v[b]*h[p]*ϵ[j,d,q]*v[d]*h[q] - r_norm^2/h_norm^3 * ϵ[i,b,p]*v[b]*ϵ[j,d,p]*v[d] - r_norm^2/h_norm^3*ϵ[i,j,p]*h[p]
+    @tensor d2η_dr2[i,j] := 2.0/h_norm * δ[i,j] - 2.0/h_norm^3 * ϵ[j,d,q]*v[d]*h[q]*r[i] - 2.0/h_norm^3*ϵ[i,b,p]*v[b]*h[p]*r[j] + 3.0*r_norm^2/h_norm^5 * ϵ[i,b,p]*v[b]*h[p]*ϵ[j,d,q]*v[d]*h[q] - r_norm^2/h_norm^3 * ϵ[i,b,p]*v[b]*ϵ[j,d,p]*v[d]
 
     d2η_dy2[1:3, 1:3] = d2η_dr2
     d2η_dy2[1:3, 4:6] = d2η_dvdr'
