@@ -47,7 +47,6 @@ struct TwoBodySundmanPropagator{K}
             d2f_dy2 = zeros(10, 10, 10), # Hessian of the EOM (Templrarly set)
             dη_dy = zeros(10), # 1st order partial derivatives of η (Templrarly set)
             d2η_dy2 = zeros(10, 10), # 2nd order partial derivatives of η (Templrarly set)
-            dydt = zeros(10), # Derivative of the state vector (Templrarly set)
             δ = Matrix{Float64}(I, 3, 3), # Kronecker delta function
             ϵ = levi_civita, # Levi-civita symbol
         )
@@ -66,28 +65,28 @@ Computes the equation of motion for the Two body problem.
 # Arguments
 - `dydν`: The derivative of the state vector.
 - `y`: The state and control vector.
-- `p`: The parameter sets.
+- `params`: The parameter sets.
 - `t`: The time.
 """
-function eom_tbp_sundman!(dydν, y, p, ν)
+function eom_tbp_sundman!(dydν, y, params, ν)
     # Initialize dx/dt
     dydν .= 0.0
     r = y[1:3]
     v = y[4:6]
     m = y[7]
     u = y[8:10]
-    w0 = p.g0*p.isp
+    w0 = params.g0*params.isp
     h = cross(r,v)
 
     # Compute norm of r and u
     r_norm = norm(r)
-    u_norm = sqrt(dot(u,u) + p.eps_mass_leak )
+    u_norm = sqrt(dot(u,u) + params.eps_mass_leak )
     η = r_norm^2 / norm(h)
 
     # Return
     ## Calculate Gravitational Acceleration
     dydν[1:3] = v
-    dydν[4:6] = -p.μ .* r ./ r_norm^3 .+ u ./ m
+    dydν[4:6] = -params.μ * r / r_norm^3 + u / m
     dydν[7] = -u_norm./w0
     dydν[8:10] .= 0.0
 
@@ -97,84 +96,80 @@ function eom_tbp_sundman!(dydν, y, p, ν)
 end
 
 """
-   eom_tbp_with_stm_sundman!(dydt, y, p, ν)
+   eom_tbp_with_stm_sundman!(dydt, y, params, ν)
 
 Computes the equation of motion for the Two body problem.
 
 # Arguments
 - `dydt`: The derivative of the state vector.
 - `y`: The state and control vector.
-- `p`: The parameter sets.
+- `params`: The parameter sets.
 - `t`: The time.
 """
-function eom_tbp_with_stm_sundman!(dydν, y, p, ν)
+function eom_tbp_with_stm_sundman!(dydν, y, params, ν)
     # Initialize dx/dt
-    p.dydt .= 0.0
     dydν .= 0.0
-    p.df_dy .= 0.0
-    p.d2f_dy2 .= 0.0
+    params.df_dy .= 0.0
+    params.d2f_dy2 .= 0.0
     r = y[1:3]
     v = y[4:6]
     m = y[7]
     u = y[8:10]
     Φ = reshape(y[11:110], 10, 10)
     Ψ = reshape(y[111:1110], 10, 10, 10)
-    w0 = p.g0*p.isp
+    w0 = params.g0*params.isp
     h = cross(r,v)
 
     # Compute norm of r and u
     r_norm = norm(r)
-    u_norm = sqrt(dot(u,u) + p.eps_mass_leak )
+    u_norm = sqrt(dot(u,u) + params.eps_mass_leak )
+    η = r_norm^2 / norm(h)
 
-    p.dydt[1:3] = v
-    p.dydt[4:6] = -p.μ .* r ./ r_norm^3 .+ u ./ m
-    p.dydt[7] = -u_norm./w0
-    p.dydt[8:10] .= 0.0
+    dydt = vec([v; -params.μ * r / r_norm^3 + u / m; -u_norm./w0; 0.0; 0.0; 0.0])
 
     # Calculate Partial derivatives of η
-    dη_dy, d2η_dy2 = η_diffs!(r,v,p.δ,p.ϵ,p.dη_dy,p.d2η_dy2)
-    η = r_norm^2 / norm(h)
+    dη_dy, d2η_dy2 = η_diffs!(r,v,params.δ,params.ϵ,params.dη_dy,params.d2η_dy2)
 
     # Compute 1st Order Derivatives
     ## Compute df_dy
-    @tensor da_dr[p, i] := -p.μ * p.δ[p, i] / r_norm^3 + 3.0p.μ * r[p] * r[i] / r_norm^5
+    @tensor da_dr[p, i] := -params.μ * params.δ[p, i] / r_norm^3 + 3.0params.μ * r[p] * r[i] / r_norm^5
     da_dm = reshape(-u./(m^2), 3,1)
-    @tensor da_du[p,i] := p.δ[p,i] / m
+    @tensor da_du[p, i] := params.δ[p,i] / m
     dm_du = reshape(-u./(w0*u_norm), 1,3)
 
     ## Allocate
-    p.df_dy[1:3,4:6] = p.δ
-    p.df_dy[4:6,1:3] = da_dr
-    p.df_dy[4:6,7] = da_dm
-    p.df_dy[4:6,8:10] = da_du
-    p.df_dy[7,8:10] = dm_du
+    params.df_dy[1:3,4:6] = params.δ
+    params.df_dy[4:6,1:3] = da_dr
+    params.df_dy[4:6,7] = da_dm
+    params.df_dy[4:6,8:10] = da_du
+    params.df_dy[7,8:10] = dm_du
 
     ## Sundman Transformation
-    @tensor df_dy_sundman[p,i] := dη_dy[i]*p.dydt[p] + η*p.df_dy[p,i]
+    @tensor df_dy_sundman[p,i] := dη_dy[i]*dydt[p] + η*params.df_dy[p,i]
 
     # Compute 2nd Order Derivatives
     ## Compute func_d2f_dy2
-    @tensor d2a_dr2[p, i, j] := 3.0p.μ * (p.δ[p, i]*r[j] + p.δ[p, j]*r[i] + p.δ[i, j]*r[p]) / r_norm^5 - 15.0p.μ * r[i] * r[j] * r[p] / r_norm^7
+    @tensor d2a_dr2[p, i, j] := 3.0params.μ * (params.δ[p, i]*r[j] + params.δ[p, j]*r[i] + params.δ[i, j]*r[p]) / r_norm^5 - 15.0params.μ * r[i] * r[j] * r[p] / r_norm^7
     d2a_dm2 = reshape(2.0u/(m^3), 3,1,1)
-    d2a_dmdu = reshape(-p.δ/(m^2), 3,1,3)
-    d2m_du2 = reshape(-p.δ./(u_norm*w0) + (u*u')./(u_norm^3*w0), 1,3,3)
+    d2a_dmdu = reshape(-params.δ/(m^2), 3,1,3)
+    d2m_du2 = reshape(-params.δ./(u_norm*w0) + (u*u')./(u_norm^3*w0), 1,3,3)
 
     ## Allocate
-    p.d2f_dy2[4:6,1:3,1:3] = d2a_dr2
-    p.d2f_dy2[4:6,7,7] = d2a_dm2
-    p.d2f_dy2[4:6,7,8:10] = d2a_dmdu
-    p.d2f_dy2[4:6,8:10,7] = reshape(d2a_dmdu,3,3,1)
-    p.d2f_dy2[7,8:10,8:10] = d2m_du2
+    params.d2f_dy2[4:6,1:3,1:3] = d2a_dr2
+    params.d2f_dy2[4:6,7,7] = d2a_dm2
+    params.d2f_dy2[4:6,7,8:10] = d2a_dmdu
+    params.d2f_dy2[4:6,8:10,7] = reshape(d2a_dmdu,3,3,1)
+    params.d2f_dy2[7,8:10,8:10] = d2m_du2
 
     ## Sundman Transformation
-    @tensor d2f_dy2_sundman[p,i,j] := d2η_dy2[i,j]*p.dydt[p] + dη_dy[i]*p.df_dy[p,j] + dη_dy[j]*p.df_dy[p,i] + η*p.d2f_dy2[p,i,j]
+    @tensor d2f_dy2_sundman[p,i,j] := d2η_dy2[i,j]*dydt[p] + dη_dy[i]*params.df_dy[p,j] + dη_dy[j]*params.df_dy[p,i] + η*params.d2f_dy2[p,i,j]
 
     ## For STM computation
     dΦ_dt = df_dy_sundman * Φ
     @tensor dΨ_dt[p,q,r] := Φ[j,r] * d2f_dy2_sundman[p,i,j] * Φ[i,q] + df_dy_sundman[p,i] * Ψ[i,q,r]
 
     # Postprocess
-    dydν[1:10] = η * p.dydt
+    dydν[1:10] = η * dydt
     dydν[11:110] .= vec(dΦ_dt)
     dydν[111:1110] .= vec(dΨ_dt)
     
