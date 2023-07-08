@@ -168,13 +168,31 @@ function eom_tbp_with_stm_sundman!(dydt, y, p, t)
 
 end
 
-function η_diffs!(r, v, η_diffs)
+function η_diffs!(r, v, δ, ϵ, dη_dy, d2η_dy2)
     # Precalculation
+    dη_dy .= 0.0
+    d2η_dy2 .= 0.0
+    r_norm = norm(r)
     h = cross(r,v)
-    η = norm(r)^2 / norm(h)
+    h_norm = norm(h)
+    η = r_norm^2 / h_norm
+
+    # Compute 1st Order Derivatives
+    dη_dy[1:3] .= 2.0*r/h_norm - r^2/h^3*cross(v,h)
+    dη_dy[4:6] .= -r^2/h^3*cross(h,r)
+
+    # Compute 2nd Order Derivatives
+    @tensor d2η_dv2[i,j] := 3.0*r_norm^2/h_norm^5 * ϵ[i,p,a]*h[p]*r[a]*ϵ[j,q,c]*h[q]*r[c] - r_norm^2/h_norm^3*ϵ[i,p,a]*r[a]*ϵ[j,p,c]*r[c]
+    @tensor d2η_dvdr[i,j] := -2.0/h_norm^3 * ϵ[i,p,a]*h[p]*r[a]*r[j] + 3.0*r_norm^2/h_norm^5 * ϵ[i,p,a]*h[p]*r[a]*ϵ[j,d,q]*v[d]*h[q] - r_norm^2/h_norm^3 * ϵ[i,p,a]*r[a]*ϵ[j,d,p]*v[d] - r_norm^2/h_norm^3*ϵ[i,p,j]*h[p]
+    @tensor d2η_dr2[i,j] := 2.0/h_norm * δ[i,j] - 2.0/h_norm^3 * ϵ[j,d,q]*v[d]*h[q]*r[i] - 2.0/h_norm^3*ϵ[i,b,p]*v[b]*h[p]*r[j] + 3.0*r_norm^2/h_norm^5 * ϵ[i,b,p]*v[b]*h[p]*ϵ[j,d,q]*v[d]*h[q] - r_norm^2/h_norm^3 * ϵ[i,b,p]*v[b]*ϵ[j,d,p]*v[d] - r_norm^2/h_norm^3*ϵ[i,j,p]*h[p]
+
+    d2η_dy2[1:3, 1:3] = d2η_dr2
+    d2η_dy2[1:3, 4:6] = d2η_dvdr'
+    d2η_dy2[4:6, 1:3] = d2η_dvdr
+    d2η_dy2[4:6, 4:6] = d2η_dv2
 
     # Return
-    return 2.0*dot(r,v)/norm(h)^2 * η
+    return dη_dy, d2η_dy2
 end
 
 """
