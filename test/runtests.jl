@@ -49,7 +49,7 @@ end
     @testset "Test of model_double_integrator (Stage Cost)" begin
 
         u_all = reduce(hcat, iniguess["phase"][1]["control_fwd"])'
-        l = model.stage_cost_func(NaN, u_all, NaN, NaN)
+        l = stage_cost_func(model, NaN, u_all, NaN, NaN)
 
         @test size(u_all) == (1, 39)
         @test sum(l) == 0.03900000000000003
@@ -60,7 +60,7 @@ end
             0.0 0.25 0.5]
         u_all = [1.0 1.0 1.0]
 
-        x_next_all = model.dynamics_func(x_all, u_all, NaN, NaN)
+        x_next_all = dynamics_func(model, x_all, u_all, NaN, NaN)
 
         @test size(u_all) == (1, 3)
         @test x_next_all == [-2.0 -1.9625 -1.8875
@@ -93,7 +93,7 @@ end
 
         # Load Model
         include("../src/aux/aux_diff.jl")
-        model = KeplerMotion()
+        model = TwoBodyProblem()
         
         # Set parameters
         nₓ = 7
@@ -111,13 +111,13 @@ end
 
             # Analytical Differentiation
             df = DiffFxup(nₓ,nᵤ,nₚ,n_stage)
-            df = model.dynamics_func_diff(x_all,u_all,NaN,NaN,df)
+            df = dynamics_func_diff(model,x_all,u_all,NaN,NaN,df)
 
             # Autonomous Differentiation
             function func_fy_dyn(y_)
                 x_all_ = y_[1:nₓ]
                 u_all_ = y_[nₓ+1:nₓ+nᵤ]
-                return model.dynamics_func(x_all_,u_all_,NaN,NaN)
+                return dynamics_func(model,x_all_,u_all_,NaN,NaN)
             end
 
             y = vcat(x_all, u_all)
@@ -139,11 +139,11 @@ end
 
             # Analytical Differentiation
             dl = DiffLxup(nₓ,nᵤ,nₚ,n_stage)
-            dl = model.stage_cost_func_diff(NaN,u_all,NaN,NaN,dl)
+            dl = stage_cost_func_diff(model,NaN,u_all,NaN,NaN,dl)
 
             # Autonomous Differentiation
             function func_fy_cost(y_)
-                return model.stage_cost_func(NaN,y_,NaN,NaN)
+                return stage_cost_func(model,NaN,y_,NaN,NaN)
             end
 
             df_dy_autodiff = ForwardDiff.jacobian(func_fy_cost, u_all)
@@ -160,11 +160,11 @@ end
 
             # Analytical Differentiation
             dϕ = Diffϕx(nₓ)
-            dϕ = model.phase_cost_func_diff(xf,NaN,dϕ)
+            dϕ = phase_cost_func_diff(model,xf,NaN,dϕ)
 
             # Autonomous Differentiation
             function func_fy_pcost(y_)
-                return model.phase_cost_func(y_,NaN)
+                return phase_cost_func(model,y_,NaN)
             end
 
             df_dy_autodiff = ForwardDiff.gradient(func_fy_pcost, xf)
@@ -180,11 +180,11 @@ end
 
             # Analytical Differentiation                
             dg = DiffGxup(nₓ,nᵤ,nₚ,n_g,n_stage)
-            dg = model.stage_constraint_func_diff(NaN,u_all,NaN,NaN,dg)
+            dg = stage_constraint_func_diff(model,NaN,u_all,NaN,NaN,dg)
 
             # Autonomous Differentiation
             function func_fy_sconstr(y_)
-                return model.stage_constraint_func(NaN,y_,NaN,NaN)
+                return stage_constraint_func(model,NaN,y_,NaN,NaN)
             end
             fy_autodiff = func_fy_sconstr(u_all)
             df_dy_autodiff = ForwardDiff.jacobian(func_fy_sconstr, u_all)
@@ -198,11 +198,11 @@ end
 
             # Analytical
             dψ = Diffψx(n_λ,nₓ)
-            dψ = model.phase_constraint_func_diff(xf,NaN,dψ)
+            dψ = phase_constraint_func_diff(model,xf,NaN,dψ)
 
             # Autonomous Differentiation
             function func_fy_pconstr(y_)
-                return model.phase_constraint_func(y_,NaN)
+                return phase_constraint_func(model,y_,NaN)
             end
             df_dy_autodiff = ForwardDiff.jacobian(func_fy_pconstr, xf)
             d2f_dy2_autodiff = reshape(ForwardDiff.jacobian(xf -> ForwardDiff.jacobian(func_fy_pconstr, xf), xf), n_λ,nₓ,nₓ)
