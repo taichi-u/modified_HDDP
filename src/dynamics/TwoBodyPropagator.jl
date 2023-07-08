@@ -38,7 +38,10 @@ struct TwoBodyPropagator{K}
             g0 = 9.8e-3, #= km/s^2 =#
             isp = 3000.0, #= s =#
             eps_mass_leak=1.0e-6, # Mass leak parameter (Small numbers)
-            need_stm=true
+            need_stm=true,
+            df_dy = zeros(10, 10), # Jacobian of the EOM (Templrarly set)
+            d2f_dy2 = zeros(10, 10, 10), # Hessian of the EOM (Templrarly set)
+            δ = Matrix{Float64}(I, 3, 3), # Kronecker delta function
         )
         kwargs_ = merge(defaults, kwargs) # defaults: NamedTuple, kwargs: Dict{Symbol,Any}
 
@@ -94,6 +97,8 @@ Computes the equation of motion for the Two body problem.
 function eom_tbp_with_stm!(dydt, y, p, t)
     # Initialize dx/dt
     dydt .= 0.0
+    p.df_dy .= 0.0
+    p.d2f_dy2 .= 0.0
     r = y[1:3]
     v = y[4:6]
     m = y[7]
@@ -102,42 +107,37 @@ function eom_tbp_with_stm!(dydt, y, p, t)
     Ψ = reshape(y[111:1110], 10, 10, 10)
     w0 = p.g0*p.isp
 
-
-    df_dy = zeros(10, 10)
-    d2f_dy2 = zeros(10, 10, 10)
-
     # Compute norm of r and u
     r_norm = norm(r)
     u_norm = sqrt(dot(u,u) + p.eps_mass_leak )
-    δ = Matrix{Float64}(I, 3, 3)
 
     # Compute 1st Order Derivatives
     ## Compute df_dy
-    @tensor da_dr[p, i] := -p.μ * δ[p, i] / r_norm^3 + 3.0p.μ * r[p] * r[i] / r_norm^5
+    @tensor da_dr[p, i] := -p.μ * p.δ[p, i] / r_norm^3 + 3.0p.μ * r[p] * r[i] / r_norm^5
     da_dm = reshape(-u./(m^2), 3,1)
-    @tensor da_du[p,i] := δ[p,i] / m
+    @tensor da_du[p,i] := p.δ[p,i] / m
     dm_du = reshape(-u./(w0*u_norm), 1,3)
 
     ## Allocate
-    df_dy[1:3,4:6] = δ
-    df_dy[4:6,1:3] = da_dr
-    df_dy[4:6,7] = da_dm
-    df_dy[4:6,8:10] = da_du
-    df_dy[7,8:10] = dm_du
+    p.df_dy[1:3,4:6] = p.δ
+    p.df_dy[4:6,1:3] = da_dr
+    p.df_dy[4:6,7] = da_dm
+    p.df_dy[4:6,8:10] = da_du
+    p.df_dy[7,8:10] = dm_du
 
     # Compute 2nd Order Derivatives
     ## Compute func_d2f_dy2
-    @tensor d2a_dr2[p, i, j] := 3.0p.μ * (δ[p, i]*r[j] + δ[p, j]*r[i] + δ[i, j]*r[p]) / r_norm^5 - 15.0p.μ * r[i] * r[j] * r[p] / r_norm^7
+    @tensor d2a_dr2[p, i, j] := 3.0p.μ * (p.δ[p, i]*r[j] + p.δ[p, j]*r[i] + p.δ[i, j]*r[p]) / r_norm^5 - 15.0p.μ * r[i] * r[j] * r[p] / r_norm^7
     d2a_dm2 = reshape(2.0u/(m^3), 3,1,1)
-    d2a_dmdu = reshape(-δ/(m^2), 3,1,3)
-    d2m_du2 = reshape(-δ./(u_norm*w0) + (u*u')./(u_norm^3*w0), 1,3,3)
+    d2a_dmdu = reshape(-p.δ/(m^2), 3,1,3)
+    d2m_du2 = reshape(-p.δ./(u_norm*w0) + (u*u')./(u_norm^3*w0), 1,3,3)
 
     ## Allocate
-    d2f_dy2[4:6,1:3,1:3] = d2a_dr2
-    d2f_dy2[4:6,7,7] = d2a_dm2
-    d2f_dy2[4:6,7,8:10] = d2a_dmdu
-    d2f_dy2[4:6,8:10,7] = reshape(d2a_dmdu,3,3,1)
-    d2f_dy2[7,8:10,8:10] = d2m_du2
+    p.d2f_dy2[4:6,1:3,1:3] = d2a_dr2
+    p.d2f_dy2[4:6,7,7] = d2a_dm2
+    p.d2f_dy2[4:6,7,8:10] = d2a_dmdu
+    p.d2f_dy2[4:6,8:10,7] = reshape(d2a_dmdu,3,3,1)
+    p.d2f_dy2[7,8:10,8:10] = d2m_du2
 
 
     # Return
@@ -148,8 +148,8 @@ function eom_tbp_with_stm!(dydt, y, p, t)
     dydt[8:10] .= 0.0
 
     ## For STM computation
-    dΦ_dt = df_dy * Φ
-    @tensor dΨ_dt[p,q,r] := Φ[j,r] * d2f_dy2[p,i,j] * Φ[i,q] + df_dy[p,i] * Ψ[i,q,r]
+    dΦ_dt = p.df_dy * Φ
+    @tensor dΨ_dt[p,q,r] := Φ[j,r] * p.d2f_dy2[p,i,j] * Φ[i,q] + p.df_dy[p,i] * Ψ[i,q,r]
 
     # Postprocess
     dydt[11:110] .= vec(dΦ_dt)

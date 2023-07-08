@@ -40,7 +40,7 @@ struct TwoBodySundman{K} <: HDDPModel
             cxf=[1.0e+1, 1.0e+1, 1.0e+1, 1.0e+2, 1.0e+2, 1.0e+2],
             xf_target=[-172682023.0/_lsf, 176959469.0/_lsf, 7948912.0/_lsf, -16.427384/(_lsf/_tsf), -14.860506/(_lsf/_tsf), 9.21486e-2/(_lsf/_tsf)],
             μ=(132712440041.9393/(_lsf^3/_tsf^2)), # GM of the Sun, km3/s2
-            Δt=753386.4/_tsf, # sec where Δt = 8.72 days
+            Δν=2.0π/100.0, # rad
             #tof=348.79*86400.0, # Time of flight
             isp = 2000.0/_tsf, #= s =#
             max_thrust=0.5e-3/(_msf*_lsf/_tsf^2), # kN
@@ -86,7 +86,7 @@ function dynamics_func(model::TwoBodySundman, x_all, u_all, t_all, p)
 
     # Number of stages
     y0 = vcat(vec(x_all[:, 1]), vec(u_all[:, 1]))
-    tspan = (0.0, model.params.Δt)
+    tspan = (0.0, model.params.Δν)
 
     # Propagate Two-Body Problem
     tbp = TwoBodyPropagator(y0, tspan, μ=model.params.μ, isp=model.params.isp, g0=9.8e-3/(model.params.lsf/model.params.tsf^2), need_stm=false)
@@ -115,7 +115,7 @@ function dynamics_func_diff(model::TwoBodySundman, x_all, u_all, t_all, p, df)
     for k in 1:n_stage
         # Number of stages
         x0 = vcat(vec(x_all[:, k]), vec(u_all[:, k]))
-        tspan = (0.0, model.params.Δt) # TODO: t_allを使うようにしたい
+        tspan = (0.0, model.params.Δν) # TODO: t_allを使うようにしたい
 
         # Propagate Two-Body Problem
         tbp = TwoBodyPropagator(x0, tspan, μ=model.params.μ, isp=model.params.isp, g0=9.8e-3/(model.params.lsf/model.params.tsf^2), need_stm=true)

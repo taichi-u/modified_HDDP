@@ -1,8 +1,6 @@
 using LinearAlgebra
 using NamedTupleTools
 
-include("model_lqr.jl")
-
 export DoubleIntegrator
 
 """

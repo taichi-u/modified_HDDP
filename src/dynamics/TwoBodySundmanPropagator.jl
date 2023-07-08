@@ -1,0 +1,227 @@
+module Dynamics
+using LinearAlgebra
+using TensorOperations
+using DifferentialEquations
+
+export TwoBodySundmanPropagator
+export propagate
+
+"""
+TwoBodySundmanPropagator{K}(x0, tspan; kwargs...)
+
+Constructor of the Struct `TwoBodySundmanPropagator{K}`.
+
+# Arguments
+- `x0`: Initial state vector.
+- `tspan`: Time span.
+- `kwargs`: List of bodies.
+
+# Keyword Arguments
+- `μ`: Gravitational parameter.
+- `g0`: Gravitational acceleration at the surface of the Earth.
+- `isp`: Specific impulse.
+- `eps_mass_leak`: Mass leak parameter.
+- `need_stm`: Whether the STM is needed.
+"""
+struct TwoBodySundmanPropagator{K}
+    # Fields
+    x0 #::Array{Float64,1} NOTE: To run `ForwardDiff``, it is better not to specify the type.
+    νspan #::Tuple{Float64,Float64} NOTE: To run `ForwardDiff``, it is better not to specify the type.
+    kwargs::K
+
+    # Constructor of the Struct
+    function TwoBodySundmanPropagator(x0, νspan; kwargs...)
+
+        # Merge kwargs with defaults
+        defaults = (;
+            μ = 132712440041.9393, # GM of the Sun
+            g0 = 9.8e-3, #= km/s^2 =#
+            isp = 3000.0, #= s =#
+            eps_mass_leak=1.0e-6, # Mass leak parameter (Small numbers)
+            need_stm=true
+        )
+        kwargs_ = merge(defaults, kwargs) # defaults: NamedTuple, kwargs: Dict{Symbol,Any}
+
+        # Substitute the value to the fields
+        new{typeof(kwargs_)}(x0, νspan, kwargs_)
+    end
+end
+
+"""
+   eom_tbp_sundman!(dydν, y, p, t)
+
+Computes the equation of motion for the Two body problem.
+
+# Arguments
+- `dydν`: The derivative of the state vector.
+- `y`: The state and control vector.
+- `p`: The parameter sets.
+- `t`: The time.
+"""
+function eom_tbp_sundman!(dydν, y, p, t)
+    # Initialize dx/dt
+    dydν .= 0.0
+    r = y[1:3]
+    v = y[4:6]
+    m = y[7]
+    u = y[8:10]
+    w0 = p.g0*p.isp
+    h = cross(r,v)
+    η = norm(r)^2 / norm(h)
+
+    # Compute norm of r and u
+    r_norm = norm(r)
+    u_norm = sqrt(dot(u,u) + p.eps_mass_leak )
+
+    # Return
+    ## Calculate Gravitational Acceleration
+    dydν[1:3] = v
+    dydν[4:6] = -p.μ .* r ./ r_norm^3 .+ u ./ m
+    dydν[7] = -u_norm./w0
+    dydν[8:10] .= 0.0
+
+    # Sundman Transformation
+    dydν *= η
+
+end
+
+"""
+   eom_tbp_with_stm_sundman!(dydt, y, p, t)
+
+Computes the equation of motion for the Two body problem.
+
+# Arguments
+- `dydt`: The derivative of the state vector.
+- `y`: The state and control vector.
+- `p`: The parameter sets.
+- `t`: The time.
+"""
+function eom_tbp_with_stm_sundman!(dydt, y, p, t)
+    # Initialize dx/dt
+    dydt .= 0.0
+    r = y[1:3]
+    v = y[4:6]
+    m = y[7]
+    u = y[8:10]
+    Φ = reshape(y[11:110], 10, 10)
+    Ψ = reshape(y[111:1110], 10, 10, 10)
+    w0 = p.g0*p.isp
+
+
+    df_dy = zeros(10, 10)
+    d2f_dy2 = zeros(10, 10, 10)
+
+    # Compute norm of r and u
+    r_norm = norm(r)
+    u_norm = sqrt(dot(u,u) + p.eps_mass_leak )
+    δ = Matrix{Float64}(I, 3, 3)
+
+    # Compute 1st Order Derivatives
+    ## Compute df_dy
+    @tensor da_dr[p, i] := -p.μ * δ[p, i] / r_norm^3 + 3.0p.μ * r[p] * r[i] / r_norm^5
+    da_dm = reshape(-u./(m^2), 3,1)
+    @tensor da_du[p,i] := δ[p,i] / m
+    dm_du = reshape(-u./(w0*u_norm), 1,3)
+
+    ## Allocate
+    df_dy[1:3,4:6] = δ
+    df_dy[4:6,1:3] = da_dr
+    df_dy[4:6,7] = da_dm
+    df_dy[4:6,8:10] = da_du
+    df_dy[7,8:10] = dm_du
+
+    # Compute 2nd Order Derivatives
+    ## Compute func_d2f_dy2
+    @tensor d2a_dr2[p, i, j] := 3.0p.μ * (δ[p, i]*r[j] + δ[p, j]*r[i] + δ[i, j]*r[p]) / r_norm^5 - 15.0p.μ * r[i] * r[j] * r[p] / r_norm^7
+    d2a_dm2 = reshape(2.0u/(m^3), 3,1,1)
+    d2a_dmdu = reshape(-δ/(m^2), 3,1,3)
+    d2m_du2 = reshape(-δ./(u_norm*w0) + (u*u')./(u_norm^3*w0), 1,3,3)
+
+    ## Allocate
+    d2f_dy2[4:6,1:3,1:3] = d2a_dr2
+    d2f_dy2[4:6,7,7] = d2a_dm2
+    d2f_dy2[4:6,7,8:10] = d2a_dmdu
+    d2f_dy2[4:6,8:10,7] = reshape(d2a_dmdu,3,3,1)
+    d2f_dy2[7,8:10,8:10] = d2m_du2
+
+
+    # Return
+    ## Calculate Gravitational Acceleration
+    dydt[1:3] = v
+    dydt[4:6] = -p.μ .* r ./ r_norm^3 .+ u ./ m
+    dydt[7] = -u_norm./w0
+    dydt[8:10] .= 0.0
+
+    ## For STM computation
+    dΦ_dt = df_dy * Φ
+    @tensor dΨ_dt[p,q,r] := Φ[j,r] * d2f_dy2[p,i,j] * Φ[i,q] + df_dy[p,i] * Ψ[i,q,r]
+
+    # Postprocess
+    dydt[11:110] .= vec(dΦ_dt)
+    dydt[111:1110] .= vec(dΨ_dt)
+
+end
+
+function η_diffs!(r, v, η_diffs)
+    # Precalculation
+    h = cross(r,v)
+    η = norm(r)^2 / norm(h)
+
+    # Return
+    return 2.0*dot(r,v)/norm(h)^2 * η
+end
+
+"""
+   propagate(prob, kwargs...)
+
+Computes the equation of motion for the two body problem.
+
+# Arguments
+- `tbp`: TwoBodySundmanPropagator definition
+- `kwargs`: Keyword arguments.
+"""
+function propagate(tbp::TwoBodySundmanPropagator; kwargs...)
+    # Merge keyword argments
+    defaults = (;
+        reltol=1.0e-10, # Relative Tolerance
+        abstol=1.0e-10 # Absolute Tolerance
+    )
+    kwargs_ = merge(defaults, kwargs)
+
+    if !tbp.kwargs.need_stm # State vector only (without STM)
+
+        # Define and solve of ODEProblem
+        prob = ODEProblem(eom_tbp_sundman!, tbp.x0, tbp.νspan, tbp.kwargs)
+        sol_ = solve(prob, Vern7(); kwargs_...)
+
+        # Postprocess (Unscaling)
+        t_all = sol_.t
+        state_all = sol_[1:10, :]
+
+        # Return
+        return t_all, state_all
+
+    else # State vector with STM
+        ## Preprocess (Scaling and initial STM)
+        # Scaling
+        x0_ = tbp.x0
+        # Initial STM
+        append!(x0_, [vec(Matrix{Float64}(I, 10, 10)); zeros(1000, 1)])
+
+        ## Define and solve of ODEProblem
+        prob = ODEProblem(eom_tbp_with_stm_sundman!, x0_, tbp.νspan, tbp.kwargs)
+        sol_ = solve(prob, Vern7(); kwargs_...)
+
+        ## Postprocess (Reshape STMs and unscaling)
+        ν_all = sol_.t
+        state_all = sol_[1:10, :]
+        Φ_all = reshape(sol_[11:110, :], 10, 10, :)
+        Ψ_all = reshape(sol_[111:1110, :], 10, 10, 10, :)
+
+        # Return 
+        return ν_all, state_all, Φ_all, Ψ_all
+    end
+
+end
+
+end
