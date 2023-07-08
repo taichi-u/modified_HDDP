@@ -91,7 +91,7 @@ function eom_tbp_sundman!(dydν, y, params, ν)
     dydν[8:10] .= 0.0
 
     # Sundman Transformation
-    dydν *= η
+    dydν .*= η
 
 end
 
@@ -125,7 +125,7 @@ function eom_tbp_with_stm_sundman!(dydν, y, params, ν)
     u_norm = sqrt(dot(u,u) + params.eps_mass_leak )
     η = r_norm^2 / norm(h)
 
-    dydt = vec([v; -params.μ * r / r_norm^3 + u / m; -u_norm./w0; 0.0; 0.0; 0.0])
+    dydt = [v; -params.μ * r / r_norm^3 + u / m; -u_norm./w0; 0.0; 0.0; 0.0]
 
     # Calculate Partial derivatives of η
     dη_dy, d2η_dy2 = η_diffs!(r,v,params.δ,params.ϵ,params.dη_dy,params.d2η_dy2)
@@ -165,13 +165,13 @@ function eom_tbp_with_stm_sundman!(dydν, y, params, ν)
     @tensor d2f_dy2_sundman[p,i,j] := d2η_dy2[i,j]*dydt[p] + dη_dy[i]*params.df_dy[p,j] + dη_dy[j]*params.df_dy[p,i] + η*params.d2f_dy2[p,i,j]
 
     ## For STM computation
-    dΦ_dt = df_dy_sundman * Φ
-    @tensor dΨ_dt[p,q,r] := Φ[j,r] * d2f_dy2_sundman[p,i,j] * Φ[i,q] + df_dy_sundman[p,i] * Ψ[i,q,r]
+    dΦ_dν = df_dy_sundman * Φ
+    @tensor dΨ_dν[p,q,r] := Φ[j,r] * d2f_dy2_sundman[p,i,j] * Φ[i,q] + df_dy_sundman[p,i] * Ψ[i,q,r]
 
     # Postprocess
-    dydν[1:10] = η * dydt
-    dydν[11:110] .= vec(dΦ_dt)
-    dydν[111:1110] .= vec(dΨ_dt)
+    dydν[1:10] .= η.*dydt
+    dydν[11:110] .= vec(dΦ_dν)
+    dydν[111:1110] .= vec(dΨ_dν)
     
 end
 
