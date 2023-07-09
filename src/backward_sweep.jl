@@ -105,9 +105,9 @@ function backward_sweep(prob, model_quadprog, traj, Δx_all, diffs, Δ_trust_reg
         results = OSQP.solve!(model_quadprog)
 
         if results.info.status != :Solved
-            # status = :backward_failure
+            status = :backward_failure
             @warn "OSQP solver failed to solve QP problem at k = " * string(k) * " with status :" * string(results.info.status)
-            # return status, expected_reduction, dv, α_all, β_all, γ_all, Δλ
+            return status, expected_reduction, dv, policy, Δλ
         end
 
         # Identification of Active Constraints
@@ -140,11 +140,11 @@ function backward_sweep(prob, model_quadprog, traj, Δx_all, diffs, Δ_trust_reg
         # Update Cost-to-go Approximation
         # See Jacobson and Mayne's DDP book p.107
         expected_reduction[:, k] = [qu' * α_k; 0.5 * α_k' * quu * α_k]
-        dv.dx[:, k] = qx + β_k'*qu + qxu*α_k + β_k'*quu*α_k
-        dv.dλ[:, k] = qλ + γ_k'*qu + quλ'*α_k + γ_k'*quu*α_k
-        dv.dxx[:, :, k] = qxx + qxu*β_k + β_k'*qxu' + β_k'*quu*β_k
-        dv.dxλ[:, :, k] = qxλ + qxu*γ_k + β_k'*quλ + β_k'*quu*γ_k
-        dv.dλλ[:, :, k] = qλλ + quλ'*γ_k + γ_k'*quλ + γ_k'*quu*γ_k
+        dv.dx[:, k] = qx + β_k' * qu + qxu * α_k + β_k' * quu * α_k
+        dv.dλ[:, k] = qλ + γ_k' * qu + quλ' * α_k + γ_k' * quu * α_k
+        dv.dxx[:, :, k] = qxx + qxu * β_k + β_k' * qxu' + β_k' * quu * β_k
+        dv.dxλ[:, :, k] = qxλ + qxu * γ_k + β_k' * quλ + β_k' * quu * γ_k
+        dv.dλλ[:, :, k] = qλλ + quλ' * γ_k + γ_k' * quλ + γ_k' * quu * γ_k
 
         # Regularization
         dv.dxx[:, :, k] = 0.5 * (dv.dxx[:, :, k] + dv.dxx[:, :, k]')
