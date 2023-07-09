@@ -71,7 +71,7 @@ Stage Cost Function of Kepler Motion
 - `l`: Stage cost values.
 """
 function stage_cost_func(model::TwoBodyProblem, x_all, u_all, t_all, p)
-    l = 0.0
+    l = 0.0 .* u_all[1, :]
     return l
 end
 
