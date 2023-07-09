@@ -31,12 +31,12 @@ struct TwoBodySundman{K} <: HDDPModel
         # Merge keyword argments
         _lsf = 1.0e5
         _tsf = 1.0e5
-        _msf = 1.0
+        _msf = 1.0e3
         defaults = (;
             lsf=_lsf,
             tsf=_tsf,
             msf=_msf,
-            cmf=0.05,
+            cmf=1.0,
             cxf=[1.0, 1.0, 1.0, 1.0, 1.0],
             xf_target=[+42165.0 / _lsf, 3.0746297994327265 / (_lsf / _tsf)],
             μ=(398600.4354360959 / (_lsf^3 / _tsf^2)), # GM of the Earth, km3/s2

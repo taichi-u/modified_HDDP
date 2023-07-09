@@ -30,12 +30,12 @@ struct TwoBodyProblem{K} <: HDDPModel
         # Merge keyword argments
         _lsf = 1.0e8
         _tsf = 1.0e6
-        _msf = 1.0
+        _msf = 1.0e3
         defaults = (;
             lsf=_lsf,
             tsf=_tsf,
             msf=_msf,
-            cmf=0.05,
+            cmf=50.0,
             cxf=[1.0e1, 1.0e1, 1.0e1, 1.0e2, 1.0e2, 1.0e2],
             xf_target=[-172682023.0 / _lsf, 176959469.0 / _lsf, 7948912.0 / _lsf, -16.427384 / (_lsf / _tsf), -14.860506 / (_lsf / _tsf), 9.21486e-2 / (_lsf / _tsf)],
             μ=(132712440041.9393 / (_lsf^3 / _tsf^2)), # GM of the Sun, km3/s2
