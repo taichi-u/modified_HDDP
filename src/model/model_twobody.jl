@@ -35,14 +35,14 @@ struct TwoBodyProblem{K} <: HDDPModel
             lsf=_lsf,
             tsf=_tsf,
             msf=_msf,
-            cu=0.2,
-            cxf=[1.0e+1, 1.0e+1, 1.0e+1, 1.0e+2, 1.0e+2, 1.0e+2],
-            xf_target=[-172682023.0/_lsf, 176959469.0/_lsf, 7948912.0/_lsf, -16.427384/(_lsf/_tsf), -14.860506/(_lsf/_tsf), 9.21486e-2/(_lsf/_tsf)],
-            μ=(132712440041.9393/(_lsf^3/_tsf^2)), # GM of the Sun, km3/s2
-            Δt=753386.4/_tsf, # sec where Δt = 8.72 days
+            cmf=0.05,
+            cxf=[1.0e1, 1.0e1, 1.0e1, 1.0e2, 1.0e2, 1.0e2],
+            xf_target=[-172682023.0 / _lsf, 176959469.0 / _lsf, 7948912.0 / _lsf, -16.427384 / (_lsf / _tsf), -14.860506 / (_lsf / _tsf), 9.21486e-2 / (_lsf / _tsf)],
+            μ=(132712440041.9393 / (_lsf^3 / _tsf^2)), # GM of the Sun, km3/s2
+            Δt=753386.4 / _tsf, # sec where Δt = 8.72 days
             #tof=348.79*86400.0, # Time of flight
-            isp = 2000.0/_tsf, #= s =#
-            max_thrust=0.5e-3/(_msf*_lsf/_tsf^2), # kN
+            isp=2000.0 / _tsf, #= s =#
+            max_thrust=0.5e-3 / (_msf * _lsf / _tsf^2), # kN
             eps=1.0e-6
         )
         params = NamedTuple(merge_recursive(defaults, NamedTuple(kwargs)))
@@ -71,9 +71,15 @@ Stage Cost Function of Kepler Motion
 - `l`: Stage cost values.
 """
 function stage_cost_func(model::TwoBodyProblem, x_all, u_all, t_all, p)
-    l = model.params.cu * sqrt.(u_all[1,:].^2 .+ u_all[2,:].^2 .+ u_all[3,:].^2 .+ model.params.eps)
+    l = 0.0
     return l
 end
+
+# Minimize ΔV
+# function stage_cost_func(model::TwoBodyProblem, x_all, u_all, t_all, p)
+#     l = model.params.cu * sqrt.(u_all[1, :] .^ 2 .+ u_all[2, :] .^ 2 .+ u_all[3, :] .^ 2 .+ model.params.eps)
+#     return l
+# end
 
 """
 Derivatives of Stage Cost Function of Kepler Motion
@@ -89,26 +95,41 @@ Derivatives of Stage Cost Function of Kepler Motion
 - `dl`: Derivatives of stage cost (For output).
 """
 function stage_cost_func_diff(model::TwoBodyProblem, x_all, u_all, t_all, p, dl)
-    # Pre calculation
-    n_stage = size(u_all, 2)
-    u_norm = sqrt.(u_all[1,:].^2 .+ u_all[2,:].^2 .+ u_all[3,:].^2 .+ model.params.eps)
-
-    # Derivatives of stage cost
-    for k in 1:n_stage
-        dl.du[:,k] = model.params.cu * u_all[:,k] ./ u_norm[k]
-        dl.duu[:,:,k] = (model.params.cu/u_norm[k]).* Matrix{Float64}(I,3,3) .- (model.params.cu/u_norm[k]^3) * (u_all[:,k]*u_all[:,k]')
-    end
-
     dl.dx .= 0.0
+    dl.du .= 0.0
     dl.dp .= 0.0
     dl.dxx .= 0.0
     dl.dxu .= 0.0
+    dl.duu .= 0.0
     dl.dpp .= 0.0
     dl.dxp .= 0.0
     dl.dup .= 0.0
 
     return dl
 end
+
+# Minimize ΔV
+# function stage_cost_func_diff(model::TwoBodyProblem, x_all, u_all, t_all, p, dl)
+#     # Pre calculation
+#     n_stage = size(u_all, 2)
+#     u_norm = sqrt.(u_all[1, :] .^ 2 .+ u_all[2, :] .^ 2 .+ u_all[3, :] .^ 2 .+ model.params.eps)
+
+#     # Derivatives of stage cost
+#     for k in 1:n_stage
+#         dl.du[:, k] = model.params.cu * u_all[:, k] ./ u_norm[k]
+#         dl.duu[:, :, k] = (model.params.cu / u_norm[k]) .* Matrix{Float64}(I, 3, 3) .- (model.params.cu / u_norm[k]^3) * (u_all[:, k] * u_all[:, k]')
+#     end
+
+#     dl.dx .= 0.0
+#     dl.dp .= 0.0
+#     dl.dxx .= 0.0
+#     dl.dxu .= 0.0
+#     dl.dpp .= 0.0
+#     dl.dxp .= 0.0
+#     dl.dup .= 0.0
+
+#     return dl
+# end
 
 
 """
@@ -122,9 +143,13 @@ Phase Cost Function of Kepler Motion
 - `ϕ`: Phase cost values.
 """
 function phase_cost_func(model::TwoBodyProblem, xf, p)
-    ϕ = model.params.cxf' * (xf[1:6] - model.params.xf_target) .^ 2
+    ϕ = -model.params.cmf * xf[7] + model.params.cxf' * (xf[1:6] - model.params.xf_target) .^ 2
     return ϕ
 end
+# function phase_cost_func(model::TwoBodyProblem, xf, p)
+#     ϕ = model.params.cxf' * (xf[1:6] - model.params.xf_target) .^ 2
+#     return ϕ
+# end
 
 """
 Derivatives of Phase Cost Function of Kepler Motion
@@ -141,10 +166,17 @@ function phase_cost_func_diff(model::TwoBodyProblem, xf, p, dϕ)
     dϕ.dx .= 0.0
     dϕ.dxx .= 0.0
     dϕ.dx[1:6] = 2.0 * model.params.cxf .* (xf[1:6] - model.params.xf_target)
-    dϕ.dxx[1:6,1:6] = 2.0 * diagm(model.params.cxf)
+    dϕ.dx[7] = -model.params.cmf
+    dϕ.dxx[1:6, 1:6] = 2.0 * diagm(model.params.cxf)
     return dϕ
 end
-
+# function phase_cost_func_diff(model::TwoBodyProblem, xf, p, dϕ)
+#     dϕ.dx .= 0.0
+#     dϕ.dxx .= 0.0
+#     dϕ.dx[1:6] = 2.0 * model.params.cxf .* (xf[1:6] - model.params.xf_target)
+#     dϕ.dxx[1:6, 1:6] = 2.0 * diagm(model.params.cxf)
+#     return dϕ
+# end
 
 """
 Dynamics Function of Kepler Motion
@@ -165,10 +197,10 @@ function dynamics_func(model::TwoBodyProblem, x_all, u_all, t_all, p)
     tspan = (0.0, model.params.Δt)
 
     # Propagate Two-Body Problem
-    tbp = TwoBodyPropagator(y0, tspan, μ=model.params.μ, isp=model.params.isp, g0=9.8e-3/(model.params.lsf/model.params.tsf^2), need_stm=false)
+    tbp = TwoBodyPropagator(y0, tspan, μ=model.params.μ, isp=model.params.isp, g0=9.8e-3 / (model.params.lsf / model.params.tsf^2), need_stm=false)
     _, state_all = propagate(tbp)
 
-    return state_all[1:7,end]
+    return state_all[1:7, end]
 end
 
 """
@@ -184,7 +216,7 @@ Derivatives of Dynamics Function of Kepler Motion
 # Returns
 - `df`: Derivatives of dynamics (For output).
 """
-function dynamics_func_diff(model::TwoBodyProblem, x_all, u_all, t_all, p, df) 
+function dynamics_func_diff(model::TwoBodyProblem, x_all, u_all, t_all, p, df)
 
     n_stage = size(u_all, 2)
 
@@ -194,14 +226,14 @@ function dynamics_func_diff(model::TwoBodyProblem, x_all, u_all, t_all, p, df)
         tspan = (0.0, model.params.Δt) # TODO: t_allを使うようにしたい
 
         # Propagate Two-Body Problem
-        tbp = TwoBodyPropagator(x0, tspan, μ=model.params.μ, isp=model.params.isp, g0=9.8e-3/(model.params.lsf/model.params.tsf^2), need_stm=true)
+        tbp = TwoBodyPropagator(x0, tspan, μ=model.params.μ, isp=model.params.isp, g0=9.8e-3 / (model.params.lsf / model.params.tsf^2), need_stm=true)
         _, state_all, Φ_all, Ψ_all = propagate(tbp)
 
-        df.dx[:,:,k] = Φ_all[1:7, 1:7, end]
-        df.du[:,:,k] = Φ_all[1:7, 8:10, end]
-        df.dxx[:,:,:,k] = Ψ_all[1:7, 1:7, 1:7, end]
-        df.dxu[:,:,:,k] = Ψ_all[1:7, 1:7, 8:10, end]
-        df.duu[:,:,:,k] = Ψ_all[1:7, 8:10, 8:10, end]
+        df.dx[:, :, k] = Φ_all[1:7, 1:7, end]
+        df.du[:, :, k] = Φ_all[1:7, 8:10, end]
+        df.dxx[:, :, :, k] = Ψ_all[1:7, 1:7, 1:7, end]
+        df.dxu[:, :, :, k] = Ψ_all[1:7, 1:7, 8:10, end]
+        df.duu[:, :, :, k] = Ψ_all[1:7, 8:10, 8:10, end]
     end
 
     df.dp .= 0.0
@@ -225,8 +257,8 @@ Stage Constraint Function of Kepler Motion
 """
 function stage_constraint_func(model::TwoBodyProblem, x_all, u_all, t_all, p)
     n_stage = size(u_all, 2)
-    g_all = u_all[1,:].^2 .+ u_all[2,:].^2 .+ u_all[3,:].^2 .- model.params.max_thrust.^2
-    return reshape(g_all,1,n_stage)
+    g_all = u_all[1, :] .^ 2 .+ u_all[2, :] .^ 2 .+ u_all[3, :] .^ 2 .- model.params.max_thrust .^ 2
+    return reshape(g_all, 1, n_stage)
 end
 
 """
@@ -278,7 +310,7 @@ Derivatives of Phase Constraint Function
 """
 function phase_constraint_func_diff(model::TwoBodyProblem, xf, p, dψ)
     dψ.dx .= 0.0
-    dψ.dx[1:6,1:6] = Matrix{Float64}(I, 6, 6)
+    dψ.dx[1:6, 1:6] = Matrix{Float64}(I, 6, 6)
     dψ.dxx .= 0.0
     return dψ
 end
