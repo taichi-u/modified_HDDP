@@ -42,7 +42,7 @@ struct TwoBodySundman{K} <: HDDPModel
             μ=(398600.4354360959/(_lsf^3/_tsf^2)), # GM of the Earth, km3/s2
             Δν=2.0π/100.0, # rad
             isp = 2000.0/_tsf, #= s =#
-            max_thrust=3.5e-3/(_msf*_lsf/_tsf^2), # kN
+            max_thrust=3.5e-1/(_msf*_lsf/_tsf^2), # kN 3.5e-3/(_msf*_lsf/_tsf^2), # kN
             eps=1.0e-6
         )
         params = NamedTuple(merge_recursive(defaults, NamedTuple(kwargs)))

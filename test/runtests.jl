@@ -212,4 +212,50 @@ end
         end
 
     end
+
+
+    @testset "Two Body Problem (with Sundman Transformation) Analytical Differentiation" begin
+
+        # Load Model
+        include("../src/aux/aux_diff.jl")
+        model = TwoBodySundman()
+        
+        # Set parameters
+        nₓ = 7
+        nᵤ = 3
+        nₚ = 1
+        n_g = 1
+        n_λ = 6
+        n_stage = 1
+
+        # Dynamics Differentiation
+        @testset "Dynamics Function" begin
+            # Conditions
+            x_all = [+4.21650, 0.001, 0.001, 0.1, 3.0746297994327265, 0.1, 1000.0]
+            u_all = 2.0*rand(Float64, (nᵤ, 1))
+
+            # Analytical Differentiation
+            df = DiffFxup(nₓ,nᵤ,nₚ,n_stage)
+            df = dynamics_func_diff(model,x_all,u_all,NaN,NaN,df)
+
+            # Autonomous Differentiation
+            function func_fy_dyn(y_)
+                x_all_ = y_[1:nₓ]
+                u_all_ = y_[nₓ+1:nₓ+nᵤ]
+                return dynamics_func(model,x_all_,u_all_,NaN,NaN)
+            end
+
+            y = vcat(x_all, u_all)
+            df_dy_autodiff = ForwardDiff.jacobian(func_fy_dyn, y)
+            d2f_dy2_autodiff = reshape(ForwardDiff.jacobian(y -> ForwardDiff.jacobian(func_fy_dyn, y), y), nₓ, nₓ+nᵤ, nₓ+nᵤ)
+
+            @test df_dy_autodiff[1:nₓ, 1:nₓ] ≈ df.dx atol = 1.0e-13
+            @test df_dy_autodiff[1:nₓ, nₓ+1:nₓ+nᵤ] ≈ df.du atol = 1.0e-13
+            @test d2f_dy2_autodiff[1:nₓ, 1:nₓ, 1:nₓ] ≈ df.dxx atol = 1.0e-13
+            @test d2f_dy2_autodiff[1:nₓ, 1:nₓ, nₓ+1:nₓ+nᵤ] ≈ df.dxu atol = 1.0e-13
+            @test d2f_dy2_autodiff[1:nₓ, nₓ+1:nₓ+nᵤ, nₓ+1:nₓ+nᵤ] ≈ df.duu atol = 1.0e-13
+
+        end
+
+    end
 end
