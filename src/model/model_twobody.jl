@@ -220,7 +220,7 @@ function dynamics_func_diff(model::TwoBodyProblem, x_all, u_all, t_all, p, df)
 
     n_stage = size(u_all, 2)
 
-    for k in 1:n_stage
+    Threads.@threads for k in 1:n_stage
         # Number of stages
         x0 = vcat(vec(x_all[:, k]), vec(u_all[:, k]))
         tspan = (0.0, model.params.Δt) # TODO: t_allを使うようにしたい
