@@ -92,7 +92,7 @@ end
     @testset "Two Body Problem Analytical Differentiation" begin
 
         # Load Model
-        include("../src/aux/aux_diff.jl")
+        include("../src/util/util_diff.jl")
         model = TwoBodyProblem()
 
         # Set parameters
@@ -217,7 +217,7 @@ end
     @testset "Two Body Problem (with Sundman Transformation) Analytical Differentiation" begin
 
         # Load Model
-        include("../src/aux/aux_diff.jl")
+        include("../src/util/util_diff.jl")
         model = TwoBodySundman()
 
         # Set parameters

@@ -18,9 +18,9 @@ export phase_constraint_func, phase_constraint_func_diff
 abstract type HDDPModel end
 
 include("dynamics/Dynamics.jl")
-include("aux/aux_diff.jl")
-include("aux/aux_type.jl")
-include("aux/aux_io.jl")
+include("util/util_diff.jl")
+include("util/util_type.jl")
+include("util/util_io.jl")
 include("forward_sweep.jl")
 include("backward_sweep.jl")
 include("trustregion_quadprog.jl")
