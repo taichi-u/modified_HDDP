@@ -9,20 +9,25 @@ using NamedTupleTools
 
 export HDDP
 export solve
+export dynamics_func, dynamics_func_diff
+export stage_cost_func, stage_cost_func_diff
+export phase_cost_func, phase_cost_func_diff
+export stage_constraint_func, stage_constraint_func_diff
+export phase_constraint_func, phase_constraint_func_diff
 
 abstract type HDDPModel end
 
-include("dynamics/SolarSystemDynamics.jl")
-include("dynamics/TwoBodyPropagator.jl")
-include("aux/aux_diff.jl")
-include("aux/aux_type.jl")
-include("aux/aux_io.jl")
+include("dynamics/Dynamics.jl")
+include("util/util_diff.jl")
+include("util/util_type.jl")
+include("util/util_io.jl")
 include("forward_sweep.jl")
 include("backward_sweep.jl")
 include("trustregion_quadprog.jl")
-include("model/model_double_integrator.jl")
 include("model/model_lqr.jl")
-include("model/model_kepler_motion.jl")
+include("model/model_double_integrator.jl")
+include("model/model_twobody.jl")
+include("model/model_twobody_sundman.jl")
 
 """
 Initialization function of the HybridDifferentialDynamicProgramming module, 
@@ -225,7 +230,7 @@ function solve(prob::HDDP; kwargs...)
         Diffψx(prob.n_λ, prob.nₓ), # dψ, Derivative of phase constraint
     )
 
-    expected_reduction = zeros(2, prob.n_stage+1)
+    expected_reduction = zeros(2, prob.n_stage + 1)
     dv = DiffVxλ(prob.nₓ, prob.n_λ, prob.n_stage) # Derivative of cost-to-go function
 
     is_updated = true # Update flag

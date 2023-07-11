@@ -1,0 +1,1 @@
+screen -S julia_multithreads julia --project=. --threads 36
