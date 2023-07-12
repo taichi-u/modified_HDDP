@@ -1,7 +1,7 @@
 """
 Struct defines the derivatives of the stage cost function L.
 """
-mutable struct DiffLxup
+struct DiffLxup
     dx::Array{Float64,2}
     du::Array{Float64,2}
     dp::Array{Float64,2}
@@ -34,7 +34,7 @@ end
 """
 Struct defines the derivatives of the dynamics function F.
 """
-mutable struct DiffFxup
+struct DiffFxup
     dx::Array{Float64,3}
     du::Array{Float64,3}
     dp::Array{Float64,3}
@@ -66,7 +66,7 @@ end
 """
 Struct defines the derivatives of the phase cost function ϕ.
 """
-mutable struct Diffϕx
+struct Diffϕx
     dx::Array{Float64,1}
     dxx::Array{Float64,2}
 
@@ -84,7 +84,7 @@ end
 """
 Struct defines the derivatives of the stage cost function L.
 """
-mutable struct DiffGxup
+struct DiffGxup
     dx::Array{Float64,3}
     du::Array{Float64,3}
     dp::Array{Float64,3}
@@ -104,7 +104,7 @@ end
 """
 Struct defines the derivatives of the phase constraint function ψ.
 """
-mutable struct Diffψx
+struct Diffψx
     dx::Array{Float64,2}
     dxx::Array{Float64,3}
 
@@ -123,7 +123,7 @@ end
 """
 Struct defines the derivatives of the cost-to-go function V.
 """
-mutable struct DiffVxλ
+struct DiffVxλ
     dx::Array{Float64,2}
     dλ::Array{Float64,2}
     dxx::Array{Float64,3}

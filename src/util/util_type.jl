@@ -51,7 +51,7 @@ Struct defines the update control policy
 - `β_all`: Linear closed loop control policy with respect to the state
 - `γ_all`: Closed loop control policy with respect to phase constraints
 """
-mutable struct ControlPolicy
+struct ControlPolicy
     α_all::Array{Float64,2}
     β_all::Array{Float64,3}
     γ_all::Array{Float64,3}
