@@ -5,7 +5,7 @@ using HybridDifferentialDynamicProgramming
 # Load Data
 current_directory = dirname(abspath(@__FILE__))
 # iniguess = load_trjdata_from_toml(current_directory * "/../data/twobody_traj_optimal001.toml")
-iniguess = load_trjdata_from_toml(current_directory * "/../data/twobodysundman_traj_iniguess101.toml")
+iniguess = load_trjdata_from_toml(current_directory * "/../data/twobodysundman_traj_iniguess102.toml")
 config = load_config_from_toml(current_directory * "/../data/twobodysundman_config101.toml")
 
 iniguess["phase"][1]["control_fwd"] = [zeros(10000), zeros(10000), zeros(10000)]
@@ -21,4 +21,4 @@ prob = HDDP(model, iniguess)
 hddp_status, trace, results = solve(prob; config...)
 
 # Save Data
-iniguess_reopt = save_trjdata_to_toml(results, current_directory * "/../data/twobodysundman_traj_optimal101.toml", title="Initial guess file for twobody problem", comment="This sample problem corresponds to used in MATLAB DDP")
+iniguess_reopt = save_trjdata_to_toml(results, current_directory * "/../data/twobodysundman_traj_optimal102.toml", title="Initial guess file for twobody problem", comment="This sample problem corresponds to used in MATLAB DDP")
