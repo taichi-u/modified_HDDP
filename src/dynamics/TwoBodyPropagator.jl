@@ -26,6 +26,7 @@ struct TwoBodyPropagator{K}
     # Fields
     x0 #::Array{Float64,1} NOTE: To run `ForwardDiff``, it is better not to specify the type.
     tspan #::Tuple{Float64,Float64} NOTE: To run `ForwardDiff``, it is better not to specify the type.
+    stm0::Array{Float64,1}
     kwargs::K
 
     # Constructor of the Struct
@@ -33,19 +34,19 @@ struct TwoBodyPropagator{K}
 
         # Merge kwargs with defaults
         defaults = (;
-            μ = 132712440041.9393, # GM of the Sun
-            g0 = 9.8e-3, #= km/s^2 =#
-            isp = 3000.0, #= s =#
+            μ=132712440041.9393, # GM of the Sun
+            g0=9.8e-3, #= km/s^2 =#
+            isp=3000.0, #= s =#
             eps_mass_leak=1.0e-6, # Mass leak parameter (Small numbers)
             need_stm=true,
-            df_dy = zeros(10, 10), # Jacobian of the EOM (Templrarly set)
-            d2f_dy2 = zeros(10, 10, 10), # Hessian of the EOM (Templrarly set)
-            δ = Matrix{Float64}(I, 3, 3), # Kronecker delta function
+            df_dy=zeros(10, 10), # Jacobian of the EOM (Templrarly set)
+            d2f_dy2=zeros(10, 10, 10), # Hessian of the EOM (Templrarly set)
+            δ=Matrix{Float64}(I, 3, 3) # Kronecker delta function
         )
         kwargs_ = merge(defaults, kwargs) # defaults: NamedTuple, kwargs: Dict{Symbol,Any}
 
         # Substitute the value to the fields
-        new{typeof(kwargs_)}(x0, tspan, kwargs_)
+        new{typeof(kwargs_)}(x0, tspan, vec([vec(Matrix{Float64}(I, 10, 10)); zeros(1000, 1)]), kwargs_)
     end
 end
 
@@ -67,17 +68,17 @@ function eom_tbp!(dydt, y, p, t)
     v = y[4:6]
     m = y[7]
     u = y[8:10]
-    w0 = p.g0*p.isp
+    w0 = p.g0 * p.isp
 
     # Compute norm of r and u
     r_norm = norm(r)
-    u_norm = sqrt(dot(u,u) + p.eps_mass_leak )
+    u_norm = sqrt(dot(u, u) + p.eps_mass_leak)
 
     # Return
     ## Calculate Gravitational Acceleration
     dydt[1:3] = v
     dydt[4:6] = -p.μ .* r ./ r_norm^3 .+ u ./ m
-    dydt[7] = -u_norm./w0
+    dydt[7] = -u_norm ./ w0
     dydt[8:10] .= 0.0
 
 end
@@ -104,51 +105,51 @@ function eom_tbp_with_stm!(dydt, y, p, t)
     u = y[8:10]
     Φ = reshape(y[11:110], 10, 10)
     Ψ = reshape(y[111:1110], 10, 10, 10)
-    w0 = p.g0*p.isp
+    w0 = p.g0 * p.isp
 
     # Compute norm of r and u
     r_norm = norm(r)
-    u_norm = sqrt(dot(u,u) + p.eps_mass_leak )
+    u_norm = sqrt(dot(u, u) + p.eps_mass_leak)
 
     # Compute 1st Order Derivatives
     ## Compute df_dy
     @tensor da_dr[p, i] := -p.μ * p.δ[p, i] / r_norm^3 + 3.0p.μ * r[p] * r[i] / r_norm^5
-    da_dm = reshape(-u./(m^2), 3,1)
-    @tensor da_du[p,i] := p.δ[p,i] / m
-    dm_du = reshape(-u./(w0*u_norm), 1,3)
+    da_dm = reshape(-u ./ (m^2), 3, 1)
+    @tensor da_du[p, i] := p.δ[p, i] / m
+    dm_du = reshape(-u ./ (w0 * u_norm), 1, 3)
 
     ## Allocate
-    p.df_dy[1:3,4:6] = p.δ
-    p.df_dy[4:6,1:3] = da_dr
-    p.df_dy[4:6,7] = da_dm
-    p.df_dy[4:6,8:10] = da_du
-    p.df_dy[7,8:10] = dm_du
+    p.df_dy[1:3, 4:6] = p.δ
+    p.df_dy[4:6, 1:3] = da_dr
+    p.df_dy[4:6, 7] = da_dm
+    p.df_dy[4:6, 8:10] = da_du
+    p.df_dy[7, 8:10] = dm_du
 
     # Compute 2nd Order Derivatives
     ## Compute func_d2f_dy2
-    @tensor d2a_dr2[p, i, j] := 3.0p.μ * (p.δ[p, i]*r[j] + p.δ[p, j]*r[i] + p.δ[i, j]*r[p]) / r_norm^5 - 15.0p.μ * r[i] * r[j] * r[p] / r_norm^7
-    d2a_dm2 = reshape(2.0u/(m^3), 3,1,1)
-    d2a_dmdu = reshape(-p.δ/(m^2), 3,1,3)
-    d2m_du2 = reshape(-p.δ./(u_norm*w0) + (u*u')./(u_norm^3*w0), 1,3,3)
+    @tensor d2a_dr2[p, i, j] := 3.0p.μ * (p.δ[p, i] * r[j] + p.δ[p, j] * r[i] + p.δ[i, j] * r[p]) / r_norm^5 - 15.0p.μ * r[i] * r[j] * r[p] / r_norm^7
+    d2a_dm2 = reshape(2.0u / (m^3), 3, 1, 1)
+    d2a_dmdu = reshape(-p.δ / (m^2), 3, 1, 3)
+    d2m_du2 = reshape(-p.δ ./ (u_norm * w0) + (u * u') ./ (u_norm^3 * w0), 1, 3, 3)
 
     ## Allocate
-    p.d2f_dy2[4:6,1:3,1:3] = d2a_dr2
-    p.d2f_dy2[4:6,7,7] = d2a_dm2
-    p.d2f_dy2[4:6,7,8:10] = d2a_dmdu
-    p.d2f_dy2[4:6,8:10,7] = reshape(d2a_dmdu,3,3,1)
-    p.d2f_dy2[7,8:10,8:10] = d2m_du2
+    p.d2f_dy2[4:6, 1:3, 1:3] = d2a_dr2
+    p.d2f_dy2[4:6, 7, 7] = d2a_dm2
+    p.d2f_dy2[4:6, 7, 8:10] = d2a_dmdu
+    p.d2f_dy2[4:6, 8:10, 7] = reshape(d2a_dmdu, 3, 3, 1)
+    p.d2f_dy2[7, 8:10, 8:10] = d2m_du2
 
 
     # Return
     ## Calculate Gravitational Acceleration
     dydt[1:3] = v
     dydt[4:6] = -p.μ .* r ./ r_norm^3 .+ u ./ m
-    dydt[7] = -u_norm./w0
+    dydt[7] = -u_norm ./ w0
     dydt[8:10] .= 0.0
 
     ## For STM computation
     dΦ_dt = p.df_dy * Φ
-    @tensor dΨ_dt[p,q,r] := Φ[j,r] * p.d2f_dy2[p,i,j] * Φ[i,q] + p.df_dy[p,i] * Ψ[i,q,r]
+    @tensor dΨ_dt[p, q, r] := Φ[j, r] * p.d2f_dy2[p, i, j] * Φ[i, q] + p.df_dy[p, i] * Ψ[i, q, r]
 
     # Postprocess
     dydt[11:110] .= vec(dΦ_dt)
@@ -190,9 +191,7 @@ function propagate(tbp::TwoBodyPropagator; kwargs...)
     else # State vector with STM
         ## Preprocess (Scaling and initial STM)
         # Scaling
-        x0_ = tbp.x0
-        # Initial STM
-        append!(x0_, [vec(Matrix{Float64}(I, 10, 10)); zeros(1000, 1)])
+        x0_ = [vec(tbp.x0); tbp.stm0]
 
         ## Define and solve of ODEProblem
         prob = ODEProblem(eom_tbp_with_stm!, x0_, tbp.tspan, tbp.kwargs)

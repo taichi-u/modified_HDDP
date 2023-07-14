@@ -179,6 +179,7 @@ function solve(prob::HDDP; kwargs...)
             safe_guard_param=1.0e+3 # Safe guarding parameter 1
         ),
         forward=(;
+            is_saturated=true, # Saturate control input in forward sweep
             safe_guard_param=1.0e+3 # Safe guarding parameter 2
         )
     )
