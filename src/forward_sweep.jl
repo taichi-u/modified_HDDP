@@ -47,6 +47,10 @@ function forward_sweep_propagate(prob, traj, policy, Δ_trust_region, traj_new, 
 
         traj_new.u_all[:, k] = traj.u_all[:, k] + option.forward.safe_guard_param * Δ_trust_region / max(option.forward.safe_guard_param * Δ_trust_region, norm(du)) * du # New control
 
+        if option.forward.is_saturated
+            traj_new.u_all[:, k] *= min(1.0, prob.model.params.max_thrust / norm(traj_new.u_all[:, k]))
+        end
+
         # Propagate Trajectories
         traj_new.x_all[:, k+1] = dynamics_func(prob.model, traj_new.x_all[:, k], traj_new.u_all[:, k], NaN, traj.p)
         costs.l_cost_all[k] = stage_cost_func(prob.model, traj_new.x_all[:, k], traj_new.u_all[:, k], NaN, traj.p)[1]
