@@ -15,7 +15,7 @@ Constructor of the Struct `TwoBodySundman{K}`.
 - `xf_target`: Target final state vectors (default value is [0.0, 0.0]).
 - `a_mat`: Coefficient Matrix A (default value is [1.0 0.15; 0.0 1.0]).
 - `b_mat`: Coefficient Matrix B (default value is [0; 0.25])
-- `u_ub`: Upper bound of control inputs (default value is 1.0).
+- `max_thrust`: Upper bound of control inputs (default value is 1.0).
 - `eps`: Small value (default value is 1.0e-6)
 """
 struct TwoBodySundman{K} <: HDDPModel

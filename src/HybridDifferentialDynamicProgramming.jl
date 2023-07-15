@@ -28,6 +28,7 @@ include("model/model_lqr.jl")
 include("model/model_double_integrator.jl")
 include("model/model_twobody.jl")
 include("model/model_twobody_sundman.jl")
+include("model/model_destiny_spiral.jl")
 
 """
 Initialization function of the HybridDifferentialDynamicProgramming module, 
