@@ -6,3 +6,6 @@ comment = "This sample problem corresponds to used in MATLAB DDP"
 # Configration
 max_minor_iter=10
 tol_feasible=1.0e-5
+
+[trust_region]
+"Δ_ini"=1.0e-3
