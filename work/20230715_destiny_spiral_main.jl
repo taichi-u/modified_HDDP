@@ -7,8 +7,8 @@ current_directory = dirname(abspath(@__FILE__))
 iniguess = load_trjdata_from_toml(current_directory * "/../data/destiny_spiral_iniguess001.toml")
 config = load_config_from_toml(current_directory * "/../data/destiny_spiral_config001.toml")
 
-# 220 revolution + 42 deg (in true anomaly)
-iniguess["phase"][1]["control_fwd"] = [zeros(22012), zeros(22012), zeros(22012)]
+# 220 revolution
+iniguess["phase"][1]["control_fwd"] = [zeros(22000), zeros(22000), zeros(22000)]
 
 
 # Solve Problem

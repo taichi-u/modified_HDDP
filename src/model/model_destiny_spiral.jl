@@ -101,8 +101,8 @@ Derivatives of Phase Cost Function of Two Body Problem with Sundman Transformati
 function phase_cost_func_diff(model::DestinySpiral, xf, p, dϕ)
     # Calculation of Phase Constraints
     ψ = phase_constraint_func(model, xf, p)
-    dψ_dx_auto = ForwardDiff.jacobian((x) -> phase_constraint_func(model, x, p), xf)
-    d2ψ_dx2_auto = reshape(ForwardDiff.jacobian(xf -> ForwardDiff.jacobian((x) -> phase_constraint_func(model, x, p), xf), xf), 1, 7, 7)
+    dψ_dx_auto = ForwardDiff.jacobian((x) -> phase_constraint_func(model, x, p), xf[1:6])
+    d2ψ_dx2_auto = reshape(ForwardDiff.jacobian(xf -> ForwardDiff.jacobian((x) -> phase_constraint_func(model, x, p), xf[1:6]), xf[1:6]), 1, 6, 6)
 
     # Calculate Derivatives of the Phase Cost
     dϕ.dx .= 0.0
@@ -145,11 +145,13 @@ Derivatives of Phase Constraint Function
 - `dψ`: Derivatives of phase constraint (For output).
 """
 function phase_constraint_func_diff(model::DestinySpiral, xf, p, dψ)
-    dψ_dx_auto = ForwardDiff.jacobian((x) -> phase_constraint_func(model, x, p), xf)
-    d2ψ_dx2_auto = reshape(ForwardDiff.jacobian(xf -> ForwardDiff.jacobian((x) -> phase_constraint_func(model, x, p), xf), xf), 1, 7, 7)
+    dψ_dx_auto = ForwardDiff.jacobian((x) -> phase_constraint_func(model, x, p), xf[1:6])
+    d2ψ_dx2_auto = reshape(ForwardDiff.jacobian(xf -> ForwardDiff.jacobian((x) -> phase_constraint_func(model, x, p), xf[1:6]), xf[1:6]), 1, 6, 6)
 
     # Derivatives
-    dψ.dx[1, :] = dψ_dx_auto
-    dψ.dxx[1, :, :] = d2ψ_dx2_auto
+    dψ.dx .= 0.0
+    dψ.dx[1, 1:6] = dψ_dx_auto
+    dψ.dxx .= 0.0
+    dψ.dxx[1, 1:6, 1:6] = d2ψ_dx2_auto
     return dψ
 end
