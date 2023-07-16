@@ -50,7 +50,7 @@ struct DestinySpiral{K} <: HDDPModel
 
         # Number of stage and phase constraints
         _num_stage_constraints = 1 # Low-thrust constraint
-        _num_phase_constraints = 2 # Flyby Problem
+        _num_phase_constraints = 1 # Flyby Problem
 
         return new{typeof(params)}(
             TwoBodySundman(; params...),
