@@ -4,11 +4,11 @@ using HybridDifferentialDynamicProgramming
 
 # Load Data
 current_directory = dirname(abspath(@__FILE__))
-iniguess = load_trjdata_from_toml(current_directory * "/../data/destiny_spiral_iniguess002.toml")
+iniguess = load_trjdata_from_toml(current_directory * "/../data/destiny_spiral_iniguess101.toml")
 config = load_config_from_toml(current_directory * "/../data/destiny_spiral_config001.toml")
 
 # 120 revolution
-iniguess["phase"][1]["control_fwd"] = [zeros(15000), zeros(15000), zeros(15000)]
+iniguess["phase"][1]["control_fwd"] = [zeros(10000), zeros(10000), zeros(10000)]
 
 
 # Solve Problem
@@ -17,4 +17,4 @@ prob = HDDP(model, iniguess)
 hddp_status, trace, results = solve(prob; config...)
 
 # Save Data
-iniguess_reopt = save_trjdata_to_toml(results, current_directory * "/../data/destiny_spiral_optimal002.toml", title="Initial guess file for twobody problem", comment="This sample problem corresponds to used in MATLAB DDP")
+iniguess_reopt = save_trjdata_to_toml(results, current_directory * "/../data/destiny_spiral_optimal101.toml", title="Initial guess file for twobody problem", comment="This sample problem corresponds to used in MATLAB DDP")
