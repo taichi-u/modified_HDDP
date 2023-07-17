@@ -38,7 +38,7 @@ struct DestinySpiral{K} <: HDDPModel
             tsf=_tsf,
             msf=_msf,
             cmf=1.0,
-            cxf=[1.0],
+            cxf=[5.0],
             xf_target=+384748.0 / _lsf,
             μ=(398600.4354360959 / (_lsf^3 / _tsf^2)), # GM of the Earth, km3/s2
             Δν=2.0π / 100.0, # rad
