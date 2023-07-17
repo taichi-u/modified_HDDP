@@ -8,7 +8,7 @@ iniguess = load_trjdata_from_toml(current_directory * "/../data/destiny_spiral_i
 config = load_config_from_toml(current_directory * "/../data/destiny_spiral_config001.toml")
 
 # 120 revolution
-iniguess["phase"][1]["control_fwd"] = [zeros(12000), zeros(12000), zeros(12000)]
+iniguess["phase"][1]["control_fwd"] = [zeros(15000), zeros(15000), zeros(15000)]
 
 
 # Solve Problem

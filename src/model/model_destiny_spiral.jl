@@ -38,12 +38,12 @@ struct DestinySpiral{K} <: HDDPModel
             tsf=_tsf,
             msf=_msf,
             cmf=1.0,
-            cxf=[5.0],
+            cxf=[1.0],
             xf_target=+384748.0 / _lsf,
             μ=(398600.4354360959 / (_lsf^3 / _tsf^2)), # GM of the Earth, km3/s2
             Δν=2.0π / 100.0, # rad
             isp=3000.0 / _tsf, #= s =#
-            max_thrust=4.0e-5 / (_msf * _lsf / _tsf^2), # kN = 36-40mN
+            max_thrust=3.6e-5 / (_msf * _lsf / _tsf^2), # kN = 36-40mN
             eps=1.0e-6
         )
         params = NamedTuple(merge_recursive(defaults, NamedTuple(kwargs)))
