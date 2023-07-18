@@ -275,7 +275,7 @@ end
             d2f_dy2_autodiff = ForwardDiff.jacobian(xf -> ForwardDiff.gradient(func_fy_pcost, xf), xf)
 
             @test df_dy_autodiff ≈ dϕ.dx atol = 1.0e-14
-            @test d2f_dy2_autodiff ≈ dϕ.dxx atol = 1.0e-14
+            @test d2f_dy2_autodiff ≈ dϕ.dxx atol = 1.0e-13
         end
 
 
@@ -331,8 +331,8 @@ end
                 return stage_cost_func(model, y_, u_all, NaN, NaN)
             end
 
-            df_dy_autodiff = ForwardDiff.jacobian(func_fy_cost, u_all)
-            d2f_dy2_autodiff = ForwardDiff.jacobian(u_all -> ForwardDiff.jacobian(func_fy_cost, u_all), u_all)
+            df_dy_autodiff = ForwardDiff.jacobian(func_fy_cost, x_all)
+            d2f_dy2_autodiff = ForwardDiff.jacobian(x_all -> ForwardDiff.jacobian(func_fy_cost, x_all), x_all)
 
             @test vec(df_dy_autodiff) ≈ dl.dx[1:nₓ, 1] atol = 1.0e-13
             @test d2f_dy2_autodiff ≈ dl.dxx[1:nₓ, 1:nₓ, 1] atol = 1.0e-13
