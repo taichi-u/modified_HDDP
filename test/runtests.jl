@@ -24,9 +24,9 @@ using ForwardDiff
 
     @testset "Run Constrained Linear-Quadratic Regurator Problem" begin
         # Solve Problem
-        model = LQR(cxf=[1.0e-1, 1.0e-1], u_ub=0.8)
+        model = LQR(cxf=[1.0e-1, 1.0e-1], max_thrust=0.8)
         prob = HDDP(model, iniguess)
-        hddp_status, trace, results = solve(prob, max_minor_iter=1000, trust_region=(; Δ_ini=1.0e+5))
+        hddp_status, trace, results = solve(prob, max_minor_iter=1000, trust_region=(; Δ_ini=1.0e+5), forward=(; is_saturated=false))
 
         @test hddp_status == :solved
         @test (length(trace[:cost]) - 1) == 5

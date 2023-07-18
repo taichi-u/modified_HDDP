@@ -14,7 +14,7 @@ Constructor of the Struct `DoubleIntegrator{K}`.
 - `xf_target`: Target final state vectors (default value is [0.0, 0.0]).
 - `a_mat`: Coefficient Matrix A (default value is [1.0 0.15; 0.0 1.0]).
 - `b_mat`: Coefficient Matrix B (default value is [0; 0.25])
-- `u_ub`: Upper bound of control inputs (default value is 1.0).
+- `max_thrust`: Upper bound of control inputs (default value is 1.0).
 - `eps`: Small value (default value is 1.0e-6)
 """
 struct DoubleIntegrator{K} <: HDDPModel
@@ -34,7 +34,7 @@ struct DoubleIntegrator{K} <: HDDPModel
             xf_target=[0.0, 0.0],
             a_mat=[1.0 0.15; 0.0 1.0],
             b_mat=[0; 0.25],
-            u_ub=1.0,
+            max_thrust=1.0,
             eps=1.0e-6
         )
         params = NamedTuple(merge_recursive(defaults, NamedTuple(kwargs)))
@@ -44,7 +44,7 @@ struct DoubleIntegrator{K} <: HDDPModel
         _num_phase_constraints = 2
 
         return new{typeof(params)}(
-            LQR(;params...),
+            LQR(; params...),
             _num_stage_constraints,
             _num_phase_constraints,
             params)
@@ -87,7 +87,7 @@ function stage_cost_func_diff(model::DoubleIntegrator, x_all, u_all, t_all, p, d
 
     # Derivatives of stage cost
     dl.dx .= 0.0
-    dl.du = model.params.cu * u_all ./ u_norm
+    dl.du[1, :] = model.params.cu * u_all ./ u_norm
     dl.dp .= 0.0
     dl.dxx .= 0.0
     dl.duu[1, 1, :] = model.params.cu * (model.params.eps ./ u_norm .^ 3)

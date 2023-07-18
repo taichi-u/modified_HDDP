@@ -13,7 +13,7 @@ Constructor of the Struct `LQR{K}`.
 - `xf_target`: Target final state vectors (default value is [0.0, 0.0]).
 - `a_mat`: Coefficient Matrix A (default value is [1.0 0.15; 0.0 1.0]).
 - `b_mat`: Coefficient Matrix B (default value is [0; 0.25])
-- `u_ub`: Upper bound of control inputs (default value is 100.0).
+- `max_thrust`: Upper bound of control inputs (default value is 100.0).
 """
 struct LQR{K} <: HDDPModel
     num_stage_constraints::Integer
@@ -32,7 +32,7 @@ struct LQR{K} <: HDDPModel
             xf_target=[0.0, 0.0],
             a_mat=[1.0 0.15; 0.0 1.0],
             b_mat=[0; 0.25],
-            u_ub=100.0
+            max_thrust=100.0
         )
         params = NamedTuple(merge_recursive(defaults, NamedTuple(kwargs)))
 
@@ -81,7 +81,7 @@ function stage_cost_func_diff(model::LQR, x_all, u_all, t_all, p, dl)
 
     # Derivatives of stage cost
     dl.dx .= 0.0
-    dl.du = 2.0 * model.params.cu * u_all
+    dl.du[1, :] = 2.0 * model.params.cu * u_all
     dl.dp .= 0.0
     dl.dxx .= 0.0
     dl.duu[1, 1, :] .= 2.0 * model.params.cu
@@ -120,8 +120,8 @@ Derivatives of Phase Cost Function of Linear-Quadratic Regulator Problem
 - `dϕ`: Derivatives of phase cost (For output).
 """
 function phase_cost_func_diff(model::LQR, xf, p, dϕ)
-    dϕ.dx = 2.0 * model.params.cxf .* (xf - model.params.xf_target)
-    dϕ.dxx = 2.0 * diagm(model.params.cxf)
+    dϕ.dx[:] = 2.0 * model.params.cxf .* (xf - model.params.xf_target)
+    dϕ.dxx[:, :] = 2.0 * diagm(model.params.cxf)
     return dϕ
 end
 
@@ -167,10 +167,10 @@ Derivatives of Dynamics Function of Linear-Quadratic Regulator Problem
 """
 function dynamics_func_diff(model::LQR, x_all, u_all, t_all, p, df)
 
-    n_stage = size(x_all, 2)
+    n_stage = size(u_all, 2)
 
-    df.dx = repeat(model.params.a_mat, outer=(1, 1, n_stage))
-    df.du = repeat(model.params.b_mat, outer=(1, 1, n_stage))
+    df.dx[:, :, :] = repeat(model.params.a_mat, outer=(1, 1, n_stage))
+    df.du[:, :, :] = repeat(model.params.b_mat, outer=(1, 1, n_stage))
     df.dp .= 0.0
     df.dxx .= 0.0
     df.duu .= 0.0
@@ -202,7 +202,7 @@ Stage Constraint Function of Linear-Quadratic Regulator Problem
 ```
 """
 function stage_constraint_func(model::LQR, x_all, u_all, t_all, p)
-    g_all = u_all .^ 2 .- model.params.u_ub
+    g_all = u_all .^ 2 .- model.params.max_thrust
     return g_all
 end
 
