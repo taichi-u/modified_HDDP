@@ -1,4 +1,5 @@
 using LinearAlgebra
+using ForwardDiff
 using NamedTupleTools
 using .Dynamics
 
@@ -37,19 +38,19 @@ struct DestinySpiral{K} <: HDDPModel
             tsf=_tsf,
             msf=_msf,
             cmf=1.0,
-            cxf=[1.0, 1.0],
+            cxf=[1.0],
             xf_target=+384748.0 / _lsf,
             μ=(398600.4354360959 / (_lsf^3 / _tsf^2)), # GM of the Earth, km3/s2
             Δν=2.0π / 100.0, # rad
             isp=3000.0 / _tsf, #= s =#
-            max_thrust=3.6e-5 / (_msf * _lsf / _tsf^2), # kN = 36-40mN
+            max_thrust=4.0e-5 / (_msf * _lsf / _tsf^2), # kN = 36-40mN
             eps=1.0e-6
         )
         params = NamedTuple(merge_recursive(defaults, NamedTuple(kwargs)))
 
         # Number of stage and phase constraints
         _num_stage_constraints = 1 # Low-thrust constraint
-        _num_phase_constraints = 2 # Flyby Problem
+        _num_phase_constraints = 1 # Flyby Problem
 
         return new{typeof(params)}(
             TwoBodySundman(; params...),
@@ -79,8 +80,7 @@ Phase Cost Function of Two Body Problem with Sundman Transformation
 """
 function phase_cost_func(model::DestinySpiral, xf, p)
     # Calculation of Phase Constraints
-    ψ = [norm(xf[1:3])^2 - model.params.xf_target[1]^2,
-        xf[3]]
+    ψ = phase_constraint_func(model, xf, p)
 
     # Calculation of Phase Cost
     ϕ = -model.params.cmf * xf[7] + ψ' * diagm(model.params.cxf) * ψ
@@ -99,23 +99,17 @@ Derivatives of Phase Cost Function of Two Body Problem with Sundman Transformati
 - `dϕ`: Derivatives of phase cost (For output).
 """
 function phase_cost_func_diff(model::DestinySpiral, xf, p, dϕ)
-    ψ = [norm(xf[1:3])^2 - model.params.xf_target[1]^2,
-        xf[3]]
-
-    # First Order Derivatives
-    dψ_dx = zeros(model.num_phase_constraints, 6)
-    dψ_dx[1, 1:3] = 2.0 * xf[1:3]
-    dψ_dx[2, 3] = 1.0
-    # Second Order Derivatives
-    dψ_dxx = zeros(1, 6, 6)
-    dψ_dxx[1, 1:3, 1:3] = 2.0 * Matrix{Float64}(I, 3, 3)
+    # Calculation of Phase Constraints
+    ψ = phase_constraint_func(model, xf, p)
+    dψ_dx_auto = ForwardDiff.jacobian((x) -> phase_constraint_func(model, x, p), xf[1:6])
+    d2ψ_dx2_auto = reshape(ForwardDiff.jacobian(xf -> ForwardDiff.jacobian((x) -> phase_constraint_func(model, x, p), xf[1:6]), xf[1:6]), 1, 6, 6)
 
     # Calculate Derivatives of the Phase Cost
     dϕ.dx .= 0.0
     dϕ.dxx .= 0.0
-    dϕ.dx[1:6] = 2.0 * ψ' * diagm(model.params.cxf) * dψ_dx
+    dϕ.dx[1:6] = 2.0 * ψ' * diagm(model.params.cxf) * dψ_dx_auto
     dϕ.dx[7] = -model.params.cmf
-    dϕ.dxx[1:6, 1:6] = 2.0 * dψ_dx' * diagm(model.params.cxf) * dψ_dx + 2.0 * ψ[1] * model.params.cxf[1] * dψ_dxx[1, :, :]
+    dϕ.dxx[1:6, 1:6] = 2.0 * dψ_dx_auto' * diagm(model.params.cxf) * dψ_dx_auto + 2.0 * ψ[1] * model.params.cxf[1] * d2ψ_dx2_auto[1, :, :]
     return dϕ
 end
 
@@ -131,8 +125,12 @@ Phase Constraint Function
 ```
 """
 function phase_constraint_func(model::DestinySpiral, xf, p)
-    ψ = [norm(xf[1:3])^2 - model.params.xf_target[1]^2,
-        xf[3]]
+    k_vec = [0.0, 0.0, 1.0]
+    h_vec = cross(xf[1:3], xf[4:6])
+    h = norm(h_vec)
+    e_vec = cross(xf[4:6], h_vec) / model.params.μ - xf[1:3] / norm(xf[1:3])
+    k_cross_h = cross(k_vec, h_vec)
+    ψ = [model.params.μ * model.params.xf_target * (1.0 - abs(dot(e_vec, k_cross_h)) / norm(k_cross_h)) - h^2]
     return ψ
 end
 
@@ -147,12 +145,13 @@ Derivatives of Phase Constraint Function
 - `dψ`: Derivatives of phase constraint (For output).
 """
 function phase_constraint_func_diff(model::DestinySpiral, xf, p, dψ)
-    # First Order Derivatives
+    dψ_dx_auto = ForwardDiff.jacobian((x) -> phase_constraint_func(model, x, p), xf[1:6])
+    d2ψ_dx2_auto = reshape(ForwardDiff.jacobian(xf -> ForwardDiff.jacobian((x) -> phase_constraint_func(model, x, p), xf[1:6]), xf[1:6]), 1, 6, 6)
+
+    # Derivatives
     dψ.dx .= 0.0
-    dψ.dx[1, 1:3] = 2.0 * xf[1:3]
-    dψ.dx[2, 3] = 1.0
-    # Second Order Derivatives
+    dψ.dx[1, 1:6] = dψ_dx_auto
     dψ.dxx .= 0.0
-    dψ.dxx[1, 1:3, 1:3] = 2.0 * Matrix{Float64}(I, 3, 3)
+    dψ.dxx[1, 1:6, 1:6] = d2ψ_dx2_auto
     return dψ
 end
