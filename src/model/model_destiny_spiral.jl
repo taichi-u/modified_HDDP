@@ -40,11 +40,13 @@ struct DestinySpiral{K} <: HDDPModel
             cmf=1.0,
             cxf=[1.0],
             xf_target=+384748.0 / _lsf,
+            r_min = 26378.1366/_lsf, # Minimum radius, km (considering radiation belt altitude 20000 km)
             μ=(398600.4354360959 / (_lsf^3 / _tsf^2)), # GM of the Earth, km3/s2
             Δν=2.0π / 100.0, # rad
             isp=3000.0 / _tsf, #= s =#
             max_thrust=4.0e-5 / (_msf * _lsf / _tsf^2), # kN = 36-40mN
-            eps=1.0e-6
+            eps=1.0e-6,
+            barrier_param=1.0-3, # Barrier function parameter (small positive numbers)
         )
         params = NamedTuple(merge_recursive(defaults, NamedTuple(kwargs)))
 
@@ -60,13 +62,64 @@ struct DestinySpiral{K} <: HDDPModel
     end
 end
 
-stage_cost_func(model::DestinySpiral, x_all, u_all, t_all, p) = stage_cost_func(model.super_model, x_all, u_all, t_all, p)
-stage_cost_func_diff(model::DestinySpiral, x_all, u_all, t_all, p, dl) = stage_cost_func_diff(model.super_model, x_all, u_all, t_all, p, dl)
 stage_constraint_func(model::DestinySpiral, x_all, u_all, t_all, p) = stage_constraint_func(model.super_model, x_all, u_all, t_all, p)
 stage_constraint_func_diff(model::DestinySpiral, x_all, u_all, t_all, p, dg) = stage_constraint_func_diff(model.super_model, x_all, u_all, t_all, p, dg)
 dynamics_func(model::DestinySpiral, x_all, u_all, t_all, p) = dynamics_func(model.super_model, x_all, u_all, t_all, p)
 dynamics_func_diff(model::DestinySpiral, x_all, u_all, t_all, p, df) = dynamics_func_diff(model.super_model, x_all, u_all, t_all, p, df)
 
+""" 
+Stage Cost Function of Kepler Motion
+
+# Arguments
+- `x_all`: All state vectors along trajectory.
+- `u_all`: All control vectors along trajectory.
+- `t_all`: All time along trajectory.
+- `p`: Static parameters.
+
+# Returns
+- `l`: Stage cost values.
+"""
+function stage_cost_func(model::DestinySpiral, x_all, u_all, t_all, p)
+    l = - model.params.barrier_param * log.( sqrt.(x_all[1, :] .^ 2 .+ x_all[2, :] .^ 2 .+ x_all[3, :] .^ 2) .- model.params.r_min)
+    return l
+end
+
+"""
+Derivatives of Stage Cost Function of Kepler Motion
+
+# Arguments
+- `x_all`: All state vectors along trajectory.
+- `u_all`: All control vectors along trajectory.
+- `t_all`: All time along trajectory.
+- `p`: Static parameters.
+- `dl`: Derivatives of stage cost (For output).
+
+# Returns
+- `dl`: Derivatives of stage cost (For output).
+"""
+function stage_cost_func_diff(model::DestinySpiral, x_all, u_all, t_all, p, dl)
+    # Precalculation
+    r = x_all[1:3, :]
+    r_norm = sqrt.(x_all[1, :] .^ 2 .+ x_all[2, :] .^ 2 .+ x_all[3, :] .^ 2)
+    n_stage = size(u_all, 2)
+
+    dl.dx .= 0.0
+    dl.du .= 0.0
+    dl.dp .= 0.0
+    dl.dxx .= 0.0
+    dl.dxu .= 0.0
+    dl.duu .= 0.0
+    dl.dpp .= 0.0
+    dl.dxp .= 0.0
+    dl.dup .= 0.0
+    
+    for k=1:n_stage
+        dl.dx[1:3,k] = -model.params.barrier_param*r[:,k]./(r_norm[k]*(r_norm[k]-model.params.r_min))
+        dl.dxx[1:3,1:3,k] = -model.params.barrier_param*Matrix{Float64}(I,3,3)/(r_norm[k]*(r_norm[k]-model.params.r_min)) + model.params.barrier_param*(2.0r_norm[k] - model.params.r_min)/(r_norm[k]^3*(r_norm[k]-model.params.r_min)^2) * (r[:,k]*r[:,k]')
+    end
+
+    return dl
+end
 
 """
 Phase Cost Function of Two Body Problem with Sundman Transformation
