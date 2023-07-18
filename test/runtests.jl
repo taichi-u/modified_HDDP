@@ -299,4 +299,44 @@ end
         end
 
     end
+
+
+
+    @testset "DESTINY+ Cost Analytical Differentiation" begin
+
+        # Load Model
+        include("../src/util/util_diff.jl")
+        model = DestinySpiral()
+
+        # Set parameters
+        nₓ = 7
+        nᵤ = 3
+        nₚ = 1
+        n_g = 1
+        n_λ = 1
+        n_stage = 1
+
+        # Stage Cost Differentiation
+        @testset "Stage Cost Function" begin
+            # Conditions
+            x_all = [ -2.804519931452000e-01, 3.639610237859236e-01, -5.023527225575104e-01, -2.057809630000000e+00, 7.171722612004633e-02, -3.000720708944175e-02, 4.558732000000000 ]
+            u_all = rand(Float64, (nᵤ, 1))
+
+            # Analytical Differentiation
+            dl = DiffLxup(nₓ, nᵤ, nₚ, n_stage)
+            dl = stage_cost_func_diff(model, x_all, u_all, NaN, NaN, dl)
+
+            # Autonomous Differentiation
+            function func_fy_cost(y_)
+                return stage_cost_func(model, y_, u_all, NaN, NaN)
+            end
+
+            df_dy_autodiff = ForwardDiff.jacobian(func_fy_cost, u_all)
+            d2f_dy2_autodiff = ForwardDiff.jacobian(u_all -> ForwardDiff.jacobian(func_fy_cost, u_all), u_all)
+
+            @test vec(df_dy_autodiff) ≈ dl.dx[1:nₓ, 1] atol = 1.0e-13
+            @test d2f_dy2_autodiff ≈ dl.dxx[1:nₓ, 1:nₓ, 1] atol = 1.0e-13
+        end
+
+    end
 end
