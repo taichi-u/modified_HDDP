@@ -46,7 +46,7 @@ struct DestinySpiral{K} <: HDDPModel
             isp=3000.0 / _tsf, #= s =#
             max_thrust=4.0e-5 / (_msf * _lsf / _tsf^2), # kN = 36-40mN
             eps=1.0e-6,
-            barrier_param=1.0-3, # Barrier function parameter (small positive numbers)
+            barrier_param=1.0e-6, # Barrier function parameter (small positive numbers)
         )
         params = NamedTuple(merge_recursive(defaults, NamedTuple(kwargs)))
 
@@ -80,7 +80,7 @@ Stage Cost Function of Kepler Motion
 - `l`: Stage cost values.
 """
 function stage_cost_func(model::DestinySpiral, x_all, u_all, t_all, p)
-    l = - model.params.barrier_param * log.( sqrt.(x_all[1, :] .^ 2 .+ x_all[2, :] .^ 2 .+ x_all[3, :] .^ 2) .- model.params.r_min)
+    l = - model.params.barrier_param * log.( abs.(sqrt.(x_all[1, :] .^ 2 .+ x_all[2, :] .^ 2 .+ x_all[3, :] .^ 2) .- model.params.r_min))
     return l
 end
 
