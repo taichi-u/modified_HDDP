@@ -80,7 +80,7 @@ Stage Cost Function of Kepler Motion
 - `l`: Stage cost values.
 """
 function stage_cost_func(model::DestinySpiral, x_all, u_all, t_all, p)
-    l = - model.params.barrier_param * log.( abs.(sqrt.(x_all[1, :] .^ 2 .+ x_all[2, :] .^ 2 .+ x_all[3, :] .^ 2) .- model.params.r_min))
+    l = model.params.barrier_param * exp.( -(sqrt.(x_all[1, :] .^ 2 .+ x_all[2, :] .^ 2 .+ x_all[3, :] .^ 2) .- model.params.r_min)./model.params.barrier_param )
     return l
 end
 
@@ -101,6 +101,7 @@ function stage_cost_func_diff(model::DestinySpiral, x_all, u_all, t_all, p, dl)
     # Precalculation
     r = x_all[1:3, :]
     r_norm = sqrt.(x_all[1, :] .^ 2 .+ x_all[2, :] .^ 2 .+ x_all[3, :] .^ 2)
+    exp_r = exp.( -(r_norm .- model.params.r_min)./model.params.barrier_param )
     n_stage = size(u_all, 2)
 
     dl.dx .= 0.0
@@ -114,8 +115,8 @@ function stage_cost_func_diff(model::DestinySpiral, x_all, u_all, t_all, p, dl)
     dl.dup .= 0.0
     
     for k=1:n_stage
-        dl.dx[1:3,k] = -model.params.barrier_param*r[:,k]./(r_norm[k]*(r_norm[k]-model.params.r_min))
-        dl.dxx[1:3,1:3,k] = -model.params.barrier_param*Matrix{Float64}(I,3,3)/(r_norm[k]*(r_norm[k]-model.params.r_min)) + model.params.barrier_param*(2.0r_norm[k] - model.params.r_min)/(r_norm[k]^3*(r_norm[k]-model.params.r_min)^2) * (r[:,k]*r[:,k]')
+        dl.dx[1:3,k] = -exp_r[k]*r[:,k]./r_norm[k]
+        dl.dxx[1:3,1:3,k] = (1.0/model.params.barrier_param)*exp_r[k]*(r[:,k]*r[:,k]')/(r_norm[k]^2) - exp_r[k]*(r_norm[k]^2*Matrix{Float64}(I,3,3) - r[:,k]*r[:,k]')/(r_norm[k]^3)
     end
 
     return dl
