@@ -46,7 +46,7 @@ struct DestinySpiral{K} <: HDDPModel
             isp=3000.0 / _tsf, #= s =#
             max_thrust=4.0e-5 / (_msf * _lsf / _tsf^2), # kN = 36-40mN
             eps=1.0e-6,
-            barrier_param=1.0e-3, # Barrier function parameter (small positive numbers)
+            barrier_param=1.0e-5, # Barrier function parameter (small positive numbers)
         )
         params = NamedTuple(merge_recursive(defaults, NamedTuple(kwargs)))
 
