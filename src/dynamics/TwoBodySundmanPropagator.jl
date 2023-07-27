@@ -132,7 +132,9 @@ function eom_tbp_with_stm_sundman!(dydν, y, params, ν)
 
     # Compute 1st Order Derivatives
     ## Compute df_dy
-    @tensor da_dr[p, i] := -params.μ * params.δ[p, i] / r_norm^3 + 3.0params.μ * r[p] * r[i] / r_norm^5
+    coef_a = -params.μ / r_norm^3 
+    coef_b = 3.0params.μ / r_norm^5
+    @tensor da_dr[p, i] := coef_a * params.δ[p, i] + coef_b * r[p] * r[i]
     da_dm = reshape(-u./(m^2), 3,1)
     @tensor da_du[p, i] := params.δ[p,i] / m
     dm_du = reshape(-u./(w0*u_norm), 1,3)
@@ -149,7 +151,8 @@ function eom_tbp_with_stm_sundman!(dydν, y, params, ν)
 
     # Compute 2nd Order Derivatives
     ## Compute func_d2f_dy2
-    @tensor d2a_dr2[p, i, j] := 3.0params.μ * (params.δ[p, i]*r[j] + params.δ[p, j]*r[i] + params.δ[i, j]*r[p]) / r_norm^5 - 15.0params.μ * r[i] * r[j] * r[p] / r_norm^7
+    coef_c = 15.0params.μ / r_norm^7
+    @tensor d2a_dr2[p, i, j] := coef_b * (params.δ[p, i]*r[j] + params.δ[p, j]*r[i] + params.δ[i, j]*r[p]) - coef_c * r[i] * r[j] * r[p]
     d2a_dm2 = reshape(2.0u/(m^3), 3,1,1)
     d2a_dmdu = reshape(-params.δ/(m^2), 3,1,3)
     d2m_du2 = reshape(-params.δ./(u_norm*w0) + (u*u')./(u_norm^3*w0), 1,3,3)

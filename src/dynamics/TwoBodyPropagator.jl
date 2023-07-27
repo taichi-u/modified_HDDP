@@ -58,26 +58,26 @@ Computes the equation of motion for the Two body problem.
 # Arguments
 - `dydt`: The derivative of the state vector.
 - `y`: The state and control vector.
-- `p`: The parameter sets.
+- `params`: The parameter sets.
 - `t`: The time.
 """
-function eom_tbp!(dydt, y, p, t)
+function eom_tbp!(dydt, y, params, t)
     # Initialize dx/dt
     dydt .= 0.0
     r = y[1:3]
     v = y[4:6]
     m = y[7]
     u = y[8:10]
-    w0 = p.g0 * p.isp
+    w0 = params.g0 * params.isp
 
     # Compute norm of r and u
     r_norm = norm(r)
-    u_norm = sqrt(dot(u, u) + p.eps_mass_leak)
+    u_norm = sqrt(dot(u, u) + params.eps_mass_leak)
 
     # Return
     ## Calculate Gravitational Acceleration
     dydt[1:3] = v
-    dydt[4:6] = -p.μ .* r ./ r_norm^3 .+ u ./ m
+    dydt[4:6] = -params.μ .* r ./ r_norm^3 .+ u ./ m
     dydt[7] = -u_norm ./ w0
     dydt[8:10] .= 0.0
 
@@ -91,65 +91,68 @@ Computes the equation of motion for the Two body problem.
 # Arguments
 - `dydt`: The derivative of the state vector.
 - `y`: The state and control vector.
-- `p`: The parameter sets.
+- `params`: The parameter sets.
 - `t`: The time.
 """
-function eom_tbp_with_stm!(dydt, y, p, t)
+function eom_tbp_with_stm!(dydt, y, params, t)
     # Initialize dx/dt
     dydt .= 0.0
-    p.df_dy .= 0.0
-    p.d2f_dy2 .= 0.0
+    params.df_dy .= 0.0
+    params.d2f_dy2 .= 0.0
     r = y[1:3]
     v = y[4:6]
     m = y[7]
     u = y[8:10]
     Φ = reshape(y[11:110], 10, 10)
     Ψ = reshape(y[111:1110], 10, 10, 10)
-    w0 = p.g0 * p.isp
+    w0 = params.g0 * params.isp
 
     # Compute norm of r and u
     r_norm = norm(r)
-    u_norm = sqrt(dot(u, u) + p.eps_mass_leak)
+    u_norm = sqrt(dot(u, u) + params.eps_mass_leak)
 
     # Compute 1st Order Derivatives
     ## Compute df_dy
-    @tensor da_dr[p, i] := -p.μ * p.δ[p, i] / r_norm^3 + 3.0p.μ * r[p] * r[i] / r_norm^5
+    coef_a = -params.μ / r_norm^3 
+    coef_b = 3.0params.μ / r_norm^5
+    @tensor da_dr[p, i] :=  coef_a * params.δ[p, i] + coef_b * r[p] * r[i]
     da_dm = reshape(-u ./ (m^2), 3, 1)
-    @tensor da_du[p, i] := p.δ[p, i] / m
+    @tensor da_du[p, i] := params.δ[p, i] / m
     dm_du = reshape(-u ./ (w0 * u_norm), 1, 3)
 
     ## Allocate
-    p.df_dy[1:3, 4:6] = p.δ
-    p.df_dy[4:6, 1:3] = da_dr
-    p.df_dy[4:6, 7] = da_dm
-    p.df_dy[4:6, 8:10] = da_du
-    p.df_dy[7, 8:10] = dm_du
+    params.df_dy[1:3, 4:6] = params.δ
+    params.df_dy[4:6, 1:3] = da_dr
+    params.df_dy[4:6, 7] = da_dm
+    params.df_dy[4:6, 8:10] = da_du
+    params.df_dy[7, 8:10] = dm_du
 
     # Compute 2nd Order Derivatives
     ## Compute func_d2f_dy2
-    @tensor d2a_dr2[p, i, j] := 3.0p.μ * (p.δ[p, i] * r[j] + p.δ[p, j] * r[i] + p.δ[i, j] * r[p]) / r_norm^5 - 15.0p.μ * r[i] * r[j] * r[p] / r_norm^7
+    coef_c = 15.0params.μ / r_norm^7
+    @tensor d2a_dr2[p, i, j] := coef_b * (params.δ[p, i] * r[j] + params.δ[p, j] * r[i] + params.δ[i, j] * r[p])  - coef_c * r[i] * r[j] * r[p]
     d2a_dm2 = reshape(2.0u / (m^3), 3, 1, 1)
-    d2a_dmdu = reshape(-p.δ / (m^2), 3, 1, 3)
-    d2m_du2 = reshape(-p.δ ./ (u_norm * w0) + (u * u') ./ (u_norm^3 * w0), 1, 3, 3)
+    d2a_dmdu = reshape(-params.δ / (m^2), 3, 1, 3)
+    d2m_du2 = reshape(-params.δ ./ (u_norm * w0) + (u * u') ./ (u_norm^3 * w0), 1, 3, 3)
 
     ## Allocate
-    p.d2f_dy2[4:6, 1:3, 1:3] = d2a_dr2
-    p.d2f_dy2[4:6, 7, 7] = d2a_dm2
-    p.d2f_dy2[4:6, 7, 8:10] = d2a_dmdu
-    p.d2f_dy2[4:6, 8:10, 7] = reshape(d2a_dmdu, 3, 3, 1)
-    p.d2f_dy2[7, 8:10, 8:10] = d2m_du2
+    params.d2f_dy2[4:6, 1:3, 1:3] = d2a_dr2
+    params.d2f_dy2[4:6, 7, 7] = d2a_dm2
+    params.d2f_dy2[4:6, 7, 8:10] = d2a_dmdu
+    params.d2f_dy2[4:6, 8:10, 7] = reshape(d2a_dmdu, 3, 3, 1)
+    params.d2f_dy2[7, 8:10, 8:10] = d2m_du2
 
 
     # Return
     ## Calculate Gravitational Acceleration
     dydt[1:3] = v
-    dydt[4:6] = -p.μ .* r ./ r_norm^3 .+ u ./ m
+    dydt[4:6] = -params.μ .* r ./ r_norm^3 .+ u ./ m
     dydt[7] = -u_norm ./ w0
     dydt[8:10] .= 0.0
 
     ## For STM computation
-    dΦ_dt = p.df_dy * Φ
-    @tensor dΨ_dt[p, q, r] := Φ[j, r] * p.d2f_dy2[p, i, j] * Φ[i, q] + p.df_dy[p, i] * Ψ[i, q, r]
+    dΦ_dt = params.df_dy * Φ
+    @tensor dΨ_dt[p, q, r] := Φ[j, r] * params.d2f_dy2[p, i, j] * Φ[i, q] + params.df_dy[p, i] * Ψ[i, q, r]
 
     # Postprocess
     dydt[11:110] .= vec(dΦ_dt)
