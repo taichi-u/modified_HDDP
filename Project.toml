@@ -1,7 +1,7 @@
 name = "HybridDifferentialDynamicProgramming"
 uuid = "2d846d62-86bc-4a44-a4a4-cd638ca985a1"
 author = ["Naoya Ozaki <ozaki.naoya@jaxa.jp>"]
-version = "0.0.0"
+version = "0.1.0"
 
 [deps]
 CairoMakie = "13f3f980-e62b-5c42-98c6-ff1f3baf88f0"
