@@ -1,0 +1,247 @@
+{
+  "commit": "d4c3f39b46ebbae1fe200df75eb555cbf0e2043c",
+  "method": "independent arithmetic counterexamples + source assertions, not Julia integration tests",
+  "julia_tests": "not run by this script; see julia-windows-results.txt and julia-windows-tests.log for the separate Julia run",
+  "findings": {
+    "F01": {
+      "observed_norm": 0.0,
+      "correct_norm": 3.605551275463989,
+      "guard_scale_wrong": 1.0,
+      "guard_scale_correct": 0.03333333333333333
+    },
+    "F02": {
+      "psi": [
+        1.0,
+        -1.0
+      ],
+      "sum": 0.0,
+      "norm_inf": 1.0,
+      "negative_single_residual_passes": true
+    },
+    "F03": {
+      "T": 0.8,
+      "u": 0.85,
+      "implemented_g": -0.07750000000000012,
+      "correct_g": 0.0824999999999998,
+      "implemented_bound": 0.8944271909999159,
+      "excess_percent": 11.803398874989469
+    },
+    "F04": {
+      "H": 0.0,
+      "gradient": 1.0,
+      "radius": 1.0,
+      "shift": -0.0,
+      "analytic_step": -1.0,
+      "analytic_q": -1.0
+    },
+    "F05": {
+      "returned_step_magnitude": 1.0,
+      "caller_step": -0.0,
+      "q_boundary": -0.5,
+      "q_caller": 0.0
+    },
+    "F06": {
+      "input_lengths": [
+        10,
+        1110,
+        2210
+      ],
+      "verification": "same mutable-array alias semantics; no ODE execution"
+    },
+    "F07": {
+      "symbol_occurrences_in_src": [
+        "src/util/util_io.jl:53"
+      ],
+      "verification": "static symbol check; Julia exception not executed"
+    },
+    "F08": {
+      "r": [
+        1,
+        0,
+        0
+      ],
+      "v": [
+        0,
+        1,
+        0
+      ],
+      "mu": 1,
+      "numerator": 0.0,
+      "denominator": 0.0,
+      "expected_ieee754_result": "NaN"
+    },
+    "F09": {
+      "phase_1_field_reads": 4,
+      "m_phase_occurrences": [
+        "src/HybridDifferentialDynamicProgramming.jl:53",
+        "src/HybridDifferentialDynamicProgramming.jl:68",
+        "src/HybridDifferentialDynamicProgramming.jl:98"
+      ],
+      "verification": "static control/data-flow; not a multi-phase execution"
+    }
+  },
+  "sources": {
+    "F01": [
+      {
+        "path": "src/HybridDifferentialDynamicProgramming.jl",
+        "start": 322,
+        "end": 323,
+        "code": "            traj.x_all .= traj_new.x_all\n            Δx_all .= traj_new.x_all .- traj.x_all",
+        "url": "https://github.com/taichi-u/modified_HDDP/blob/d4c3f39b46ebbae1fe200df75eb555cbf0e2043c/src/HybridDifferentialDynamicProgramming.jl#L322-L323"
+      },
+      {
+        "path": "src/backward_sweep.jl",
+        "start": 135,
+        "end": 135,
+        "code": "        β_k = option.backward.safe_guard_param * norm(α_k .+ option.backward.near_zero_s) / maximum([option.backward.safe_guard_param * norm(α_k .+ option.backward.near_zero_s), norm(β_k * Δx_all[:, k])]) * β_k # Lantoine et al. 2012, Part 2, Eq.(8)",
+        "url": "https://github.com/taichi-u/modified_HDDP/blob/d4c3f39b46ebbae1fe200df75eb555cbf0e2043c/src/backward_sweep.jl#L135-L135"
+      }
+    ],
+    "F02": [
+      {
+        "path": "src/HybridDifferentialDynamicProgramming.jl",
+        "start": 270,
+        "end": 278,
+        "code": "        # Step 3: Convergence test\n        ΔJ_expected = sum(expected_reduction[1, :] + expected_reduction[2, :])\n        if abs(ΔJ_expected) < option.tol_optimal && sum(costs.ψ_constr) < option.tol_feasible && hddp_status == :backward_success\n            hddp_status = :solved\n\n            # Update Trace\n            push!(trace, :update, iter, true)\n            push!(trace, :cost, iter, sum(costs.l_cost_all) + costs.ϕ_cost)\n            push!(trace, :phase_constraint, iter, sum(costs.ψ_constr))",
+        "url": "https://github.com/taichi-u/modified_HDDP/blob/d4c3f39b46ebbae1fe200df75eb555cbf0e2043c/src/HybridDifferentialDynamicProgramming.jl#L270-L278"
+      },
+      {
+        "path": "src/model/model_lqr.jl",
+        "start": 241,
+        "end": 244,
+        "code": "function phase_constraint_func(model::LQR, xf, p)\n    ψ = xf - model.params.xf_target\n    return ψ\nend",
+        "url": "https://github.com/taichi-u/modified_HDDP/blob/d4c3f39b46ebbae1fe200df75eb555cbf0e2043c/src/model/model_lqr.jl#L241-L244"
+      }
+    ],
+    "F03": [
+      {
+        "path": "src/model/model_lqr.jl",
+        "start": 204,
+        "end": 206,
+        "code": "function stage_constraint_func(model::LQR, x_all, u_all, t_all, p)\n    g_all = u_all .^ 2 .- model.params.max_thrust\n    return g_all",
+        "url": "https://github.com/taichi-u/modified_HDDP/blob/d4c3f39b46ebbae1fe200df75eb555cbf0e2043c/src/model/model_lqr.jl#L204-L206"
+      },
+      {
+        "path": "src/forward_sweep.jl",
+        "start": 50,
+        "end": 52,
+        "code": "        if option.forward.is_saturated\n            traj_new.u_all[:, k] *= min(1.0, prob.model.params.max_thrust / norm(traj_new.u_all[:, k]))\n        end",
+        "url": "https://github.com/taichi-u/modified_HDDP/blob/d4c3f39b46ebbae1fe200df75eb555cbf0e2043c/src/forward_sweep.jl#L50-L52"
+      },
+      {
+        "path": "test/runtests.jl",
+        "start": 25,
+        "end": 34,
+        "code": "    @testset \"Run Constrained Linear-Quadratic Regurator Problem\" begin\n        # Solve Problem\n        model = LQR(cxf=[1.0e-1, 1.0e-1], max_thrust=0.8)\n        prob = HDDP(model, iniguess)\n        hddp_status, trace, results = solve(prob, max_minor_iter=1000, trust_region=(; Δ_ini=1.0e+5), forward=(; is_saturated=false))\n\n        @test hddp_status == :solved\n        @test (length(trace[:cost]) - 1) == 5\n        @test last(trace, :cost)[2] ≈ 14.467425073837655 atol = 1.0e-12\n        @test last(trace, :phase_constraint)[2] ≈ 0.0 atol = 1.0e-12",
+        "url": "https://github.com/taichi-u/modified_HDDP/blob/d4c3f39b46ebbae1fe200df75eb555cbf0e2043c/test/runtests.jl#L25-L34"
+      }
+    ],
+    "F04": [
+      {
+        "path": "src/trustregion_quadprog.jl",
+        "start": 44,
+        "end": 57,
+        "code": "        chol = cholesky(h_mat, check=false)\n\n        if !issuccess(chol)\n            # Step 1\n            eig_set = eigen(h_mat)\n            λ = -minimum(eig_set.values) * (1.0 + option.λ₁⁺)\n            # Step 2\n            chol = cholesky(h_mat + λ * Matrix{Float64}(I, n, n), check=false)\n        end\n        if !issuccess(chol)\n            @warn \"function trustregion_quadprog(): Cholesky decomposition fails. (λ = \" * string(λ) * \", eigen_min = \" * string(minimum(eig_set.values)) * \")\"\n            h_mat_mod = copy(h_mat)\n            status = :cholesky_fail\n            s = NaN",
+        "url": "https://github.com/taichi-u/modified_HDDP/blob/d4c3f39b46ebbae1fe200df75eb555cbf0e2043c/src/trustregion_quadprog.jl#L44-L57"
+      }
+    ],
+    "F05": [
+      {
+        "path": "src/trustregion_quadprog.jl",
+        "start": 69,
+        "end": 85,
+        "code": "                    # Step 3b\n                    # Compute an eigenvector u1 corresponding to λ1\n                    eig_set = eigen(h_mat)\n                    eig_min, ind = findmin(eig_set.values)\n                    λ = -copy(eig_min)\n                    u1 = eig_set.vectors[:, ind]\n\n                    # Solve Quadratic Formula\n                    c1 = dot(s, u1)\n                    c2 = dot(s, s) - Δ^2\n                    if (c1^2 - c2) > 0\n                        α = -c1 .+ [sqrt(c1^2 - c2), -sqrt(c1^2 - c2)]\n                        ind_min = findmin([dot(g, s + α[1] * u1) + 0.5 * dot(s + α[1] * u1, h_mat * (s + α[1] * u1)),\n                            dot(g, s + α[2] * u1) + 0.5 * dot(s + α[2] * u1, h_mat * (s + α[2] * u1))])[2]\n                        s = s + α[ind_min] * u1\n                    elseif (c1^2 - c2) == 0\n                        s = s - c1 * u1",
+        "url": "https://github.com/taichi-u/modified_HDDP/blob/d4c3f39b46ebbae1fe200df75eb555cbf0e2043c/src/trustregion_quadprog.jl#L69-L85"
+      },
+      {
+        "path": "src/backward_sweep.jl",
+        "start": 85,
+        "end": 97,
+        "code": "        # Compute Trust-region Coefficient\n        quu_reg, trqp_status, _ = trustregion_quadprog(quu, qu, Δ_trust_region, option.trust_region)\n        if trqp_status != :optimal\n            status = :backward_failure\n            return status, expected_reduction, dv, policy, Δλ\n        end\n\n        # Compute Inverse\n        eig_set = eigen(quu_reg)\n        s2 = eig_set.values\n        s2_inv = 1.0 ./ s2\n        s2_inv[s2.<option.trust_region.ϵ_svd] .= 0.0\n        quu_inv = eig_set.vectors * diagm(s2_inv) * (eig_set.vectors')",
+        "url": "https://github.com/taichi-u/modified_HDDP/blob/d4c3f39b46ebbae1fe200df75eb555cbf0e2043c/src/backward_sweep.jl#L85-L97"
+      },
+      {
+        "path": "src/backward_sweep.jl",
+        "start": 127,
+        "end": 131,
+        "code": "        else\n            # There is no active Constraint\n            α_k = -quu_inv * qu\n            β_k = -quu_inv * qxu'\n            γ_k = -quu_inv * quλ",
+        "url": "https://github.com/taichi-u/modified_HDDP/blob/d4c3f39b46ebbae1fe200df75eb555cbf0e2043c/src/backward_sweep.jl#L127-L131"
+      }
+    ],
+    "F06": [
+      {
+        "path": "src/dynamics/TwoBodySundmanPropagator.jl",
+        "start": 240,
+        "end": 242,
+        "code": "        x0_ = tbp.x0\n        # Initial STM\n        append!(x0_, [vec(Matrix{Float64}(I, 10, 10)); zeros(1000, 1)])",
+        "url": "https://github.com/taichi-u/modified_HDDP/blob/d4c3f39b46ebbae1fe200df75eb555cbf0e2043c/src/dynamics/TwoBodySundmanPropagator.jl#L240-L242"
+      }
+    ],
+    "F07": [
+      {
+        "path": "src/util/util_io.jl",
+        "start": 53,
+        "end": 54,
+        "code": "function generate_trjdata(results::Trajectory; title=\"HDDP solution: \" * file_trjdata, comment=\"N/A\")\n    date_now = Dates.now()",
+        "url": "https://github.com/taichi-u/modified_HDDP/blob/d4c3f39b46ebbae1fe200df75eb555cbf0e2043c/src/util/util_io.jl#L53-L54"
+      },
+      {
+        "path": "test/runtests.jl",
+        "start": 75,
+        "end": 75,
+        "code": "        iniguess_reopt = generate_trjdata(results, title=\"Reoptimization\", comment=\"N/A\")",
+        "url": "https://github.com/taichi-u/modified_HDDP/blob/d4c3f39b46ebbae1fe200df75eb555cbf0e2043c/test/runtests.jl#L75-L75"
+      }
+    ],
+    "F08": [
+      {
+        "path": "src/model/model_destiny_spiral.jl",
+        "start": 181,
+        "end": 188,
+        "code": "function phase_constraint_func(model::DestinySpiral, xf, p)\n    k_vec = [0.0, 0.0, 1.0]\n    h_vec = cross(xf[1:3], xf[4:6])\n    h = norm(h_vec)\n    e_vec = cross(xf[4:6], h_vec) / model.params.μ - xf[1:3] / norm(xf[1:3])\n    k_cross_h = cross(k_vec, h_vec)\n    ψ = [model.params.μ * model.params.xf_target * (1.0 - abs(dot(e_vec, k_cross_h)) / norm(k_cross_h)) - h^2]\n    return ψ",
+        "url": "https://github.com/taichi-u/modified_HDDP/blob/d4c3f39b46ebbae1fe200df75eb555cbf0e2043c/src/model/model_destiny_spiral.jl#L181-L188"
+      },
+      {
+        "path": "src/model/model_destiny_spiral.jl",
+        "start": 201,
+        "end": 209,
+        "code": "function phase_constraint_func_diff(model::DestinySpiral, xf, p, dψ)\n    dψ_dx_auto = ForwardDiff.jacobian((x) -> phase_constraint_func(model, x, p), xf[1:6])\n    d2ψ_dx2_auto = reshape(ForwardDiff.jacobian(xf -> ForwardDiff.jacobian((x) -> phase_constraint_func(model, x, p), xf[1:6]), xf[1:6]), 1, 6, 6)\n\n    # Derivatives\n    dψ.dx .= 0.0\n    dψ.dx[1, 1:6] = dψ_dx_auto\n    dψ.dxx .= 0.0\n    dψ.dxx[1, 1:6, 1:6] = d2ψ_dx2_auto",
+        "url": "https://github.com/taichi-u/modified_HDDP/blob/d4c3f39b46ebbae1fe200df75eb555cbf0e2043c/src/model/model_destiny_spiral.jl#L201-L209"
+      }
+    ],
+    "F09": [
+      {
+        "path": "src/HybridDifferentialDynamicProgramming.jl",
+        "start": 75,
+        "end": 100,
+        "code": "    function HDDP(model::T, iniguess) where {T<:HDDPModel}\n        # Getting Initial Guess Data\n        x0_ = iniguess[\"phase\"][1][\"state_node\"]\n        u_all_guess_ = reduce(hcat, iniguess[\"phase\"][1][\"control_fwd\"])'\n        λ_ = iniguess[\"phase\"][1][\"lagrange_multiplier\"]\n        p_ = iniguess[\"phase\"][1][\"static_param\"]\n\n        # Calculate the dimensions of the state/control vector and the number of time steps\n        nₓ_ = length(x0_)\n        nᵤ_ = size(u_all_guess_, 1)\n        nₚ_ = length(p_)\n        n_λ_ = length(λ_)\n        n_stage_ = size(u_all_guess_, 2)\n\n        # Substitute the value to the fields\n        new(\n            model,\n            nₓ_,\n            nᵤ_,\n            nₚ_,\n            model.num_stage_constraints, # n_g\n            model.num_phase_constraints, # n_λ\n            n_stage_,\n            length(iniguess[\"phase\"]),            #= m_phase_ =#\n            x0_,\n            u_all_guess_,",
+        "url": "https://github.com/taichi-u/modified_HDDP/blob/d4c3f39b46ebbae1fe200df75eb555cbf0e2043c/src/HybridDifferentialDynamicProgramming.jl#L75-L100"
+      },
+      {
+        "path": "src/util/util_io.jl",
+        "start": 61,
+        "end": 66,
+        "code": "        \"phase\" => [Dict(\n            \"state_node\" => results.x_all[:, 1],\n            \"control_fwd\" => [u for u in eachrow(results.u_all)],\n            \"lagrange_multiplier\" => results.λ,\n            \"static_param\" => results.p\n        ),]",
+        "url": "https://github.com/taichi-u/modified_HDDP/blob/d4c3f39b46ebbae1fe200df75eb555cbf0e2043c/src/util/util_io.jl#L61-L66"
+      }
+    ]
+  },
+  "source_sha256": {
+    "src/backward_sweep.jl": "4c55ccb17dbb0cbbd7bd589ea40079328db81821db262b5f058c1f5a4daf9503",
+    "src/forward_sweep.jl": "14f00b372cf7fabb28346e97a0f5774a25f8c0793c152019e2f02f3e8349e4ff",
+    "src/HybridDifferentialDynamicProgramming.jl": "6f0be825a9bf75086e07936439a254e2d2d16a88f0d7f38f8284e8cc2fa22453",
+    "src/trustregion_quadprog.jl": "87d487481842dbf1239c09eb9f3f1f221185f3285c70535362934e5f5b01628f",
+    "src/dynamics/Dynamics.jl": "d6a3e7b4fd68b9c2cca3b420ff304761fbaf7c7fa9d1f085cc162fe5ac91a6b3",
+    "src/dynamics/SolarSystemDynamics.jl": "45dc17864dbefd9ce8fe9ea99b172fda785593576a0eef9c02bb743b2253199b",
+    "src/dynamics/TwoBodyPropagator.jl": "3837f445480f57bb72ac43ad015bcca49a0f7c51e41889529f92b170f76dda21",
+    "src/dynamics/TwoBodySundmanPropagator.jl": "be219a8723fa26beefc097f1eaaad09f9b299e249199355a84bce5530446f263",
+    "src/model/model_destiny_spiral.jl": "3af70b05df8b0242bc6046418425a64143a065f40e17b57aa83d9e7b200eb76b",
+    "src/model/model_double_integrator.jl": "3c4d53301208c5cd27aa8516b6e81c445ef2a29c1a5b6abb35247833b342179c",
+    "src/model/model_lqr.jl": "59f4638fdd249d1997715d82e85d6923f54974a8b4ad5898b972d45a5b6792df",
+    "src/model/model_twobody.jl": "f8cece4db3b6f61ba82af5ac8b420c2de2436fd11c10b8cc16ef5567b7b742a8",
+    "src/model/model_twobody_sundman.jl": "17a246ecfc47d9d187dc332940c0a8896adae3aee21f5a56ba1387f9aef8e4ec",
+    "src/util/util_diff.jl": "17f73503ef217ebec4dba58ca7d6f080b448fb446ce48981b28216ed037010fc",
+    "src/util/util_io.jl": "691923471f2207787ae781f58859419260fea865ab37d1c00cc2ded454fbbc1a",
+    "src/util/util_type.jl": "4e644976946df756e83005601285598ddfbdd392f4417a2a00f9fafd59ebf7bd"
+  }
+}
