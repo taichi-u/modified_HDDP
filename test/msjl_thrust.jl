@@ -156,6 +156,60 @@
             end
         end
 
+        @testset "Preserved backward arc with either forward formulation" begin
+            # The native fields describe both arcs even with a Cartesian
+            # forward solver. Slack on the backward arc must be preserved.
+            valid = deepcopy(c.guess)
+            leg = only(valid["phase"])
+            leg["control_formulation"] = form
+            leg["control_fwd"] = [.25,0.,0.,0.,0.,.25]
+            leg["native_control_fwd"] = [.5,1.,0.,0., .5,0.,0.,1.]
+            leg["tau_back"] = [0,1]
+            leg["tof_back"] = -900.
+            leg["control_back"] = [.1,0.,0.]
+            leg["native_control_back"] = [.4,.5,0.,0.]
+            write_leg(d) = open(io -> TOML.print(io,d),path,"w")
+            for (tag,config,settings) in (("three",joinpath(root,"config001.toml"),
+                                             joinpath(root,"hddp001.toml")), ("four",cfg,sup))
+                write_leg(valid)
+                c0 = load_msjl_case(config,path,settings)
+                @test c0.native_back == leg["native_control_back"]
+                st0,t0,z0 = solve(c0.problem;max_minor_iter=0,is_silent=true)
+                files0 = save_msjl_result(c0,st0,t0,z0,joinpath(dir,tag))
+                leg0 = only(TOML.parsefile(files0.guess)["phase"])
+                @test leg0["tau_back"] isa Vector{Float64}
+                @test leg0["control_back"] == leg["control_back"]
+                @test leg0["native_control_back"] == leg["native_control_back"]
+                @test leg0["tof_back"] == leg["tof_back"]
+                @test load_msjl_case(config,files0.guess,files0.supplement).native_back == c0.native_back
+                for (key,value) in (("native_control_back",[.4,0.,.5,0.]),
+                                    ("native_control_back",[1.2,1/6,0.,0.]),
+                                    ("native_control_back",nothing),
+                                    ("native_control_back",.2),
+                                    ("tau_fwd",.2), ("tau_back",.2),
+                                    ("control_fwd",nothing), ("control_fwd",.2),
+                                    ("control_back",.2), ("tof_back",NaN), ("tof_back",Inf))
+                    bad = deepcopy(valid)
+                    arc = only(bad["phase"])
+                    isnothing(value) ? delete!(arc,key) : (arc[key] = value)
+                    write_leg(bad)
+                    @test_throws ArgumentError load_msjl_case(config,path,settings)
+                end
+                for key in ("control_back","native_control_back")
+                    bad = deepcopy(valid)
+                    arc = only(bad["phase"])
+                    delete!(arc,"control_formulation")
+                    delete!(arc,"native_control_fwd")
+                    if key == "control_back"
+                        delete!(arc,"native_control_back")
+                        arc[key] = [.51,0.,0.]
+                    end
+                    write_leg(bad)
+                    @test_throws ArgumentError load_msjl_case(config,path,settings)
+                end
+            end
+        end
+
         # A native coast with no useful direction must still be able to turn on.
         b = deepcopy(c.guess)
         q = only(b["phase"])

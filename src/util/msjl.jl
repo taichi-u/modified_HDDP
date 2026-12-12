@@ -16,7 +16,8 @@ function msjl_positive(x, name)
 end
 
 function msjl_cartesian(phase, key, n)
-    raw = phase[key]
+    raw = get(phase, key, nothing)
+    raw isa AbstractVector || throw(ArgumentError("expected an array for $key"))
     layout = get(phase, "physical_control_layout", "component_major")
     layout in ("component_major", "column_major") ||
         throw(ArgumentError("unknown physical_control_layout: $layout"))
@@ -35,7 +36,7 @@ end
 # three-row inputs but write a flat Float64 vector in the phase's axis order.
 msjl_flat(u, layout) = layout == "column_major" ? vec(u) : vec(permutedims(u))
 
-function msjl_thrust(phase, n, tmax; native=false, key="control_fwd")
+function msjl_control_pair(phase, key, n, tmax; native, preserve_slack=false)
     u, layout = msjl_cartesian(phase, key, n)
     all(v -> norm(v) <= tmax * (1 + 8eps()), eachcol(u)) ||
         throw(ArgumentError("initial thrust exceeds Tmax"))
@@ -47,17 +48,22 @@ function msjl_thrust(phase, n, tmax; native=false, key="control_fwd")
         for (a, b) in zip(eachcol(q), eachcol(u))
             throttle_feasible(a, 8eps()) && 0 <= a[1] <= 1 ||
                 throw(ArgumentError("invalid native throttle or direction"))
-            if !native && !iszero(a[1]) && !isapprox(norm(a[2:4]), 1; atol=1e-9)
+            if !native && !preserve_slack && !iszero(a[1]) && !isapprox(norm(a[2:4]), 1; atol=1e-9)
                 throw(ArgumentError("select magnitude_relaxed_direction to retain a slack direction"))
             end
             isapprox(tmax * a[1] * a[2:4], b; rtol=1e-10, atol=1e-14*tmax) ||
-                throw(ArgumentError("native and physical thrust disagree"))
+                throw(ArgumentError("native and physical thrust disagree in $key"))
         end
-        return native ? q : u, layout
+        return u, q, layout
     elseif form != Dynamics.CARTESIAN || haskey(phase, native_key)
         throw(ArgumentError("unsupported or ambiguous control_formulation"))
     end
-    return native ? throttle_controls(u, tmax) : u, layout
+    return u, native ? throttle_controls(u, tmax) : Float64[], layout
+end
+
+function msjl_thrust(phase, n, tmax; native=false, key="control_fwd")
+    u, q, layout = msjl_control_pair(phase, key, n, tmax; native)
+    return native ? q : u, layout
 end
 
 # The formulation tag applies to both time directions. Preserve the physical
@@ -65,6 +71,14 @@ end
 function msjl_backward(phase, tmax, native)
     back = get(phase, "control_back", [])
     grid = get(phase, "tau_back", [])
+    back isa AbstractVector && grid isa AbstractVector &&
+        get(phase, "native_control_back", []) isa AbstractVector ||
+        throw(ArgumentError("expected arrays for backward controls and grid"))
+    if haskey(phase, "tof_back")
+        value = phase["tof_back"]
+        values = value isa AbstractVector ? value : [value]
+        msjl_vector(values, length(values), "tof_back")
+    end
     if isempty(back) && isempty(grid)
         isempty(get(phase, "native_control_back", [])) ||
             throw(ArgumentError("native backward controls without a grid"))
@@ -75,8 +89,10 @@ function msjl_backward(phase, tmax, native)
     tau = msjl_vector(grid, n+1, "tau_back")
     first(tau) == 0 && last(tau) == 1 && all(>(0), diff(tau)) ||
         throw(ArgumentError("tau_back must increase strictly from 0 to 1"))
-    u, layout = msjl_cartesian(phase, "control_back", n)
-    q = native ? first(msjl_thrust(phase, n, tmax; native=true, key="control_back")) : Float64[]
+    # MSJL reads native_control_back preferentially even when HDDP solves a
+    # Cartesian forward arc. Validate both fields without normalizing the
+    # backward direction, since that arc is preserved and never optimized.
+    u, q, layout = msjl_control_pair(phase, "control_back", n, tmax; native, preserve_slack=true)
     return tau, msjl_flat(u, layout), vec(q)
 end
 
@@ -148,6 +164,8 @@ function load_msjl_case(config_file, guess_file, supplement_file)
     x[7] > 0 && norm(x[1:3]) > 0 || throw(ArgumentError("invalid mass or position"))
     et = only(msjl_vector([phase["et_node"]], 1, "et_node"))
     tof = msjl_positive(phase["tof_fwd"], "tof_fwd")
+    get(phase, "tau_fwd", nothing) isa AbstractVector ||
+        throw(ArgumentError("expected an array for tau_fwd"))
     n = length(phase["tau_fwd"]) - 1
     n >= 1 || throw(ArgumentError("a forward control grid is required"))
     tau = msjl_vector(phase["tau_fwd"], n+1, "tau_fwd")

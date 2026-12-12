@@ -34,14 +34,22 @@ end
 const MS = MultipleShooting
 
 function roundtrip(case)
-    cartesian = case in (:legacy,:cartesian_rows)
+    cartesian = case in (:legacy,:cartesian_rows,:cartesian_back)
     file = joinpath(data,cartesian ? "config001.toml" : "config-native001.toml")
-    settings = joinpath(data,case == :cartesian_rows ? "hddp001.toml" : "hddp-native001.toml")
+    settings = joinpath(data,case in (:cartesian_rows,:cartesian_back) ? "hddp001.toml" : "hddp-native001.toml")
     config = H.msjl_toml(file)
     aux = MS.initialize_auxdata(config,Vector{Dict{String,Any}}(config["phase"]))
     guess = H.msjl_toml(joinpath(data,"iniguess001.toml"))
     phase = only(guess["phase"])
-    if case in (:slack,:coast)
+    if case in (:cartesian_back,:native_back)
+        phase["control_formulation"] = "magnitude_relaxed_direction"
+        phase["control_fwd"] = [.25,0.,0.,0.,0.,.25]
+        phase["native_control_fwd"] = [.5,1.,0.,0., .5,0.,0.,1.]
+        phase["tau_back"] = [0.,1.]
+        phase["tof_back"] = -900.
+        phase["control_back"] = [.1,0.,0.]
+        phase["native_control_back"] = [.4,.5,0.,0.]
+    elseif case in (:slack,:coast)
         phase["control_formulation"] = "magnitude_relaxed_direction"
         phase["native_control_fwd"] = [0.,.1,-.3,.5, case == :slack ? .5 : 0.,0.,.5,0.]
         phase["control_fwd"] = [0.,0.,0.,case == :slack ? .125 : 0.,0.,0.]
@@ -127,12 +135,23 @@ function roundtrip(case)
         MS.validate_phase_variables(out)
         @test MS.physical_thrust(out[1]["control_fwd"],aux[1]) ≈ cartesian_thrust(model,z.u_all)*c.force
         @test out[1]["control_back"] ≈ original[1]["control_back"]
+        if case in (:cartesian_back,:native_back)
+            @test fields["native_control_back"] == phase["native_control_back"]
+            @test vec(MS.physical_thrust(out[1]["control_back"],aux[1])) == [.1,0.,0.]
+            bad = deepcopy(guess)
+            only(bad["phase"])["native_control_back"] = [.4,0.,.5,0.]
+            alternate = MS.build_phase_variables(bad,aux)
+            @test vec(MS.physical_thrust(alternate[1]["control_back"],aux[1])) == [0.,.1,0.]
+            open(io->TOML.print(io,bad),input,"w")
+            @test_throws ArgumentError load_msjl_case(file,input,settings)
+        end
         !cartesian && (@test out[1]["control_fwd"] == z.u_all)
     end
 end
 
 @testset "MSJL reference reader and force law f978752" verbose=true begin
-    for case in (:native,:legacy,:coast,:slack,:backward,:column,:rows,:rows_column,:cartesian_rows,:integers)
+    for case in (:native,:legacy,:coast,:slack,:backward,:column,:rows,:rows_column,:cartesian_rows,:integers,
+                 :cartesian_back,:native_back)
         @testset "$case" begin
             roundtrip(case)
         end
