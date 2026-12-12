@@ -168,6 +168,10 @@ parameter_value(p,δ::Float64) = clamp(p.initial+δ*p.scale,p.lower,p.upper)
 
 function boundaries(prob, y)
     vals = [parameter_value(p,y[i]) for (i,p) in enumerate(prob.parameters)]
+    return physical_boundaries(prob, vals)
+end
+
+function physical_boundaries(prob, vals)
     readslot(x::Float64) = x
     readslot(p::StaticParameter) = vals[prob.index[p.name]]
     states = readslot.(prob.nodes)

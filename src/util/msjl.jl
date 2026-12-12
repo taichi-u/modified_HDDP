@@ -266,7 +266,8 @@ end
 
 function msjl_diagnostics(c, status, trace, z, history=thrust_history(c.problem.model,z))
     model = c.problem.model
-    out = deepcopy(c.extra)
+    # A restart may contain all previous histories. Only replace top-level keys.
+    out = copy(c.extra)
     out["lagrange_multiplier"] = msjl_vector(z.λ, 6, "lagrange_multiplier")
     out["static_param"] = msjl_vector(z.p, c.problem.nₚ, "static_param")
     r = phase_constraint_func(model, z.x_all[:, end], z.p)
@@ -345,11 +346,17 @@ function save_msjl_result(c, status, trace, z::Trajectory, directory)
         supplement["diagnostics"]["policy_file"] = "hddp-policy.toml"
         supplement["diagnostics"]["policy_method"] = string(z.policy.method)
     end
-    texts = [sprint(io -> TOML.print(io, d; sorted=true)) for d in (guess, supplement)]
-    mkdir(directory)
-    write(files.guess, texts[1])
-    write(files.supplement, texts[2])
-    write_thrust_history(history, joinpath(directory, "thrust.csv"))
+    write_msjl_outputs(directory, files, guess, supplement, history)
     isnothing(z.policy) || save_policy_to_toml(z, joinpath(directory,"hddp-policy.toml"))
     return files
+end
+
+# Stream each record directly. Do not retain another pair of serialized
+# trajectory strings in memory alongside the output data.
+function write_msjl_outputs(directory, files, guess, supplement, history)
+    mkdir(directory)
+    for (file,data) in ((files.guess,guess),(files.supplement,supplement))
+        open(io->TOML.print(io,data;sorted=true),file,"w")
+    end
+    write_thrust_history(history, joinpath(directory,"thrust.csv"))
 end
