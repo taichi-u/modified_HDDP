@@ -185,6 +185,14 @@ end
 
 """Propagate the arc and optionally return both variational tensors."""
 function propagate(tbp::TwoBodyPropagator; kwargs...)
+    # In physical time the commanded mass rate is constant. Reject
+    # depletion before the integrator reaches its 1/m singularity.
+    p=tbp.kwargs
+    t0,tf=tbp.tspan
+    flow=flow_force(view(tbp.x0,8:length(tbp.x0)),p)
+    if tbp.x0[7] <= (tf-t0)*flow/(p.g0*p.isp)
+        throw(PropagationError(:nonpositive_mass,t0,tf))
+    end
     return propagate_arc(eom_tbp!, eom_tbp_with_stm!, tbp.x0, tbp.tspan,
                          tbp.kwargs, tbp.stm0; kwargs...)
 end

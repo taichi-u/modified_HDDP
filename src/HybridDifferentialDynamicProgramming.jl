@@ -36,6 +36,14 @@ include("util/policy.jl")
 
 initial_controls(model, x0, controls, λ) = controls
 
+function initial_controls(::Union{LQR,DoubleIntegrator}, x0, controls, λ)
+    length(x0)==length(λ)==2 && size(controls,1)==1 && size(controls,2)>0 ||
+        throw(DimensionMismatch("expected two states, one control per interval and two multipliers"))
+    all(isfinite,x0) && all(isfinite,controls) && all(isfinite,λ) ||
+        throw(ArgumentError("initial state, controls and multipliers must be finite"))
+    return controls
+end
+
 """
 # Hybrid Differential Dynamic Programming
 
@@ -76,6 +84,7 @@ struct HDDP
         λ_ = iniguess["phase"][1]["lagrange_multiplier"]
         p_ = iniguess["phase"][1]["static_param"]
         u_all_guess_ = initial_controls(model, x0_, u_all_guess_, λ_)
+        all(isfinite,p_) || throw(ArgumentError("static parameters must be finite"))
 
         # Calculate the dimensions of the state/control vector and the number of time steps
         nₓ_ = length(x0_)
@@ -202,6 +211,14 @@ function solve_hddp(prob, record_policy; kwargs...)
     )
     option = NamedTuple(merge_recursive(defaults, NamedTuple(kwargs)))
 
+    option.max_minor_iter isa Integer && !(option.max_minor_iter isa Bool) && option.max_minor_iter >= 0 ||
+        throw(ArgumentError("max_minor_iter must be a nonnegative integer"))
+    trust=option.trust_region
+    all(x->x isa Real && !(x isa Bool) && 0<x<Inf,
+        (option.tol_optimal, option.tol_feasible, trust.Δ_ini, trust.Δ_min, trust.Δ_max,
+         option.forward.safe_guard_param)) || throw(ArgumentError("invalid solver tolerance, radius or step cap"))
+    # Some legacy examples explicitly start above Δ_max on their first sweep.
+    trust.Δ_min <= min(trust.Δ_ini,trust.Δ_max) || throw(ArgumentError("invalid trust region bounds"))
     if !option.is_silent
         @printf("======================================================================================\n")
         @printf("               Hybrid Differential Dynamic Programming (HDDP) - v0.0.0                \n")
@@ -210,8 +227,6 @@ function solve_hddp(prob, record_policy; kwargs...)
 
     # Initialization
     trace = MVHistory() # Trace of optimization steps
-    option.max_minor_iter isa Integer && option.max_minor_iter >= 0 ||
-        throw(ArgumentError("max_minor_iter must be a nonnegative integer"))
     if uses_throttle(prob.model)
         option.throttle_step in ("projected", :projected, "hddp", :hddp) ||
             throw(ArgumentError("throttle_step must be projected or hddp"))

@@ -26,15 +26,7 @@ function phase_step(a, duration_s)
 end
 
 function transition(a::ShootingPhase{<:TwoBodyProblem}, x, u, duration)
-    step = phase_step(a,duration)
-    p = a.model.params
-    flow = uses_throttle(a.model) ? u[1]*p.max_thrust : sqrt(dot(u,u)+p.dm_eps)
-    # Mass is affine on one physical-time interval. Discard infeasible
-    # trial steps before the ODE encounters the 1/m singularity.
-    if x[7] <= step*flow/(p.isp*p.g0/(p.lsf/p.tsf^2))
-        throw(Dynamics.PropagationError(:nonpositive_mass,0.,step))
-    end
-    return low_thrust_step(a.model,x,u,step)
+    return low_thrust_step(a.model,x,u,phase_step(a,duration))
 end
 
 function stage_total(a::ShootingPhase{<:LinearModel}, x, u)

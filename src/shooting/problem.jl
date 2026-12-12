@@ -55,7 +55,8 @@ struct ShootingPhase{M}
                            duration_s=nothing, optimize_controls::Bool=true)
         direction in (:forward,:backward) || throw(ArgumentError("invalid phase direction"))
         n = size(controls,2)
-        n > 0 && all(isfinite,controls) || throw(ArgumentError("empty or invalid controls"))
+        n > 0 && all(v->v isa Real && !(v isa Bool) && isfinite(Float64(v)),controls) ||
+            throw(ArgumentError("empty or invalid controls"))
         if model isa TwoBodyProblem
             dt = isnothing(duration_s) ? n*model.params.Δt*model.params.tsf : node_value(duration_s)
             lower_value(dt) > 0 || throw(ArgumentError("duration needs a strictly positive lower bound"))
@@ -70,8 +71,6 @@ struct ShootingPhase{M}
                 throw(ArgumentError("invalid linear map or cost"))
             direction == :backward && !issuccess(lu(float.(p.a_mat);check=false)) &&
                 throw(ArgumentError("backward linear dynamics require invertible A"))
-            model isa DoubleIntegrator && !(0 < p.eps < Inf) &&
-                throw(ArgumentError("DoubleIntegrator requires positive smoothing"))
         else
             throw(ArgumentError("shooting supports LQR, DoubleIntegrator and physical-time TwoBodyProblem"))
         end
@@ -79,7 +78,7 @@ struct ShootingPhase{M}
             all(t->0<=t<=1,controls[1,:]) || throw(ArgumentError("invalid throttle"))
         end
         controls_feasible(model,controls,8eps()) || throw(ArgumentError("controls exceed model bounds"))
-        new{typeof(model)}(model,copy(controls),direction,dt,optimize_controls)
+        new{typeof(model)}(model,Matrix{Float64}(controls),direction,dt,optimize_controls)
     end
 end
 ShootingPhase(p::HDDP; kwargs...) = ShootingPhase(p.model,p.u_all_guess;kwargs...)
@@ -180,7 +179,8 @@ end
 
 function boundary_terms(prob, b)
     cost, eq=prob.objective(b),prob.equalities(b)
-    cost isa Real && eq isa AbstractVector && all(x->x isa Real,eq) ||
+    cost isa Real && !(cost isa Bool) && eq isa AbstractVector &&
+        all(x->x isa Real && !(x isa Bool),eq) ||
         throw(ArgumentError("objective must be scalar and equalities a vector"))
     return [cost; eq]
 end

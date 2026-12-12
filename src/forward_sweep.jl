@@ -1,7 +1,7 @@
 using LinearAlgebra
 
 function check_thrust_limit(limit)
-    isfinite(limit) && limit >= 0 || throw(ArgumentError("max_thrust must be finite and nonnegative"))
+    limit isa Real && !(limit isa Bool) && isfinite(limit) && limit >= 0 || throw(ArgumentError("max_thrust must be finite and nonnegative"))
 end
 
 # Custom models may define their own constraints without a thrust bound.
@@ -69,7 +69,8 @@ function forward_sweep_propagate(prob, traj, policy, Δ_trust_region, traj_new, 
             dx = traj_new.x_all[:, k] - traj.x_all[:, k] # Difference between new and old state
             du = (traj_new.u_all[:, k] + policy.β_all[:, :, k] * dx) - traj.u_all[:, k] # Difference between new and old control
 
-            traj_new.u_all[:, k] = traj.u_all[:, k] + option.forward.safe_guard_param * Δ_trust_region / max(option.forward.safe_guard_param * Δ_trust_region, norm(du)) * du # New control
+            saturate!(du, option.forward.safe_guard_param * Δ_trust_region)
+            @views traj_new.u_all[:, k] .= traj.u_all[:, k] .+ du
         end
 
         # A negative throttle creates mass. Keep native commands admissible
