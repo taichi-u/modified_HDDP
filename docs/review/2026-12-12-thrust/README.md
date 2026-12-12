@@ -1,6 +1,6 @@
 # 4変数の低推力モデルと推力履歴
 
-[推力履歴を操作する（HTML）](thrust-viewer.html)　[スライドを読む（全21枚、PDF）](hddp-thrust.pdf)　[Marp原稿](hddp-thrust.md)　[HTML](hddp-thrust.html)　[MSJLの設定手順](../../../data/msjl/README.md)
+[推力履歴を操作する（HTML）](thrust-viewer.html)　[スライドを読む（全22枚、PDF）](hddp-thrust.pdf)　[Marp原稿](hddp-thrust.md)　[HTML](hddp-thrust.html)　[MSJLの設定手順](../../../data/msjl/README.md)
 
 太陽中心の40区間の例で、全区間の初期推力をゼロにして最適化した。**飛行348.79日のうち17区間、合計148.23575日でスロットルがゼロになり、この間の質量減少は0 kgだった。** 終端質量は603.264131 kg。残りの23区間を含め、指令から計算した消費量と状態の質量差のずれは1区間当たり最大約1.74 × 10⁻¹³ kgだった。
 
@@ -121,12 +121,13 @@ julia @j scripts/run-msjl.jl data/msjl/config-native001.toml data/msjl/iniguess0
 julia @j scripts/plot-thrust.jl "$d/results/transfer-native/thrust.csv" figures-new
 ```
 
-検査には次のコマンドを使う。最初の2本は保存済みの図や表を検査する。3本目は同じ推力を2通りの流量で再伝播する。`run-checks.jl` は新しいフォルダーに6例を計算し直し、図も作成する。`native001` と `results-new` には未使用のフォルダー名を指定する。
+検査には次のコマンドを使う。最初の2本は保存済みの図や表を検査する。3本目は同じ推力を2通りの流量で再伝播する。4本目は標準ライブラリだけで4変数解の一次最適性を検算する。`run-checks.jl` は新しいフォルダーに6例を計算し直し、図も作成する。`native001` と `results-new` には未使用のフォルダー名を指定する。
 
 ```powershell
 julia @j "$d/check-outputs.jl" "$d/results"
 julia @j "$d/check-figures.jl" "$d/results"
 julia @j "$d/check-flow.jl" "$d/results"
+julia @j "$d/check-stationarity.jl" "$d/results"
 julia @j scripts/test-windows.jl
 julia @j docs/review/2026-12-12-fixes/compare.jl
 julia @j "$d/run-checks.jl" results-new
@@ -140,10 +141,30 @@ julia @j "$d/run-checks.jl" results-new
 | [CSV・TOMLの検査](check-outputs.jl) | 171件。6例、計22,084区間の時刻、推力3成分と大きさ、質量収支、再開用の指令を照合 |
 | [推力図の検査](check-figures.jl) | 119件。時刻列と単位、ノルム、符号、図39組の出力形式、不正なCSVの拒否を確認 |
 | [推力を固定した再伝播](check-flow.jl) | 77件。一括検査とは別に太陽中心とMSJLの各2例で、消費質量の式と伝播結果を照合 |
+| [一次最適性の独立検算](check-stationarity.jl) | 16件。2例の保存解を読み、刻み幅と複素ステップの大きさを変えて再計算。乗数の符号を逆にした場合も確認 |
 
 [3変数の比較データ](cartesian-46a4447.toml) は4変数導入前の `46a4447` で保存した。3モデルの噴射中と無推力の計6例で、状態の最大絶対差は0、一次微分は6.94 × 10⁻¹⁸、二次微分は2.78 × 10⁻¹⁷だった。検査には共通項目があるため件数は合算しない。
 
 [初回の修正記録](../2026-12-12-fixes/README.md)にある二重積分器の試行回数は、最終確認を除くと元の184回から195回へ増えた。今回の信頼領域の修正後は215回で、再開時は0回だった。目的値は17.71408084869576で、元の値との差は約5.28 × 10⁻¹¹。終端残差は6.84 × 10⁻¹⁶だった。制約付きLQRの入力最大値は元の0.894427から上限の0.8になり、入力列と目的値は解析解と一致した。
+
+### 4変数解の一次最適性を検算する
+
+[検算スクリプト](check-stationarity.jl)はHDDPの感度計算とODEライブラリを呼ばず、保存した4変数の指令と終端乗数から一次最適性の指標を求める。対象は同梱の太陽中心40区間とMSJLの2区間。両例の時間刻み、単位、上限、目的関数の係数はスクリプト内に指定した。
+
+探索変数を $z_k=(\tau_k,\tau_k\mathbf d_k)$、ラグランジアンを $L=J+\lambda^\top\psi$ とする。1変数ずつ虚数方向に微小量を加えて固定刻みRK4で再伝播し、勾配を求める。虚部を保つため、位置の大きさは $\sqrt{x^2+y^2+z^2}$ として計算する。各区間の勾配を $g_k=(a_k,\mathbf b_k)$ とすると、許容入力内での一次近似の改善幅は次のようになる。
+
+$$
+\frac{\partial L}{\partial z_j}\simeq\frac{\operatorname{Im}L(z+i h e_j)}{h},
+\qquad
+G=\sum_k\bigl[g_k^\top z_k-\min(0,a_k-\|\mathbf b_k\|)\bigr].
+$$
+
+| 4変数解 | ソルバーの記録 $G$ | 複素ステップ法 | 乗数の符号を逆にした場合 |
+| --- | ---: | ---: | ---: |
+| 太陽中心 40区間 | 7.351 × 10⁻¹¹ | 7.245 × 10⁻¹¹ | 45.13 |
+| MSJL 2区間 | 8.985 × 10⁻¹⁸ | 8.929 × 10⁻¹⁸ | 2.781 × 10⁻⁷ |
+
+表は $h=10^{-20}$ で、各区間の分割数は太陽中心が256、MSJLが16。分割数を半分にしたときの勾配の最大成分差はそれぞれ約1.18 × 10⁻¹¹、2.96 × 10⁻²¹だった。$h=10^{-16}$ に変えた結果とも照合した。両例で元の乗数を使うと許容値10⁻¹⁰を下回り、符号を逆にすると上回る。これは一次の条件に対する検査であり、大域最適性を保証しない。
 
 ### 図とCSVの照合
 
