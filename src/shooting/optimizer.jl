@@ -105,10 +105,7 @@ function shooting_dual(prob,layout,y,v,K,b,scale=nothing)
     return dot(s,z)-dot(z,z)/2+dot(b,y)-penalty, z, K*z-b, M
 end
 
-function shoot_step(prob,layout,y,r,G,g,λ,weight)
-    # Constant rows carry no search direction. Leave them in the nonlinear
-    # residual, including infeasible rows, but never scale them by 1/eps().
-    active=findall(row->norm(row)>eps(Float64),eachrow(G))
+function shoot_step(prob,layout,y,r,G,g,λ,weight,γ,active)
     v=y-g/weight
     # Treat the nonlinear control cost exactly inside the dual. Remove
     # only those gradient entries already accounted for by that cost.
@@ -127,18 +124,18 @@ function shoot_step(prob,layout,y,r,G,g,λ,weight)
         dual=let scale=prox_scale
             (u,d,K,b)->shooting_dual(prob,layout,u,d,K,b,scale)
         end
-        A,e=G[active,:],r[active]
-        trial,w,err=project_terminal(v,A,y,e,λ[active]./weight,dual; extended=true)
+        A,e,scale=G[active,:],r[active],γ[active]
+        trial,w,err=project_terminal(v,A,y,e,λ[active]./weight,dual; extended=true, scale)
         multiplier[active] .= weight .* w
         # When a full correction is incompatible with the control bounds,
         # seek a partial feasibility step without the objective gradient.
         if err > 1e-7
-            normal=norm.(eachrow(A))
-            best=norm((e+A*(trial-y))./normal)
+            best=norm((e+A*(trial-y)).*scale)
             feasible_dual=(u,d,K,b)->shooting_dual(prob,layout,u,d,K,b)
             for ratio in (1.,.5,.25,.125,.0625)
-                d,w,err=project_terminal(y,A,y,ratio*e,zeros(length(active)),feasible_dual; extended=true)
-                loss=norm((e+A*(d-y))./normal)
+                d,w,err=project_terminal(y,A,y,ratio*e,zeros(length(active)),
+                                         feasible_dual; extended=true, scale)
+                loss=norm((e+A*(d-y)).*scale)
                 if loss < best
                     best,trial=loss,d
                     multiplier[active] .= weight .* w
@@ -253,14 +250,21 @@ function solve(prob::MultiPhaseProblem; max_minor_iter::Integer=200, tol_feasibl
             end
         end
         use_secant && ((old_y,old_g)=(y,g))
-        γ=1 ./ max.(1e-9,norm.(eachrow(G)))
+        # A matching row can be stationary at an apsis. Dividing its ODE
+        # roundoff by a vanishing derivative swamps the other equations.
+        # Use the same weights for the projection, restoration and merit.
+        # The floor limits amplified roundoff to O(eps()^(2/3)). Only
+        # constant rows leave the subproblem. All rows still count in r.
+        row_norm=norm.(eachrow(G))
+        active=findall(!iszero,row_norm)
+        γ=1 ./ max.(cbrt(eps()),row_norm)
         accepted=false
         gap=Inf
         alpha=0.
         # Increase the proximal weight if the tangent subproblem or the
         # nonlinear merit test rejects the first proposed step.
         for retry in 0:5
-            dy,μ=shoot_step(prob,layout,y,z.residual,G,g,λ,weight)
+            dy,μ=shoot_step(prob,layout,y,z.residual,G,g,λ,weight,γ,active)
             gap=stationarity(prob,layout,y,G,g,μ)
             r=norm(z.residual,Inf)
             if r <= tol_feasible && gap <= tol_optimal

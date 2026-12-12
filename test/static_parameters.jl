@@ -34,6 +34,25 @@
     @test z.parameters.q ≈ 2. atol=1e-9
     @test z.phases[1].policy.outcome == :fixed
     @test iszero(z.phases[1].u_all)
+    @testset "A stationary row cannot amplify integration noise" begin
+        q0=StaticParameter(:q,.02;lower=-1.,upper=1.,scale=1.)
+        # The second Jacobian row 2q vanishes at the solution of q=0.
+        # Offsets of either sign model roundoff in a propagated state.
+        for offset in (0.,3e-15,-3e-15)
+            f=MultiPhaseProblem([fixed],zeros(2,2);parameters=[q0],
+                equalities=b->[b.p.q,b.p.q^2+offset])
+            st,t,z=solve(f;is_silent=true,tol_feasible=1e-10,tol_optimal=1e-9)
+            @test st==:solved
+            @test abs(z.parameters.q) <= 1e-10
+            @test norm(z.residual,Inf) <= 1e-10
+            @test last(t,:stationarity_gap)[2] <= 1e-9
+        end
+        f=MultiPhaseProblem([fixed],zeros(2,2);parameters=[q0],
+            equalities=b->[b.p.q,b.p.q^2+3e-7])
+        st,t,z=solve(f;is_silent=true,tol_feasible=1e-10,max_minor_iter=18)
+        @test st != :solved
+        @test norm(z.residual,Inf) >= 3e-7
+    end
     for bad in (() -> StaticParameter(:a,1.;lower=2.),
                 () -> StaticParameter(:a,0.;scale=0.),
                 () -> StaticParameter(:a,Inf),

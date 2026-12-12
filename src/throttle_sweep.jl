@@ -57,8 +57,8 @@ function thrust_dual(y, v, K, b)
     return dot(s,z) - dot(z,z)/2 + dot(b,y), z, K*z-b, M
 end
 
-function project_terminal(v, G, z0, r, λ0, dual=thrust_dual; extended=false)
-    scale = 1 ./ max.(eps(), norm.(eachrow(G)))
+function project_terminal(v, G, z0, r, λ0, dual=thrust_dual; extended=false,
+                          scale=1 ./ max.(eps(),norm.(eachrow(G))))
     K = scale .* G
     b = K*z0 - scale .* r
     y = λ0 ./ scale
