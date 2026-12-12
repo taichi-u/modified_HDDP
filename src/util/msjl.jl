@@ -248,7 +248,7 @@ function msjl_updated_guess(c, z)
     return result
 end
 
-function msjl_diagnostics(c, status, trace, z)
+function msjl_diagnostics(c, status, trace, z, history=thrust_history(c.problem.model,z))
     model = c.problem.model
     out = deepcopy(c.extra)
     out["lagrange_multiplier"] = msjl_vector(z.λ, 6, "lagrange_multiplier")
@@ -256,7 +256,6 @@ function msjl_diagnostics(c, status, trace, z)
     r = phase_constraint_func(model, z.x_all[:, end], z.p)
     native = uses_throttle(model)
     out["control_formulation"] = model.params.control_formulation
-    history = thrust_history(model, z)
     magnitudes = history.magnitude_N
     h = history.flow_equivalent_N
     used = history.mass_used_kg
@@ -322,12 +321,13 @@ The status refers to the selected arc only, not to the full MSJL mission.
 function save_msjl_result(c, status, trace, z::Trajectory, directory)
     lowercase(c.filename) in ("hddp-result.toml", "thrust.csv") && throw(ArgumentError("reserved guess filename"))
     guess = msjl_updated_guess(c, z)
-    supplement = msjl_diagnostics(c, status, trace, z)
+    history = thrust_history(c.problem.model,z)
+    supplement = msjl_diagnostics(c, status, trace, z, history)
     files = (; guess=joinpath(directory, c.filename), supplement=joinpath(directory, "hddp-result.toml"))
     texts = [sprint(io -> TOML.print(io, d; sorted=true)) for d in (guess, supplement)]
     mkdir(directory)
     write(files.guess, texts[1])
     write(files.supplement, texts[2])
-    save_thrust_history(c.problem.model, z, joinpath(directory, "thrust.csv"))
+    write_thrust_history(history, joinpath(directory, "thrust.csv"))
     return files
 end

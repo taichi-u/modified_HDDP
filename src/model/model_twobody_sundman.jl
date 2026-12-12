@@ -68,11 +68,7 @@ Phase Cost Function of Two Body Problem with Sundman Transformation
 - `ϕ`: Phase cost values.
 """
 function phase_cost_func(model::TwoBodySundman, xf, p)
-    ψ = [norm(xf[1:3])^2 - model.params.xf_target[1]^2,
-        norm(xf[4:6])^2 - model.params.xf_target[2]^2,
-        dot(xf[1:3], xf[4:6]),
-        xf[3],
-        xf[6]]
+    ψ = phase_constraint_func(model, xf, p)
     ϕ = -model.params.cmf * xf[7] + ψ' * diagm(model.params.cxf) * ψ
     return ϕ
 end
@@ -89,33 +85,15 @@ Derivatives of Phase Cost Function of Two Body Problem with Sundman Transformati
 - `dϕ`: Derivatives of phase cost (For output).
 """
 function phase_cost_func_diff(model::TwoBodySundman, xf, p, dϕ)
-    ψ = [norm(xf[1:3])^2 - model.params.xf_target[1]^2,
-        norm(xf[4:6])^2 - model.params.xf_target[2]^2,
-        dot(xf[1:3], xf[4:6]),
-        xf[3],
-        xf[6]]
-
-    # First Order Derivatives
-    dψ_dx = zeros(model.num_phase_constraints, 6)
-    dψ_dx[1, 1:3] = 2.0 * xf[1:3]
-    dψ_dx[2, 4:6] = 2.0 * xf[4:6]
-    dψ_dx[3, 1:3] = xf[4:6]
-    dψ_dx[3, 4:6] = xf[1:3]
-    dψ_dx[4, 3] = 1.0
-    dψ_dx[5, 6] = 1.0
-    # Second Order Derivatives
-    dψ_dxx = zeros(3, 6, 6)
-    dψ_dxx[1, 1:3, 1:3] = 2.0 * Matrix{Float64}(I, 3, 3)
-    dψ_dxx[2, 4:6, 4:6] = 2.0 * Matrix{Float64}(I, 3, 3)
-    dψ_dxx[3, 1:3, 4:6] = Matrix{Float64}(I, 3, 3)
-    dψ_dxx[3, 4:6, 1:3] = Matrix{Float64}(I, 3, 3)
-
-    # Calculate Derivatives of the Phase Cost
-    dϕ.dx .= 0.0
-    dϕ.dxx .= 0.0
-    dϕ.dx[1:6] = 2.0 * ψ' * diagm(model.params.cxf) * dψ_dx
+    ψ = phase_constraint_func(model, xf, p)
+    dψ = phase_constraint_func_diff(model, xf, p, Diffψx(model.num_phase_constraints,7))
+    weighted = 2 .* model.params.cxf .* ψ
+    dϕ.dx .= dψ.dx' * weighted
     dϕ.dx[7] = -model.params.cmf
-    dϕ.dxx[1:6, 1:6] = 2.0 * dψ_dx' * diagm(model.params.cxf) * dψ_dx + 2.0 * ψ[1] * model.params.cxf[1] * dψ_dxx[1, :, :] + 2.0 * ψ[2] * model.params.cxf[2] * dψ_dxx[2, :, :] + 2.0 * ψ[3] * model.params.cxf[3] * dψ_dxx[3, :, :]
+    dϕ.dxx .= 2 .* (dψ.dx' * Diagonal(model.params.cxf) * dψ.dx)
+    for k in eachindex(ψ)
+        @views dϕ.dxx .+= weighted[k] .* dψ.dxx[k,:,:]
+    end
     return dϕ
 end
 

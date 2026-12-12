@@ -169,10 +169,8 @@ Derivatives of Dynamics Function of Linear-Quadratic Regulator Problem
 """
 function dynamics_func_diff(model::LQR, x_all, u_all, t_all, p, df)
 
-    n_stage = size(u_all, 2)
-
-    df.dx[:, :, :] = repeat(model.params.a_mat, outer=(1, 1, n_stage))
-    df.du[:, :, :] = repeat(model.params.b_mat, outer=(1, 1, n_stage))
+    df.dx .= model.params.a_mat
+    df.du .= model.params.b_mat
     df.dp .= 0.0
     df.dxx .= 0.0
     df.duu .= 0.0

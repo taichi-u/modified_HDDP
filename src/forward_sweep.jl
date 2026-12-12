@@ -21,6 +21,8 @@ function saturate!(u, limit)
     return u
 end
 
+stage_value(model, x, u, k, p) = stage_cost_func(model, x[:,k], u[:,k], NaN, p)[1]
+
 """
 Forward Sweep Propagation (without Computaion of Derivatives)
 
@@ -58,8 +60,6 @@ Forward Sweep Propagation (without Computaion of Derivatives)
     - `ψ_constr`: Updated phase constraint.
 """
 function forward_sweep_propagate(prob, traj, policy, Δ_trust_region, traj_new, costs, option) # Without reference trajectory
-    # println("Forward Sweep Called!!")
-    traj_new.x_all .= 0.0
     traj_new.x_all[:, 1] = prob.x0
 
     for k = 1:prob.n_stage
@@ -78,7 +78,7 @@ function forward_sweep_propagate(prob, traj, policy, Δ_trust_region, traj_new, 
 
         # Propagate Trajectories
         traj_new.x_all[:, k+1] = dynamics_func(prob.model, traj_new.x_all[:, k], traj_new.u_all[:, k], NaN, traj.p)
-        costs.l_cost_all[k] = stage_cost_func(prob.model, traj_new.x_all[:, k], traj_new.u_all[:, k], NaN, traj.p)[1]
+        costs.l_cost_all[k] = stage_value(prob.model, traj_new.x_all, traj_new.u_all, k, traj.p)
     end
     costs.ϕ_cost = phase_cost_func(prob.model, traj_new.x_all[:, end], traj.p)
     costs.ψ_constr = phase_constraint_func(prob.model, traj_new.x_all[:, end], traj.p)

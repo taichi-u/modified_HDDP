@@ -1,0 +1,32 @@
+# Check the recorded benchmark pair, independent of Julia package compilation.
+using Test, TOML, LinearAlgebra
+
+function compare_memory(dir=joinpath(@__DIR__,"results","memory"))
+    readcase(file) = TOML.parsefile(joinpath(dir, file*".toml"))
+    before, after = readcase("before"), readcase("after")
+    @testset "Value parity and median cumulative allocations" begin
+        @test keys(before) == keys(after)
+        @test length(before) == 11
+        for key in sort(collect(keys(before)))
+            a, b = before[key], after[key]
+            @test a["value"] ≈ b["value"] rtol=1e-12 atol=1e-13
+            @test b["allocated_bytes"] < a["allocated_bytes"]
+            println(key,"   max abs diff=",norm(a["value"]-b["value"],Inf),
+                "   allocation ratio=",b["allocated_bytes"]/a["allocated_bytes"])
+        end
+    end
+    @testset "Windows x64 private commit after repeated OSQP calls" begin
+        a, b = readcase("native-before-long"), readcase("native-after-long")
+        @test a["qp_solves"] == b["qp_solves"] == 24960
+        @test a["checksum"] ≈ b["checksum"] rtol=1e-12
+        for m in (a,b)
+            @test m["private_0"] > 0
+            @test m["private_delta"] == m["private_4"] - m["private_0"]
+        end
+        @test b["private_delta"] < a["private_delta"]
+    end
+end
+
+if abspath(PROGRAM_FILE) == @__FILE__
+    isempty(ARGS) ? compare_memory() : compare_memory(only(ARGS))
+end

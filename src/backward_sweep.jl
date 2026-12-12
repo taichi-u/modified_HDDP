@@ -34,12 +34,26 @@ function constrained_boundary(H, g, A, rhs, Δ, options)
     return normal + Z * step, K, (I - K * H) * lift
 end
 
+# OSQP 0.8 setup! replaces the workspace pointer. Give each setup its own
+# lifetime. Copy the active rows before releasing the native workspace, also
+# on failure. Calling clean! directly would leave a second finalizer installed.
+function active_rows(P, q, A, ub, verbose)
+    model = OSQP.Model()
+    try
+        OSQP.setup!(model; P, q, A, u=ub, verbose)
+        result = OSQP.solve!(model)
+        return result.info.status, result.y .> 0.0
+    finally
+        finalize(model)
+    end
+end
+
 """
 Backward Sweep Calculation of HDDP
 
 # Arguments
 - `prob`: HDDP problem definition.
-- `model_quadprog`: OSQP model for quadratic programming.
+- The second argument is retained for callers of the former internal API.
 - `traj`: Trajectory data includes:
     - `x_all`: All state vectors along trajectory.
     - `u_all`: All control vectors along trajectory.
@@ -71,7 +85,7 @@ Backward Sweep Calculation of HDDP
     - `γ_all`: All linear closed loop control policy along trajectory.
 - `Δλ`: Lagrange multiplier update.
 """
-function backward_sweep(prob, model_quadprog, traj, Δx_all, diffs, Δ_trust_region, expected_reduction, dv, policy, Δλ, option)
+function backward_sweep(prob, _, traj, Δx_all, diffs, Δ_trust_region, expected_reduction, dv, policy, Δλ, option)
     # Initialization
     status = :backward_success
     expected_reduction .= 0.0
@@ -130,17 +144,12 @@ function backward_sweep(prob, model_quadprog, traj, Δx_all, diffs, Δ_trust_reg
         qp_qvec = qu
         qp_amat = sparse(diffs.dg.du[:, :, k] .+ option.backward.near_zero_s)
         qp_ub = -g[:, k]
-        OSQP.setup!(model_quadprog; P=qp_pmat, q=qp_qvec, A=qp_amat, u=qp_ub, verbose=!option.backward.is_silent_quadprog)
-        results = OSQP.solve!(model_quadprog)
-
-        if results.info.status != :Solved
-            status = :backward_failure
-            @warn "OSQP solver failed to solve QP problem at k = " * string(k) * " with status :" * string(results.info.status)
-            return status, expected_reduction, dv, policy, Δλ
+        qp_status, ind = active_rows(qp_pmat, qp_qvec, qp_amat, qp_ub,
+                                     !option.backward.is_silent_quadprog)
+        if qp_status != :Solved
+            @warn "OSQP failed at stage $k" qp_status
+            return :backward_failure, expected_reduction, dv, policy, Δλ
         end
-
-        # Identification of Active Constraints
-        ind = results.y .> 0.0
         singular = minimum(s2) <= option.trust_region.ϵ_svd
         if singular
             A = diffs.dg.du[:, :, k]

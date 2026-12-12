@@ -36,16 +36,6 @@ include("throttle_sweep.jl")
 initial_controls(model, x0, controls, λ) = controls
 
 """
-Initialization function of the HybridDifferentialDynamicProgramming module, 
-    which is called immediately after the module is loaded (e.g., by import, 
-    using, or require) at runtime for the first time (i.e., __init__ is only 
-    called once, and only after all statements in the module have been executed).
-"""
-function __init__()
-    # Initialization
-end
-
-"""
 # Hybrid Differential Dynamic Programming
 
 # Arguments
@@ -124,14 +114,11 @@ Solve Hybrid Differential Dynamic Programming (HDDP) problem.
 - `prob`: HDDP definition
 
 # Keyword Arguments
-- `max_major_iter`: maximum major iterations (default value is 300)
 - `throttle_step`: `"projected"` for a cone-constrained first-order sweep in
   four-control models, or `"hddp"` for the quadratic HDDP policy.
 - `max_minor_iter`: maximum minor iterations (default value is 300)
 - `tol_optimal` : Tolerance of optimality (default value is 1.0e-10)
 - `tol_feasible` : Tolerance of feasibility (default value is 1.0e-10)
-- `reltol`: Relative Tolerance (default value is 1.0e-10)
-- `abstol`: Absolute Tolerance (default value is 1.0e-10)
 - `is_silent`: Silent mode (default value is false)
 - `trust_region.Δ_ini` : Initial value of trust region radius (default value is 1.0e-1)
 - `trust_region.Δ_max` : Maximum value of trust region radius (default value is 1.0e+1)
@@ -157,7 +144,7 @@ Solve Hybrid Differential Dynamic Programming (HDDP) problem.
   `:nonfinite_model` if the projected sweep finds nonfinite data
 - `trace`: `:phase_constraint` is the infinity norm, `:update` marks accepted steps,
   and `:state_step` records the Frobenius norm of each accepted state change.
-- `Trajectory`: HDDP results includings
+- `Trajectory`: HDDP results including
     - `x_all`: State trajectory
     - `u_all`: Control on trajectory
     - `λ`: Lagrange multiplier
@@ -169,13 +156,10 @@ function solve(prob::HDDP; kwargs...)
     # Merge keyword argments
     defaults = (;
         throttle_step="projected",
-        max_major_iter=300, # maximum major iterations
         max_minor_iter=300, # maximum minor iterations
         tol_optimal=1.0e-10, # Tolerance of optimality
         tol_feasible=1.0e-10, # Tolerance of feasibility
         is_silent=false, # Silent mode
-        # reltol=1.0e-10, # Relative Tolerance
-        # abstol=1.0e-10, # Absolute Tolerance
         trust_region=(;
             Δ_ini=1.0e-1, # Initial value of trust region radius
             Δ_max=1.0e+1, # Maximum value of trust region radius
@@ -245,6 +229,11 @@ function solve(prob::HDDP; kwargs...)
             throw(ArgumentError("throttle_step must be projected or hddp"))
     end
 
+    if option.max_minor_iter == 0
+        forward_sweep_propagate(prob, traj, nothing, option.trust_region.Δ_ini, traj_new, costs, option)
+        return :max_minor_iter, trace, traj_new
+    end
+
     Δx_all = zeros(prob.nₓ, prob.n_stage + 1) # Change in state trajectory
     Δλ = zeros(prob.n_λ) # Change in Lagrange multiplier
     policy = ControlPolicy(
@@ -266,8 +255,6 @@ function solve(prob::HDDP; kwargs...)
     is_updated = true # Update flag
     hddp_status = :initial # HDDP initial status
     Δ_trust_region = option.trust_region.Δ_ini # Trust region radius
-
-    model_quadprog = OSQP.Model() # Quadratic Programming Model
 
     # Step 0: Forward sweep propagate trajectory
     traj_new, costs = forward_sweep_propagate(prob, traj, policy, Δ_trust_region, traj_new, costs, option)
@@ -295,7 +282,7 @@ function solve(prob::HDDP; kwargs...)
         end
 
         # Step 2: Backward sweep = Compute optimal control law and cost-to-go function
-        hddp_status, expected_reduction, dv, policy, Δλ = backward_sweep(prob, model_quadprog, traj, Δx_all, diffs, Δ_trust_region, expected_reduction, dv, policy, Δλ, option)
+        hddp_status, expected_reduction, dv, policy, Δλ = backward_sweep(prob, nothing, traj, Δx_all, diffs, Δ_trust_region, expected_reduction, dv, policy, Δλ, option)
 
         # Step 3: Convergence test
         ΔJ_expected = sum(expected_reduction[1, :] + expected_reduction[2, :])

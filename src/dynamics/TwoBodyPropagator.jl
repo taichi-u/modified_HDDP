@@ -34,6 +34,8 @@ end
 # At the origin this is safe only without Cartesian variational equations.
 function propagation_parameters(x0, defaults, kwargs)
     p = merge(defaults, kwargs)
+    p.μ isa Real && !(p.μ isa Bool) && isfinite(p.μ) && p.μ >= 0 ||
+        throw(ArgumentError("μ must be finite and nonnegative"))
     allow_zero = !p.need_stm || (length(x0) == 10 && !iszero(norm(x0[8:10])))
     form, leak = thrust_parameters(p.control_formulation, p.max_thrust, p.eps_mass_leak,
                                    p.g0, p.isp; allow_zero)
@@ -76,20 +78,25 @@ end
 
 # Force for the acceleration and force-equivalent propellant flow. A slack
 # direction reduces acceleration but does not reduce the commanded throttle.
+flow_force(u, p) = p.control_formulation == RELAXED ? p.max_thrust*u[1] :
+    sqrt(dot(u,u) + p.eps_mass_leak)
+
 function thrust_and_flow(u, p)
-    if p.control_formulation == RELAXED
-        h = p.max_thrust * u[1]
-        return h .* u[2:4], h
-    end
-    return u, sqrt(dot(u, u) + p.eps_mass_leak)
+    h = flow_force(u, p)
+    return p.control_formulation == RELAXED ? h .* u[2:4] : u, h
 end
 
 function eom_tbp!(dy, y, p, t)
     dy .= 0
-    r = y[1:3]
-    F, h = thrust_and_flow(y[8:end], p)
-    dy[1:3] = y[4:6]
-    dy[4:6] = -p.μ .* r ./ norm(r)^3 .+ F ./ y[7]
+    r = view(y,1:3)
+    R = norm(r)
+    native = p.control_formulation == RELAXED
+    h = flow_force(view(y,8:length(y)), p)
+    for i in 1:3
+        dy[i] = y[i+3]
+        force = native ? h*y[8+i] : y[7+i]
+        dy[i+3] = -p.μ*r[i]/R^3 + force/y[7]
+    end
     dy[7] = -h / (p.g0 * p.isp)
     return nothing
 end
@@ -145,8 +152,8 @@ end
 function variations!(dy, y, A, B)
     n = size(A, 1)
     split = n + n^2
-    Φ = reshape(y[n+1:split], n, n)
-    Ψ = reshape(y[split+1:end], n, n, n)
+    Φ = reshape(view(y,n+1:split), n, n)
+    Ψ = reshape(view(y,split+1:length(y)), n, n, n)
     dΦ = A * Φ
     @tensor dΨ[p,q,r] := Φ[j,r] * B[p,i,j] * Φ[i,q] + A[p,i] * Ψ[i,q,r]
     dy[n+1:split] .= vec(dΦ)

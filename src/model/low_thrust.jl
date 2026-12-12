@@ -2,6 +2,9 @@
 # physical thrust bound. Never project a four-control column onto a force ball.
 const LowThrustModel = Union{TwoBodyProblem,TwoBodySundman,DestinySpiral}
 
+stage_value(::Union{TwoBodyProblem,TwoBodySundman}, x, u, k, p) = 0.0
+stage_value(m::DestinySpiral, x, u, k, p) = spiral_barrier(m.params, view(x,:,k))
+
 uses_throttle(model) = false
 uses_throttle(model::LowThrustModel) = model.params.control_formulation == Dynamics.RELAXED
 
@@ -115,26 +118,46 @@ function make_propagator(model::LowThrustModel, y, need_stm)
              eps_mass_leak=p.dm_eps, need_stm)
 end
 
-"""Propagate one low-thrust stage, with controls held fixed for the whole step."""
+# A batch is evaluated column by column. A trajectory may include its
+# terminal node. A vector call is always a single autonomous stage.
+function check_stages(x, u)
+    n = size(u,2)
+    size(x,1) == 7 && size(x,2) in (n, n+1) && n > 0 ||
+        throw(DimensionMismatch("expected N or N+1 seven-state columns for N controls"))
+    return n
+end
+
+function low_thrust_step(model, x, u)
+    _, state = propagate(make_propagator(model, [x; u], false);
+                         save_everystep=false, save_start=false)
+    return state[1:7,end]
+end
+
+"""Evaluate a vector pair or a batch of independent low-thrust steps."""
 function dynamics_func(model::LowThrustModel, x, u, t, p)
     check_control_size(model, u)
-    y = [x[:,1]; u[:,1]]
-    _, state = propagate(make_propagator(model, y, false))
-    return state[1:7,end]
+    n = check_stages(x, u)
+    if x isa AbstractVector || u isa AbstractVector
+        size(x,2) == n == 1 || throw(DimensionMismatch("expected one vector pair"))
+        return low_thrust_step(model, view(x,:,1), view(u,:,1))
+    end
+    return reduce(hcat, [low_thrust_step(model, view(x,:,j), view(u,:,j)) for j in 1:n])
 end
 
 """Calculate both orders of state, control, and mixed sensitivities per stage."""
 function dynamics_func_diff(model::LowThrustModel, x, u, t, p, df)
     check_control_size(model, u)
+    check_stages(x, u)
     controls = 8:7+size(u,1)
     Threads.@threads for k in axes(u,2)
-        y = [x[:,k]; u[:,k]]
-        _, _, Φ, Ψ = propagate(make_propagator(model, y, true))
-        df.dx[:,:,k] = Φ[1:7,1:7,end]
-        df.du[:,:,k] = Φ[1:7,controls,end]
-        df.dxx[:,:,:,k] = Ψ[1:7,1:7,1:7,end]
-        df.dxu[:,:,:,k] = Ψ[1:7,1:7,controls,end]
-        df.duu[:,:,:,k] = Ψ[1:7,controls,controls,end]
+        y = [view(x,:,k); view(u,:,k)]
+        _, _, Φ, Ψ = propagate(make_propagator(model, y, true);
+                               save_everystep=false, save_start=false)
+        @views df.dx[:,:,k] .= Φ[1:7,1:7,end]
+        @views df.du[:,:,k] .= Φ[1:7,controls,end]
+        @views df.dxx[:,:,:,k] .= Ψ[1:7,1:7,1:7,end]
+        @views df.dxu[:,:,:,k] .= Ψ[1:7,1:7,controls,end]
+        @views df.duu[:,:,:,k] .= Ψ[1:7,controls,controls,end]
     end
     df.dp .= 0
     df.dpp .= 0

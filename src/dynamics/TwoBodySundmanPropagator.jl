@@ -11,14 +11,16 @@ struct TwoBodySundmanPropagator{K}
     kwargs::K
 
     function TwoBodySundmanPropagator(x0, νspan; kwargs...)
-        levi_civita = zeros(3,3,3)
-        levi_civita[1,2,3] = levi_civita[2,3,1] = levi_civita[3,1,2] = 1.0
-        levi_civita[1,3,2] = levi_civita[3,2,1] = levi_civita[2,1,3] = -1.0
-        n = length(x0)
         defaults = (; μ=398600.4354360959, g0=9.8e-3, isp=3000.0, need_stm=true,
-            control_formulation=CARTESIAN, max_thrust=nothing, eps_mass_leak=1e-6,
-            dη_dy=zeros(n), d2η_dy2=zeros(n,n), ϵ=levi_civita)
+            control_formulation=CARTESIAN, max_thrust=nothing, eps_mass_leak=1e-6)
         p = propagation_parameters(x0, defaults, kwargs)
+        if p.need_stm
+            n = length(x0)
+            levi = zeros(3,3,3)
+            levi[1,2,3] = levi[2,3,1] = levi[3,1,2] = 1.0
+            levi[1,3,2] = levi[3,2,1] = levi[2,1,3] = -1.0
+            p = merge(p, (; dη_dy=zeros(n), d2η_dy2=zeros(n,n), ϵ=levi))
+        end
         iszero(norm(cross(x0[1:3], x0[4:6]))) &&
             throw(ArgumentError("Sundman transformation requires nonzero angular momentum"))
         new{typeof(p)}(x0, νspan, p)
@@ -27,7 +29,7 @@ end
 
 function eom_tbp_sundman!(dy, y, p, ν)
     eom_tbp!(dy, y, p, ν)
-    r, v = y[1:3], y[4:6]
+    r, v = view(y,1:3), view(y,4:6)
     dy .*= norm(r)^2 / norm(cross(r,v))
     return nothing
 end
@@ -36,7 +38,7 @@ function eom_tbp_with_stm_sundman!(dy, y, params, ν)
     n = size(params.df_dy, 1)
     dydt = view(dy, 1:n)
     A, B = time_partials!(dydt, y, params)
-    r, v = y[1:3], y[4:6]
+    r, v = view(y,1:3), view(y,4:6)
     η = norm(r)^2 / norm(cross(r,v))
     dη, d2η = η_diffs!(r, v, params.δ, params.ϵ, params.dη_dy, params.d2η_dy2)
     # Product rule for the Sundman-transformed RHS η(y) f(y).

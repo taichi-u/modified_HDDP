@@ -2,36 +2,57 @@
 # convex set C = {(τ,w) : ‖w‖ ≤ τ ≤ 1}, w = τd, *only* for the search step.
 # Propagation, results and MSJL restarts retain [τ,d]. Each projection also
 # returns a member of the generalized Jacobian for the multiplier iteration.
-function project_thrust_cone(s)
-    t, v = s[1], s[2:4]
+function project_thrust_cone!(w, D, s)
+    t, v = s[1], view(s,2:4)
     r = norm(v)
-    D = zeros(4,4)
+    fill!(D, 0.)
     if r <= min(t, 1)
-        D[diagind(D)] .= 1
+        w[1] = min(1,t)
         D[1,1] = t <= 1
-        return [min(1,t); v], D
+        for i in 2:4
+            w[i] = s[i]
+            D[i,i] = 1
+        end
+    else
+        a = clamp((r+t)/2, 0, 1)
+        if iszero(a)
+            fill!(w, 0.)
+            return w, D
+        end
+        w[1] = a
+        D[1,1] = a < 1 ? .5 : 0.
+        for i in 2:4
+            d = s[i]/r
+            w[i] = a*d
+            D[i,1] = D[1,i] = D[1,1]*d
+            for j in 2:4
+                product = d*(s[j]/r)
+                D[i,j] = D[1,1]*product + (a/r)*((i==j)-product)
+            end
+        end
     end
-    a = clamp((r+t)/2, 0, 1)
-    iszero(a) && return zeros(4), D
-    d = v/r
-    e = [1; d]
-    a < 1 && (D = (e*e') ./ 2)
-    D[2:4,2:4] .+= (a/r) .* (I - d*d')
-    return a .* e, D
+    return w, D
 end
+
+project_thrust_cone(s) = project_thrust_cone!(zeros(4), zeros(4,4), s)
 
 # Minimize ½‖z-v‖² over C at each stage subject to Kz=b (linearized terminal
 # equalities). The negative dual has gradient b-Kz and Hessian K DΠ_C K'.
+# Reuse the local derivative and products instead of allocating per stage.
 function thrust_dual(y, v, K, b)
     s = v - K'*y
     z = similar(s)
     M = zeros(length(y),length(y))
+    D = zeros(4,4)
+    work = Matrix{Float64}(undef,length(y),4)
+    block = similar(M)
     for k in 1:4:length(s)
         j = k:k+3
-        w, D = project_thrust_cone(view(s,j))
-        z[j] = w
+        project_thrust_cone!(view(z,j), D, view(s,j))
         B = view(K,:,j)
-        M .+= B * D * B'
+        mul!(work, B, D)
+        mul!(block, work, B')
+        M .+= block
     end
     return dot(s,z) - dot(z,z)/2 + dot(b,y), z, K*z-b, M
 end
@@ -135,15 +156,18 @@ function thrust_adjoint(model, traj, diffs)
     Threads.@threads for k in axes(q,2)
         J[:,:,k] = thrust_jacobian(model, x[:,k], q[:,k])
     end
-    stage_cost_func_diff(model, x, q, NaN, p, diffs.dl)
     phase_cost_func_diff(model, x[:,end], p, diffs.dϕ)
     phase_constraint_func_diff(model, x[:,end], p, diffs.dψ)
     R = vcat(diffs.dψ.dx, diffs.dϕ.dx')
-    G = zeros(size(R,1), length(q))
+    G = Matrix{Float64}(undef, size(R,1), length(q))
+    temp = similar(R)
     for k in reverse(axes(q,2))
-        G[:,4k-3:4k] = R*view(J,:,8:11,k)
-        R = R*view(J,:,1:7,k)
-        R[end,:] .+= diffs.dl.dx[:,k]
+        mul!(view(G,:,4k-3:4k), R, view(J,:,8:11,k))
+        mul!(temp, R, view(J,:,1:7,k))
+        R, temp = temp, R
+        if model isa DestinySpiral
+            add_barrier_gradient!(view(R,size(R,1),1:3), model.params, view(x,:,k))
+        end
     end
     return G[1:end-1,:], G[end,:]
 end
@@ -155,7 +179,11 @@ function native_step!(u, z, previous)
         u[1,k] = t
         w = view(m,2:4,k)
         # Retain the direction at a coast for an exact native restart.
-        u[2:4,k] = iszero(t) ? previous[2:4,k] : w/max(t,norm(w))
+        if iszero(t)
+            @views u[2:4,k] .= previous[2:4,k]
+        else
+            @views u[2:4,k] .= w ./ max(t,norm(w))
+        end
     end
     return u
 end
@@ -164,7 +192,7 @@ end
 # max_{s in C} ∇L⋅(z-s), since min_C (aτ+b'w) = min(0, a-‖b‖).
 function thrust_gap(z, gradient)
     return sum(enumerate(eachcol(reshape(gradient, 4, :)))) do (k, g)
-        max(0.0, dot(g, view(z,4k-3:4k)) + max(0, norm(g[2:4]) - g[1]))
+        max(0.0, dot(g, view(z,4k-3:4k)) + max(0, norm(view(g,2:4)) - g[1]))
     end
 end
 
@@ -172,8 +200,9 @@ end
 # Warm start the small dual (one unknown per terminal equality), then check
 # the actual nonlinear rollout with an L1 merit function and backtracking.
 function solve_throttle(prob, traj, trial, costs, next_costs, trace, option)
+    option.max_minor_iter == 0 && return :max_minor_iter, trace, traj
     diffs = (; J=Array{Float64}(undef,7,11,prob.n_stage),
-             dl=DiffLxup(7,4,prob.nₚ,prob.n_stage), dϕ=Diffϕx(7), dψ=Diffψx(prob.n_λ,7))
+             dϕ=Diffϕx(7), dψ=Diffψx(prob.n_λ,7))
     trust = option.trust_region
     radius = trust.Δ_ini
     0 < trust.Δ_min <= radius <= trust.Δ_max < Inf ||

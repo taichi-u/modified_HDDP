@@ -1,5 +1,5 @@
 
-export Trajectory, CostConstraints, ControlPolicy, DiffTrajectory, Differentials
+export Trajectory, CostConstraints, ControlPolicy, Differentials
 
 """
 Struct defines the variables on trajectory.

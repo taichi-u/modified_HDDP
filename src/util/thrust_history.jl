@@ -65,7 +65,10 @@ end
 
 """Save one row per constant-thrust interval with the start and end times."""
 function save_thrust_history(model::LowThrustModel, z::Trajectory, path)
-    h = thrust_history(model, z)
+    return write_thrust_history(thrust_history(model, z), path)
+end
+
+function write_thrust_history(h, path)
     open(path, "w") do io
         println(io, "start_s,end_s,Fx_N,Fy_N,Fz_N,magnitude_N,flow_equivalent_N,mass_used_kg,predicted_mass_used_kg")
         for k in eachindex(h.magnitude_N)
