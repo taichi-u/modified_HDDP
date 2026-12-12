@@ -1,0 +1,119 @@
+[backward-1000]
+cost = 19.83679346351609
+final_kg = 603.2641307296724
+iterations = 32
+mass_delta_kg = 3.956301952712238e-11
+max_force_delta_N = 1.26084824407513e-7
+residual_inf = 5.7980287238024175e-12
+stationarity = 7.729072215578725e-9
+status = "solved"
+
+[backward-700]
+cost = 19.836793463516695
+final_kg = 603.2641307296609
+iterations = 30
+mass_delta_kg = 2.808064891723916e-11
+max_force_delta_N = 3.688246635880077e-8
+residual_inf = 5.229594535194337e-12
+stationarity = 3.3430685442148445e-9
+status = "solved"
+
+[backward-backward-warm]
+cost = 19.8367934636491
+final_kg = 603.2641307270404
+iterations = 29
+mass_delta_kg = 2.5924009605660103e-9
+max_force_delta_N = 9.156936586068865e-8
+residual_inf = 2.5539592662937594e-10
+stationarity = 4.869998682099919e-9
+status = "solved"
+
+[backward-backward-zero]
+cost = 19.836793463516507
+final_kg = 603.2641307296922
+iterations = 69
+mass_delta_kg = 5.934452929068357e-11
+max_force_delta_N = 1.4347434281608562e-7
+residual_inf = 7.799318968437774e-10
+stationarity = 7.180323557953727e-9
+status = "solved"
+
+[backward-forward-warm]
+cost = 19.83679346351627
+final_kg = 603.2641307296733
+iterations = 44
+mass_delta_kg = 4.0472514228895307e-11
+max_force_delta_N = 1.388429889254139e-7
+residual_inf = 5.709545058962817e-10
+stationarity = 7.415057234894107e-9
+status = "solved"
+
+[backward-forward-zero]
+cost = 19.83679346351632
+final_kg = 603.2641307296707
+iterations = 43
+mass_delta_kg = 3.785771696129814e-11
+max_force_delta_N = 1.7039471598631617e-7
+residual_inf = 7.491975928530792e-10
+stationarity = 8.745046853331218e-9
+status = "solved"
+
+[forward-1000]
+cost = 19.836793463518205
+final_kg = 603.264130729628
+iterations = 29
+mass_delta_kg = 4.774847184307873e-12
+max_force_delta_N = 1.6295586600587053e-7
+residual_inf = 7.844391802791506e-12
+stationarity = 8.920187200001095e-9
+status = "solved"
+
+[forward-700]
+cost = 19.83679346351831
+final_kg = 603.2641307296278
+iterations = 29
+mass_delta_kg = 5.002220859751105e-12
+max_force_delta_N = 1.629558446340773e-7
+residual_inf = 6.0254023992456496e-12
+stationarity = 8.920200189610483e-9
+status = "solved"
+
+[forward-backward-warm]
+cost = 19.836793463517687
+final_kg = 603.264130729642
+iterations = 25
+mass_delta_kg = 9.208633855450898e-12
+max_force_delta_N = 1.4686426643914507e-7
+residual_inf = 1.602984411874786e-11
+stationarity = 8.765207282213083e-9
+status = "solved"
+
+[forward-backward-zero]
+cost = 19.836793463518582
+final_kg = 603.2641307295893
+iterations = 27
+mass_delta_kg = 4.354205884737894e-11
+max_force_delta_N = 6.755220080881252e-8
+residual_inf = 2.9899638320785016e-11
+stationarity = 4.8214250925049384e-9
+status = "solved"
+
+[forward-forward-warm]
+cost = 19.836793463518447
+final_kg = 603.2641307296285
+iterations = 63
+mass_delta_kg = 4.320099833421409e-12
+max_force_delta_N = 6.889067871371224e-8
+residual_inf = 9.883738272264964e-11
+stationarity = 3.507655499390694e-9
+status = "solved"
+
+[forward-forward-zero]
+cost = 19.836793463455276
+final_kg = 603.2641307308957
+iterations = 28
+mass_delta_kg = 1.2628333934117109e-9
+max_force_delta_N = 8.753469767780464e-8
+residual_inf = 2.6101654171384325e-10
+stationarity = 5.026918659112312e-9
+status = "solved"
