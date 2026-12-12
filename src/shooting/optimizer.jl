@@ -30,7 +30,38 @@ function control_blocks!(x, D, a, s)
     end
 end
 
-function shoot_project!(x, prob, layout, s, K=nothing, M=nothing)
+# Proximal subproblem for the smooth absolute-value stage cost. The exact
+# curvature ranges from cu/sqrt(eps) to almost zero. A single gradient
+# step size can then stall even after the boundary conditions are met.
+function smooth_control(s, p, scale)
+    r=abs(s)
+    m=p.max_thrust
+    a=p.cu*scale
+    if r >= m+a*m/sqrt(m*m+p.eps)
+        return copysign(m,s), 0.
+    end
+    lo,hi=0.,min(m,r)
+    x=clamp(r-a,lo,hi)
+    # The scalar first-order condition is strictly increasing. Keep a
+    # bracket so a near-saturated iterate never leaves the control ball.
+    for _ in 1:60
+        h=sqrt(x*x+p.eps)
+        d=1/(1+a*p.eps/h^3)
+        f=x+a*x/h-r
+        step=f*d
+        abs(step) <= 4eps()*max(1.,x) && return copysign(x,s),d
+        if f>0
+            hi=x
+        else
+            lo=x
+        end
+        trial=x-step
+        x=lo<trial<hi ? trial : (lo+hi)/2
+    end
+    return copysign(x,s),1/(1+a*p.eps/(x*x+p.eps)^1.5)
+end
+
+function shoot_project!(x, prob, layout, s, K=nothing, M=nothing, prox=nothing)
     # The extra arguments request the small Schur matrix K DΠ K'.
     for j in eachindex(layout.lower)
         lo,hi = layout.lower[j],layout.upper[j]
@@ -48,7 +79,13 @@ function shoot_project!(x, prob, layout, s, K=nothing, M=nothing)
         W=isnothing(K) ? nothing : Matrix{Float64}(undef,size(K,1),nu)
         for j in first(idx):nu:last(idx)
             u=j:j+nu-1
-            control_blocks!(view(x,u),D,a,view(s,u))
+            if !isnothing(prox) && a.model isa DoubleIntegrator
+                p=a.model.params
+                x[j],D[1,1]=smooth_control(s[j],p,prox.scale)
+                prox.cost[]+=p.cu*sqrt(x[j]^2+p.eps)
+            else
+                control_blocks!(view(x,u),D,a,view(s,u))
+            end
             if !isnothing(K)
                 block=view(K,:,u)
                 mul!(W,block,D)
@@ -59,11 +96,13 @@ function shoot_project!(x, prob, layout, s, K=nothing, M=nothing)
     return x
 end
 
-function shooting_dual(prob,layout,y,v,K,b)
+function shooting_dual(prob,layout,y,v,K,b,scale=nothing)
     s=v-K'*y
     M=zeros(length(y),length(y))
-    z=shoot_project!(similar(s),prob,layout,s,K,M)
-    return dot(s,z)-dot(z,z)/2+dot(b,y), z, K*z-b, M
+    prox=isnothing(scale) ? nothing : (;scale,cost=Ref(0.))
+    z=shoot_project!(similar(s),prob,layout,s,K,M,prox)
+    penalty=isnothing(prox) ? 0. : scale*prox.cost[]
+    return dot(s,z)-dot(z,z)/2+dot(b,y)-penalty, z, K*z-b, M
 end
 
 function shoot_step(prob,layout,y,r,G,g,λ,weight)
@@ -71,11 +110,23 @@ function shoot_step(prob,layout,y,r,G,g,λ,weight)
     # residual, including infeasible rows, but never scale them by 1/eps().
     active=findall(row->norm(row)>eps(Float64),eachrow(G))
     v=y-g/weight
+    # Treat the nonlinear control cost exactly inside the dual. Remove
+    # only those gradient entries already accounted for by that cost.
+    prox_scale=nothing
+    for (i,a) in enumerate(prob.phases)
+        a.model isa DoubleIntegrator && !isempty(layout.controls[i]) || continue
+        prox_scale=inv(weight)
+        idx=layout.controls[i]
+        @views v[idx] .= y[idx]
+    end
     multiplier=zeros(length(r))
     if isempty(active)
-        trial=shoot_project!(similar(v),prob,layout,v)
+        prox=isnothing(prox_scale) ? nothing : (;scale=prox_scale,cost=Ref(0.))
+        trial=shoot_project!(similar(v),prob,layout,v,nothing,nothing,prox)
     else
-        dual=(u,d,K,b)->shooting_dual(prob,layout,u,d,K,b)
+        dual=let scale=prox_scale
+            (u,d,K,b)->shooting_dual(prob,layout,u,d,K,b,scale)
+        end
         A,e=G[active,:],r[active]
         trial,w,err=project_terminal(v,A,y,e,λ[active]./weight,dual; extended=true)
         multiplier[active] .= weight .* w
@@ -84,8 +135,9 @@ function shoot_step(prob,layout,y,r,G,g,λ,weight)
         if err > 1e-7
             normal=norm.(eachrow(A))
             best=norm((e+A*(trial-y))./normal)
+            feasible_dual=(u,d,K,b)->shooting_dual(prob,layout,u,d,K,b)
             for ratio in (1.,.5,.25,.125,.0625)
-                d,w,err=project_terminal(y,A,y,ratio*e,zeros(length(active)),dual; extended=true)
+                d,w,err=project_terminal(y,A,y,ratio*e,zeros(length(active)),feasible_dual; extended=true)
                 loss=norm((e+A*(d-y))./normal)
                 if loss < best
                     best,trial=loss,d
@@ -163,13 +215,12 @@ function solve(prob::MultiPhaseProblem; max_minor_iter::Integer=200, tol_feasibl
     y=copy(layout.y0)
     trace=MVHistory()
     z=shooting_rollout(prob,layout,y)
-    λ=copy(z.λ)
+    λ=z.λ
     if !isnothing(initial_multipliers)
         initial_multipliers isa AbstractVector && length(initial_multipliers)==length(λ) &&
             all(v->v isa Real && !(v isa Bool) && isfinite(Float64(v)),initial_multipliers) ||
             throw(ArgumentError("expected one finite multiplier per equality"))
         λ .= initial_multipliers
-        z.λ .= λ
         for t in z.phases
             t.λ .= λ
         end
@@ -178,7 +229,9 @@ function solve(prob::MultiPhaseProblem; max_minor_iter::Integer=200, tol_feasibl
     weight=Float64(initial_weight)
     iter=0
     linear=first(prob.phases).model isa LinearModel
-    use_secant=linear || all(isempty,layout.controls)
+    smooth=any(a->a.model isa DoubleIntegrator && a.optimize_controls,prob.phases)
+    decrease=smooth ? .25 : .75
+    use_secant=(linear && !smooth) || all(isempty,layout.controls)
     old_y=old_g=nothing
     if !isfinite(z.cost) || !all(isfinite,z.residual)
         return :nonfinite_model,trace,z
@@ -236,7 +289,7 @@ function solve(prob::MultiPhaseProblem; max_minor_iter::Integer=200, tol_feasibl
                        (r > tol_feasible && norm(γ.*trial.residual,1) <= .25v)
                         y,z,λ=trial_y,trial,μ
                         accepted=true
-                        weight=clamp(weight*(alpha==1 ? .75 : min(4.,.8/alpha)),1e-7,1e12)
+                        weight=clamp(weight*(alpha==1 ? decrease : min(4.,.8/alpha)),1e-7,1e12)
                         break
                     end
                 end
