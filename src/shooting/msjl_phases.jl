@@ -130,6 +130,10 @@ function load_msjl_phases(config_file,guess_file,supplement_file)
             throw(ArgumentError("MSJL epoch for phase $i differs from node $j"))
     end
     options=shooting_options(get(extra,"solver",Dict()))
+    if haskey(extra,"lagrange_multiplier")
+        λ=msjl_vector(extra["lagrange_multiplier"],7length(phases)+length(targets),"lagrange_multiplier")
+        options=(;options...,initial_multipliers=λ)
+    end
     return (;problem,options,guess,extra,anchors,bindings,filename=basename(guess_file))
 end
 
@@ -189,9 +193,11 @@ function save_msjl_phases(c, status, trace, z::MultiPhaseTrajectory, directory)
         haskey(node,"state") && (node["state"]=z.nodes[:,j])
     end
     extra["epoch_s"]=z.epoch_s[1]
+    neq=7length(p.phases)+length(get(c.extra,"epoch_target",[]))
+    extra["lagrange_multiplier"]=msjl_vector(z.λ,neq,"lagrange_multiplier")
     extra["diagnostics"]=Dict("status"=>string(status),"objective"=>z.cost,
         "residual_inf_scaled"=>norm(z.residual,Inf),"residual"=>z.residual,
-        "lambda"=>z.λ,"parameters"=>Dict(string(k)=>v for (k,v) in pairs(z.parameters)),
+        "parameters"=>Dict(string(k)=>v for (k,v) in pairs(z.parameters)),
         "epochs_s"=>z.epoch_s,"durations_s"=>z.durations_s,
         "mass_used_kg"=>sum(history.mass_used_kg),
         "mass_balance_error_kg"=>sum(history.mass_used_kg-history.predicted_mass_used_kg),
@@ -209,6 +215,7 @@ function save_msjl_phases(c, status, trace, z::MultiPhaseTrajectory, directory)
         export_arc!(guess["phase"][link.i],link,a,t,z.durations_s[i])
         item=Dict{String,Any}("direction"=>string(a.direction),"phase_index"=>link.i,
             "et_s"=>collect(range(z.epoch_s[i],z.epoch_s[i+1];length=size(t.x_all,2))),
+            "state_units"=>["km","km","km","km/s","km/s","km/s","kg"],
             "state_by_node"=>[x.*scale for x in eachcol(t.x_all)],
             "match_error_physical"=>t.x_all[:,final_node(a)].*scale-z.nodes[:,exit_node(a,i)])
         if !isnothing(t.policy)

@@ -104,7 +104,7 @@ function stationarity(prob,layout,y,G,g,λ)
     return norm(y-shoot_project!(similar(s),prob,layout,s),Inf)
 end
 
-function local_feedback!(prob, layout, y, z, iter)
+function local_feedback!(prob, layout, z, iter)
     nx=size(z.nodes,1)
     for (i,a) in enumerate(prob.phases)
         t=z.phases[i]
@@ -143,24 +143,37 @@ end
 
 """
     solve(prob::MultiPhaseProblem; max_minor_iter=200, tol_feasible=1e-9,
-          tol_optimal=1e-8, record_policy=true, is_silent=false)
+          tol_optimal=1e-8, record_policy=true, is_silent=false,
+          initial_multipliers=nothing, initial_weight=1.0)
 
 Joint multiple shooting with a projected, regularized equality step, an L1
 merit test and backtracking. Residuals are in each phase's model units and
 the units of user equalities. Stationarity uses a projected gradient in
 the scaled decision variables. The objective and residual are evaluated
-on the returned trajectories, including on failure.
+on the returned trajectories, including on failure. An optional multiplier
+vector follows the order of the matching residuals, then the callback rows.
 """
 function solve(prob::MultiPhaseProblem; max_minor_iter::Integer=200, tol_feasible=1e-9,
                tol_optimal=1e-8, record_policy::Bool=true, is_silent=false,
-               initial_weight=1.0)
-    max_minor_iter >= 0 && 0 < initial_weight < Inf && 0 < tol_feasible < Inf &&
-        0 < tol_optimal < Inf || throw(ArgumentError("invalid solver settings"))
+               initial_weight=1.0, initial_multipliers=nothing)
+    !(max_minor_iter isa Bool) && max_minor_iter >= 0 &&
+        all(x->x isa Real && !(x isa Bool) && 0<Float64(x)<Inf,
+            (initial_weight,tol_feasible,tol_optimal)) || throw(ArgumentError("invalid solver settings"))
     layout=ShootingLayout(prob)
     y=copy(layout.y0)
     trace=MVHistory()
     z=shooting_rollout(prob,layout,y)
-    λ=zeros(length(z.residual))
+    λ=copy(z.λ)
+    if !isnothing(initial_multipliers)
+        initial_multipliers isa AbstractVector && length(initial_multipliers)==length(λ) &&
+            all(v->v isa Real && !(v isa Bool) && isfinite(Float64(v)),initial_multipliers) ||
+            throw(ArgumentError("expected one finite multiplier per equality"))
+        λ .= initial_multipliers
+        z.λ .= λ
+        for t in z.phases
+            t.λ .= λ
+        end
+    end
     status=:max_minor_iter
     weight=Float64(initial_weight)
     iter=0
@@ -252,7 +265,7 @@ function solve(prob::MultiPhaseProblem; max_minor_iter::Integer=200, tol_feasibl
         t.λ .= λ
     end
     if iter>0 && record_policy && status != :nonfinite_model
-        local_feedback!(prob,layout,y,z,iter)
+        local_feedback!(prob,layout,z,iter)
     end
     return status,trace,z
 end
