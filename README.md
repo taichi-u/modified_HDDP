@@ -72,6 +72,38 @@ julia --project=. scripts/run-msjl.jl data/msjl/config-native001.toml data/msjl/
 See the [Cartesian example](docs/review/2026-12-12-msjl/hddp-msjl.pdf)
 and [solver corrections](docs/review/2026-12-12-fixes/hddp-fixes.pdf).
 
+## Reusing a feedback policy
+
+```julia
+p = HDDP(LQR(), load_trjdata_from_toml("data/lqr_traj_iniguess001.toml"))
+status, trace, z = solve(p; policy_file="lqr-policy.toml")
+s = load_policy_from_toml("lqr-policy.toml")
+u = policy_control(p.model, s, 1, p.x0)
+α, β, γ = z.policy.α_all, z.policy.β_all, z.policy.γ_all
+```
+
+`solve` keeps one snapshot by default. In HDDP it contains the final converged
+sweep or the last accepted sweep and its **pre-update** operating point.
+A failed or zero-iteration run with no usable sweep returns `z.policy === nothing`
+and writes no policy. A projected run instead reports `method = :linearized` for
+a separate local controller with frozen parameters and unit control regularization
+around the returned trajectory. This feedback uses first variations and a
+Gauss–Newton terminal metric. It is evaluated before projection and does not
+differentiate the active set. It is not a record of the projected step.
+
+In interval k the raw increment is
+`α[:,k] + β[:,:,k] * (x - x_ref[:,i]) + γ[:,:,k] * Δλ`, with `i=k` for forward
+and `i=k+1` for backward propagation. Use `policy_control` with the same model
+for the stored step cap, units and projection. The cone controller updates
+(τ, τd) and returns (τ, d). Set `Δλ=zeros(length(s.λ_ref))` to suppress the
+stored multiplier increment. Check the status before using the trajectory.
+
+Use `record_policy=false` to omit the snapshot. `save_trjdata_to_toml` includes
+it by default, with `include_policy=false` for a compact restart.
+`save_msjl_result` writes a separate `hddp-policy.toml` when available.
+Standalone policy files require a fresh path. The keys `alpha`, `beta`, `gamma`
+are column-major arrays of sizes (nu,N), (nu,nx,N), (nu,nlambda,N).
+
 ## Reference
 
 1. David H. Jacobson, and David Q. Mayne, "Differential Dynamic Programming," New York: American Elsevier Pub. Co., 1970.

@@ -199,7 +199,7 @@ end
 # A projected, first-order alternative to the local quadratic backward pass.
 # Warm start the small dual (one unknown per terminal equality), then check
 # the actual nonlinear rollout with an L1 merit function and backtracking.
-function solve_throttle(prob, traj, trial, costs, next_costs, trace, option)
+function solve_throttle(prob, traj, trial, costs, next_costs, trace, option, record_policy=true)
     option.max_minor_iter == 0 && return :max_minor_iter, trace, traj
     diffs = (; J=Array{Float64}(undef,7,11,prob.n_stage),
              dϕ=Diffϕx(7), dψ=Diffψx(prob.n_λ,7))
@@ -303,6 +303,20 @@ function solve_throttle(prob, traj, trial, costs, next_costs, trace, option)
         if !option.is_silent
             @printf("Projected step %4d    J=%+.9e    |ψ|∞=%.3e    gap=%.3e\n",
                     iter, total(costs), residual, gap)
+        end
+        if record_policy && (solved || !updated || iter == option.max_minor_iter)
+            # J belongs to the previous reference when the last trial was accepted.
+            updated && thrust_adjoint(prob.model, traj, diffs)
+            E = diffs.dψ.dx
+            g = diffs.dϕ.dx + E' * traj.λ
+            H = 2 * E' * Diagonal(prob.model.params.cxf) * E
+            if all(isfinite,g) && all(isfinite,H) && all(isfinite,diffs.J) && all(>=(0),prob.model.params.cxf)
+                traj.policy = linearized_policy(traj, diffs.J, g, H, E', iter, :forward, true) do qx, qu, qxx, quu, k
+                    if prob.model isa DestinySpiral
+                        add_barrier_gradient!(view(qx,1:3),prob.model.params,view(traj.x_all,:,k))
+                    end
+                end
+            end
         end
         solved && return :solved, trace, traj
         updated || return :trust_region_failed, trace, traj

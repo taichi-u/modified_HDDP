@@ -32,6 +32,7 @@ include("model/model_destiny_spiral.jl")
 include("model/low_thrust.jl")
 include("util/thrust_history.jl")
 include("throttle_sweep.jl")
+include("util/policy.jl")
 
 initial_controls(model, x0, controls, λ) = controls
 
@@ -116,6 +117,9 @@ Solve Hybrid Differential Dynamic Programming (HDDP) problem.
 # Keyword Arguments
 - `throttle_step`: `"projected"` for a cone-constrained first-order sweep in
   four-control models, or `"hddp"` for the quadratic HDDP policy.
+- `record_policy`: attach the last accepted or converged HDDP sweep or a
+  post-solve linearized feedback for projected controls (default true).
+- `policy_file`: optional new TOML path. Written if a policy is available.
 - `max_minor_iter`: maximum minor iterations (default value is 300)
 - `tol_optimal` : Tolerance of optimality (default value is 1.0e-10)
 - `tol_feasible` : Tolerance of feasibility (default value is 1.0e-10)
@@ -149,9 +153,19 @@ Solve Hybrid Differential Dynamic Programming (HDDP) problem.
     - `u_all`: Control on trajectory
     - `λ`: Lagrange multiplier
     - `p`: Static parameters
+    - `policy`: Coefficients and their reference, including the step limit.
 
 """
-function solve(prob::HDDP; kwargs...)
+function solve(prob::HDDP; record_policy::Bool=true, policy_file=nothing, kwargs...)
+    check_policy_destination(record_policy, policy_file)
+    status, trace, z = solve_hddp(prob, record_policy; kwargs...)
+    if !isnothing(policy_file) && !isnothing(z.policy)
+        save_policy_to_toml(z, policy_file)
+    end
+    return status, trace, z
+end
+
+function solve_hddp(prob, record_policy; kwargs...)
 
     # Merge keyword argments
     defaults = (;
@@ -223,7 +237,7 @@ function solve(prob::HDDP; kwargs...)
     if uses_throttle(prob.model)
         if option.throttle_step in ("projected", :projected)
             forward_sweep_propagate(prob, traj, nothing, option.trust_region.Δ_ini, traj_new, costs, option)
-            return solve_throttle(prob, traj_new, traj, costs, costs_new, trace, option)
+            return solve_throttle(prob, traj_new, traj, costs, costs_new, trace, option, record_policy)
         end
         option.throttle_step in ("hddp", :hddp) ||
             throw(ArgumentError("throttle_step must be projected or hddp"))
@@ -236,11 +250,7 @@ function solve(prob::HDDP; kwargs...)
 
     Δx_all = zeros(prob.nₓ, prob.n_stage + 1) # Change in state trajectory
     Δλ = zeros(prob.n_λ) # Change in Lagrange multiplier
-    policy = ControlPolicy(
-        zeros(prob.nᵤ, prob.n_stage), # α_all, Open loop control policy
-        zeros(prob.nᵤ, prob.nₓ, prob.n_stage), # β_all, Linear closed loop control policy with respect to the state
-        zeros(prob.nᵤ, prob.n_λ, prob.n_stage), # γ_all, Closed loop control policy with respect to phase constraints
-    )
+    policy = ControlPolicy(prob.nᵤ, prob.nₓ, prob.n_λ, prob.n_stage)
     diffs = Differentials(
         DiffFxup(prob.nₓ, prob.nᵤ, prob.nₚ, prob.n_stage), # df, Derivative of dynamics along trajectory
         DiffLxup(prob.nₓ, prob.nᵤ, prob.nₚ, prob.n_stage), # dl, Derivative of stage cost along trajectory
@@ -284,6 +294,7 @@ function solve(prob::HDDP; kwargs...)
         # Step 2: Backward sweep = Compute optimal control law and cost-to-go function
         hddp_status, expected_reduction, dv, policy, Δλ = backward_sweep(prob, nothing, traj, Δx_all, diffs, Δ_trust_region, expected_reduction, dv, policy, Δλ, option)
 
+        step_limit = option.forward.safe_guard_param * Δ_trust_region
         # Step 3: Convergence test
         ΔJ_expected = sum(expected_reduction[1, :] + expected_reduction[2, :])
         residual = norm(costs.ψ_constr, Inf)
@@ -291,6 +302,7 @@ function solve(prob::HDDP; kwargs...)
                 isfinite(residual) && residual < option.tol_feasible &&
                 controls_feasible(prob.model, traj.u_all, option.tol_feasible)
             hddp_status = :solved
+            record_policy && record_sweep!(traj, policy, Δλ, iter, :converged, step_limit, option)
 
             # Update Trace
             push!(trace, :update, iter, false) # Convergence check only
@@ -340,9 +352,9 @@ function solve(prob::HDDP; kwargs...)
 
         # Step 5: Accept (or reject) and update reference trajectory, draw graphics
         if hddp_status == :forward_success
-            # Update Penalty (if needed)
+            # Capture the operating point before acceptance overwrites it.
+            record_policy && record_sweep!(traj, policy, Δλ, iter, :accepted, step_limit, option)
 
-            # Update trajectory
             accept_states!(traj.x_all, traj_new.x_all, Δx_all)
             accepted += 1
             push!(trace, :state_step, iter, norm(Δx_all))

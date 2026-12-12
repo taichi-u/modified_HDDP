@@ -106,13 +106,14 @@ end
 
 function msjl_options(d)
     allowed = ("max_minor_iter", "tol_feasible", "tol_optimal", "is_silent",
-        "trust_region", "forward", "backward", "throttle_step")
+        "trust_region", "forward", "backward", "throttle_step", "record_policy")
     all(k -> k in allowed, keys(d)) || throw(ArgumentError("unknown HDDP solver option"))
     for k in ("tol_feasible", "tol_optimal")
         haskey(d, k) && msjl_positive(d[k], k)
     end
     n = get(d, "max_minor_iter", 1)
     n isa Integer && !(n isa Bool) && n >= 0 || throw(ArgumentError("invalid max_minor_iter"))
+    get(d,"record_policy",true) isa Bool || throw(ArgumentError("record_policy must be boolean"))
     return dict2namedtuple(d)
 end
 
@@ -319,15 +320,21 @@ to a **new** directory.
 The status refers to the selected arc only, not to the full MSJL mission.
 """
 function save_msjl_result(c, status, trace, z::Trajectory, directory)
-    lowercase(c.filename) in ("hddp-result.toml", "thrust.csv") && throw(ArgumentError("reserved guess filename"))
+    lowercase(c.filename) in ("hddp-result.toml", "hddp-policy.toml", "thrust.csv") && throw(ArgumentError("reserved guess filename"))
     guess = msjl_updated_guess(c, z)
     history = thrust_history(c.problem.model,z)
     supplement = msjl_diagnostics(c, status, trace, z, history)
     files = (; guess=joinpath(directory, c.filename), supplement=joinpath(directory, "hddp-result.toml"))
+    if !isnothing(z.policy)
+        validate_policy(z.policy)
+        supplement["diagnostics"]["policy_file"] = "hddp-policy.toml"
+        supplement["diagnostics"]["policy_method"] = string(z.policy.method)
+    end
     texts = [sprint(io -> TOML.print(io, d; sorted=true)) for d in (guess, supplement)]
     mkdir(directory)
     write(files.guess, texts[1])
     write(files.supplement, texts[2])
     write_thrust_history(history, joinpath(directory, "thrust.csv"))
+    isnothing(z.policy) || save_policy_to_toml(z, joinpath(directory,"hddp-policy.toml"))
     return files
 end

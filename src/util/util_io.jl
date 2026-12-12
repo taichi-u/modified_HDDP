@@ -82,9 +82,13 @@ Save and output the results of HDDP to TOML files.
 # Return
 - `data`: Trajectory data
 """
-function save_trjdata_to_toml(results::Trajectory, file_name; title="HDDP solution: " * file_name, comment="N/A")
+function save_trjdata_to_toml(results::Trajectory, file_name; title="HDDP solution: " * file_name, comment="N/A", include_policy=true)
 
     data = generate_trjdata(results; title=title, comment=comment)
+
+    if include_policy && !isnothing(results.policy)
+        data["policy"] = policy_data(results.policy)
+    end
 
     # Output to TOML file
     open(file_name, "w") do io
