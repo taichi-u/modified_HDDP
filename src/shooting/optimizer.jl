@@ -165,6 +165,7 @@ function solve(prob::MultiPhaseProblem; max_minor_iter::Integer=200, tol_feasibl
     weight=Float64(initial_weight)
     iter=0
     linear=first(prob.phases).model isa LinearModel
+    use_secant=linear || all(isempty,layout.controls)
     old_y=old_g=nothing
     if !isfinite(z.cost) || !all(isfinite,z.residual)
         return :nonfinite_model,trace,z
@@ -176,8 +177,8 @@ function solve(prob::MultiPhaseProblem; max_minor_iter::Integer=200, tol_feasibl
             status=:nonfinite_model
             break
         end
-        if linear && !isnothing(old_y)
-            # Secant curvature for linear dynamics, exact for an isotropic
+        if use_secant && !isnothing(old_y)
+            # Secant curvature of the reduced objective, exact for an isotropic
             # quadratic. Avoid increasing the step indefinitely near a minimum.
             step=y-old_y
             curvature=dot(g-old_g,step)/max(eps()^2,dot(step,step))
@@ -185,7 +186,7 @@ function solve(prob::MultiPhaseProblem; max_minor_iter::Integer=200, tol_feasibl
                 weight=clamp(curvature,.2weight,5weight)
             end
         end
-        linear && ((old_y,old_g)=(y,g))
+        use_secant && ((old_y,old_g)=(y,g))
         γ=1 ./ max.(1e-9,norm.(eachrow(G)))
         accepted=false
         gap=Inf

@@ -1,0 +1,233 @@
+export load_msjl_phases, save_msjl_phases
+
+const COMPONENTS = ("x","y","z","vx","vy","vz","mass")
+const RESTART_VERSION = "hddp-shooting-v1"
+
+function shooting_options(d)
+    keys_ok=("max_minor_iter","tol_feasible","tol_optimal","initial_weight","is_silent","record_policy")
+    all(k->k in keys_ok,keys(d)) || throw(ArgumentError("unknown shooting solver option"))
+    for key in ("record_policy","is_silent")
+        get(d,key,true) isa Bool || throw(ArgumentError("$key must be boolean"))
+    end
+    n=get(d,"max_minor_iter",1)
+    n isa Int && n>=0 || throw(ArgumentError("invalid iteration limit"))
+    for k in ("tol_feasible","tol_optimal","initial_weight")
+        haskey(d,k) && msjl_positive(d[k],k)
+    end
+    return dict2namedtuple(d)
+end
+
+function node_decision(defs, name, value)
+    isempty(name) && return value
+    haskey(defs,name) || throw(ArgumentError("missing parameter definition: $name"))
+    d=defs[name]
+    all(k->k in ("lower","upper","scale"),keys(d)) ||
+        throw(ArgumentError("unknown bound or scale key for $name"))
+    return StaticParameter(name,value;lower=get(d,"lower",-Inf),upper=get(d,"upper",Inf),
+                           scale=get(d,"scale",max(1.,abs(value))))
+end
+
+function epoch_condition(item,n)
+    j=get(item,"node",0)
+    j isa Int && 1<=j<=n || throw(ArgumentError("invalid epoch target node"))
+    t=only(msjl_vector([item["et_s"]],1,"et_s"))
+    return (j,t,msjl_positive(item["scale_s"],"scale_s"))
+end
+
+function shooting_arc(config,guess,extra,defs,spec)
+    i=spec["phase_index"]
+    i isa Int && 1<=i<=length(guess["phase"]) ||
+        throw(ArgumentError("invalid MSJL phase index"))
+    dir=spec["direction"]
+    dir in ("forward","backward") || throw(ArgumentError("invalid arc direction"))
+    key=dir=="forward" ? "fwd" : "back"
+    ph=guess["phase"][i]
+    tof=only(msjl_vector([ph["tof_"*key]],1,"time of flight"))
+    dt=msjl_positive(dir=="forward" ? tof : -tof,"signed duration for $dir")
+    n=msjl_grid(ph,"tau_"*key)
+    # All matching conditions are defined on explicit physical nodes. The
+    # single-phase rendezvous terms are not used in this formulation.
+    info=msjl_model(config,config["phase"][i],extra,dt,n,zeros(6))
+    native=uses_throttle(info.model)
+    u,layout=msjl_thrust(ph,n,info.tmax;native,key="control_"*key)
+    if !native
+        u ./= info.force
+    end
+    dir=="backward" && (u=reverse(u;dims=2))
+    dur=node_decision(defs,get(spec,"duration_parameter",""),dt)
+    opt=get(spec,"optimize_controls",true)
+    opt isa Bool || throw(ArgumentError("optimize_controls must be boolean"))
+    a=ShootingPhase(info.model,u;direction=Symbol(dir),duration_s=dur,optimize_controls=opt)
+    return a,(; i,key,layout,info.force,info.tmax)
+end
+
+"""
+    load_msjl_phases(config, guess, supplement)
+
+Read a chronological set of two-body MSJL arcs. The supplement specifies
+chronological nodes and their free components. Positive durations become
+negative tof_back only at the MSJL boundary. Times are seconds, positions
+km, velocities km/s, masses kg, and physical thrust N.
+"""
+function load_msjl_phases(config_file,guess_file,supplement_file)
+    config,guess=msjl_toml(config_file),msjl_toml(guess_file)
+    extra=TOML.parsefile(supplement_file)
+    get(extra,"format","")==RESTART_VERSION || throw(ArgumentError("invalid shooting format"))
+    length(config["phase"])==length(guess["phase"]) ||
+        throw(DimensionMismatch("MSJL configuration and input differ in phase count"))
+    n=length(extra["node"])
+    length(extra["arc"])==n-1 && n>=2 ||
+        throw(DimensionMismatch("expected one more node than arcs"))
+    defs=get(extra,"parameter",Dict())
+    phases,bindings=ShootingPhase[],NamedTuple[]
+    anchors=Dict{Int,Int}()
+    sides=Set{Tuple{Int,String}}()
+    nodes=Matrix{NodeValue}(undef,7,n)
+    for (j,spec) in enumerate(extra["arc"])
+        a,link=shooting_arc(config,guess,extra,defs,spec)
+        (link.i,link.key) in sides && throw(ArgumentError("repeated MSJL control arc"))
+        push!(sides,(link.i,link.key))
+        at=entrance(a,j)
+        get!(anchors,link.i,at)==at || throw(ArgumentError("a phase can have only one anchor"))
+        push!(phases,a)
+        push!(bindings,link)
+    end
+    for (i,j) in anchors, side in ("fwd","back")
+        (i,side) in sides && continue
+        ph=guess["phase"][i]
+        all(k->isempty(get(ph,k*side,[])),("control_","native_control_","tau_")) &&
+            get(ph,"tof_"*side,0.)==0 ||
+            throw(ArgumentError("specify both nonempty sides of MSJL phase $i"))
+    end
+    for (j,node) in enumerate(extra["node"])
+        idx=[i for (i,at) in anchors if j==at]
+        if isempty(idx)
+            haskey(node,"state") || throw(ArgumentError("missing unanchored state $j"))
+            state=msjl_vector(node["state"],7,"state")
+        else
+            !haskey(node,"state") || throw(ArgumentError("duplicate anchored state $j"))
+            states=[msjl_vector(guess["phase"][i]["state_node"],7,"state_node") for i in idx]
+            all(==(first(states)),states) || throw(ArgumentError("inconsistent states at node $j"))
+            state=first(states)
+        end
+        set=get(node,"free",Dict())
+        all(k->k in COMPONENTS,keys(set)) || throw(ArgumentError("unknown node component"))
+        for (k,name) in enumerate(COMPONENTS)
+            nodes[k,j]=node_decision(defs,get(set,name,""),state[k])
+        end
+    end
+    et=only(msjl_vector([extra["epoch_s"]],1,"epoch_s"))
+    start=node_decision(defs,get(extra,"epoch_parameter",""),et)
+    targets=[epoch_condition(d,n) for d in get(extra,"epoch_target",[])]
+    problem=MultiPhaseProblem(phases,nodes;epoch_s=start,
+        equalities=b->[(b.epoch_s[j]-time)/scale for (j,time,scale) in targets])
+    Set(Symbol.(keys(defs)))==Set(keys(problem.index)) ||
+        throw(ArgumentError("each named parameter must be used"))
+    epochs=boundaries(problem,zeros(length(problem.parameters))).epoch_s
+    for (i,j) in anchors
+        raw=only(msjl_vector([guess["phase"][i]["et_node"]],1,"et_node"))
+        isapprox(raw,epochs[j];atol=1e-6,rtol=0.) ||
+            throw(ArgumentError("MSJL epoch for phase $i differs from node $j"))
+    end
+    options=shooting_options(get(extra,"solver",Dict()))
+    return (;problem,options,guess,extra,anchors,bindings,filename=basename(guess_file))
+end
+
+function thrust_history(prob::MultiPhaseProblem,z::MultiPhaseTrajectory)
+    length(prob.phases)==length(z.phases) || throw(DimensionMismatch("phase count mismatch"))
+    all(a->a.model isa TwoBodyProblem,prob.phases) || throw(ArgumentError("expected two-body phases"))
+    parts=[thrust_history(a,z,i) for (i,a) in enumerate(prob.phases)]
+    elapsed=[0.]
+    for (i,h) in enumerate(parts)
+        append!(elapsed,last(elapsed) .+ h.elapsed_s[2:end])
+        elapsed[end]=sum(view(z.durations_s,1:i))
+    end
+    combine(k)=reduce(vcat,[getproperty(h,k) for h in parts])
+    return (;elapsed_s=elapsed,components_N=reduce(hcat,[h.components_N for h in parts]),
+        magnitude_N=combine(:magnitude_N), flow_equivalent_N=combine(:flow_equivalent_N),
+        mass_used_kg=combine(:mass_used_kg),predicted_mass_used_kg=combine(:predicted_mass_used_kg))
+end
+
+save_thrust_history(p::MultiPhaseProblem,z::MultiPhaseTrajectory,path) =
+    write_thrust_history(thrust_history(p,z),path)
+
+function export_arc!(ph,link,a,t,dt)
+    k=link.key
+    # The MSJL reader visits controls in integration order.
+    q=k=="back" ? reverse(t.u_all;dims=2) : t.u_all
+    u=msjl_forces(a.model,q,link.force,link.tmax)
+    ph["tof_"*k]=propagation_sign(a)*dt
+    ph["tau_"*k]=Float64.(ph["tau_"*k])
+    ph["control_"*k]=msjl_flat(u,link.layout)
+    if uses_throttle(a.model)
+        ph["control_formulation"]=Dynamics.RELAXED
+        ph["massflow_model"]="native"
+        ph["effective_dm_eps"]=0.
+        ph["native_control_"*k]=vec(q)
+    elseif haskey(ph,"native_control_"*k)
+        ph["native_control_"*k]=vec(throttle_controls(u,link.tmax))
+    end
+end
+
+"""Save a restartable MSJL guess, phase diagnostics, policy files and physical history."""
+function save_msjl_phases(c, status, trace, z::MultiPhaseTrajectory, directory)
+    ispath(directory) && throw(ArgumentError("choose a new output directory"))
+    occursin(r"^(hddp-result\.toml|hddp-policy-\d+\.toml|thrust\.csv)$"i,c.filename) &&
+        throw(ArgumentError("reserved MSJL filename"))
+    p=c.problem
+    length(z.phases)==length(p.phases) && size(z.nodes)==size(p.nodes) &&
+        all(isfinite,z.nodes) && all(>(0),z.nodes[7,:]) && all(isfinite,z.epoch_s) &&
+        all(d->0<d<Inf,z.durations_s) || throw(ArgumentError("invalid output boundary data"))
+    guess,extra=deepcopy(c.guess),deepcopy(c.extra)
+    history=thrust_history(p,z)
+    for (i,j) in c.anchors
+        ph=guess["phase"][i]
+        ph["state_node"]=z.nodes[:,j]
+        ph["et_node"]=z.epoch_s[j]
+    end
+    for (j,node) in enumerate(extra["node"])
+        haskey(node,"state") && (node["state"]=z.nodes[:,j])
+    end
+    extra["epoch_s"]=z.epoch_s[1]
+    extra["diagnostics"]=Dict("status"=>string(status),"objective"=>z.cost,
+        "residual_inf_scaled"=>norm(z.residual,Inf),"residual"=>z.residual,
+        "lambda"=>z.λ,"parameters"=>Dict(string(k)=>v for (k,v) in pairs(z.parameters)),
+        "epochs_s"=>z.epoch_s,"durations_s"=>z.durations_s,
+        "mass_used_kg"=>sum(history.mass_used_kg),
+        "mass_balance_error_kg"=>sum(history.mass_used_kg-history.predicted_mass_used_kg),
+        "max_thrust_N"=>maximum(history.magnitude_N))
+    extra["history"]=Dict(string(k)=>Dict("iteration"=>it,"value"=>v)
+        for k in keys(trace) for (it,v) in (get(trace,k),))
+    records=Dict{String,Any}[]
+    for (i,a) in enumerate(p.phases)
+        link=c.bindings[i]
+        t=z.phases[i]
+        scale=state_units(a.model)
+        size(t.u_all)==size(a.controls) &&
+            t.x_all[:,entrance(a,first(march(a)))]==z.nodes[:,entrance(a,i)]./scale ||
+            throw(ArgumentError("arc $i does not match the boundary or control grid"))
+        export_arc!(guess["phase"][link.i],link,a,t,z.durations_s[i])
+        item=Dict{String,Any}("direction"=>string(a.direction),"phase_index"=>link.i,
+            "et_s"=>collect(range(z.epoch_s[i],z.epoch_s[i+1];length=size(t.x_all,2))),
+            "state_by_node"=>[x.*scale for x in eachcol(t.x_all)],
+            "match_error_physical"=>t.x_all[:,final_node(a)].*scale-z.nodes[:,exit_node(a,i)])
+        if !isnothing(t.policy)
+            validate_policy(t.policy)
+            item["policy_file"]="hddp-policy-$i.toml"
+            item["policy_method"]=string(t.policy.method)
+        end
+        push!(records,item)
+    end
+    extra["trajectory"]=records
+    mkdir(directory)
+    paths=(;guess=joinpath(directory,c.filename),supplement=joinpath(directory,"hddp-result.toml"),
+           thrust=joinpath(directory,"thrust.csv"))
+    for (file,data) in ((paths.guess,guess),(paths.supplement,extra))
+        open(io->TOML.print(io,data;sorted=true),file,"w")
+    end
+    write_thrust_history(history,paths.thrust)
+    for (t,item) in zip(z.phases,records)
+        haskey(item,"policy_file") && save_policy_to_toml(t,joinpath(directory,item["policy_file"]))
+    end
+    return paths
+end

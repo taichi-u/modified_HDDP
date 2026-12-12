@@ -415,5 +415,6 @@ include("util/msjl.jl")
 include("shooting/problem.jl")
 include("shooting/rollout.jl")
 include("shooting/optimizer.jl")
+include("shooting/msjl_phases.jl")
 
 end # module DifferentialDynamicProgramming

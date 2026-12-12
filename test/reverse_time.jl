@@ -57,3 +57,31 @@
     end
     @test_throws DimensionMismatch ShootingPhase(model,zeros(3,1))
 end
+
+@testset "Joint optimization of initial mass, terminal mass and duration" begin
+    # Exact constant-flow solution with v_f=log(4/3). Thus mf=3m0/4
+    # and m0=2T for a loss rate of 1/2 kg/s. The reduced objective
+    # 0.5T + (T-4)^2 + (T-5)^2 is minimized at T=35/8.
+    model=TwoBodyProblem(μ=0.,lsf=1.,tsf=1.,msf=1.,g0=1.,isp=1.,max_thrust=1.,
+        cmf=1.,control_formulation=:magnitude_relaxed_direction)
+    for direction in (:forward,:backward), bound in (4.1,6.)
+        T=StaticParameter(:T,4.;lower=3.,upper=bound,scale=1.)
+        mi=StaticParameter(:mi,8.5;lower=6.,upper=11.,scale=2.)
+        mf=StaticParameter(:mf,6.2;lower=3.,upper=10.,scale=1.5)
+        xf=StaticParameter(:xf,1.6;scale=.2)
+        a=ShootingPhase(model,repeat([.5,1.,0.,0.],1,3);direction,duration_s=T,optimize_controls=false)
+        f=MultiPhaseProblem([a],[[1.,0.,0.,0.,0.,0.,mi],[xf,0.,0.,log(4/3),0.,0.,mf]];
+            objective=b->(b.p.T-4.)^2+((b.p.mi-10.)/2.)^2)
+        st,t,z=solve(f;is_silent=true)
+        tstar=min(35/8,bound)
+        @test st==:solved
+        @test z.parameters.T ≈ tstar atol=1e-8
+        @test z.parameters.mi ≈ 2tstar atol=1e-8
+        @test z.parameters.mf ≈ 1.5tstar atol=1e-8
+        @test z.parameters.xf ≈ 1+tstar*(1-3log(4/3)) atol=1e-8
+        @test z.cost ≈ .5tstar+(tstar-4)^2+(tstar-5)^2 atol=1e-8
+        @test z.parameters.T <= bound
+        @test norm(z.residual,Inf)<1e-9
+        @test last(t,:stationarity_gap)[2]<1e-8
+    end
+end
