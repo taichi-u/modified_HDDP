@@ -24,6 +24,12 @@ pkg> instantiate
 
 5. Exit the package mode by typing delete key
 
+## MSJL low-thrust TOML files
+
+Use the [MSJL example and HDDP supplement](data/msjl/README.md) to optimize one
+fixed-time, two-body forward arc. The updated MSJL guess and HDDP diagnostics
+are saved separately. See the [worked example](docs/review/2026-12-12-msjl/hddp-msjl.pdf).
+
 ## Reference
 
 1. David H. Jacobson, and David Q. Mayne, "Differential Dynamic Programming," New York: American Elsevier Pub. Co., 1970.

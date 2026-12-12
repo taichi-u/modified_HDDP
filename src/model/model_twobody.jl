@@ -43,9 +43,11 @@ struct TwoBodyProblem{K} <: HDDPModel
             #tof=348.79*86400.0, # Time of flight
             isp=2000.0 / _tsf, #= s =#
             max_thrust=0.5e-3 / (_msf * _lsf / _tsf^2), # kN
-            eps=1.0e-6
+            eps=1.0e-6, g0=9.8e-3, dm_eps=1.0e-6
         )
         params = NamedTuple(merge_recursive(defaults, NamedTuple(kwargs)))
+
+        check_thrust_limit(params.max_thrust)
 
         # Number of stage and phase constraints
         _num_stage_constraints = 1 # Low-thrust constraint
@@ -56,6 +58,13 @@ struct TwoBodyProblem{K} <: HDDPModel
             _num_phase_constraints,
             params)
     end
+end
+
+function twobody_propagator(params, state, tspan, need_stm)
+    # g0 is in km/s². dm_eps is added to squared nondimensional thrust.
+    return TwoBodyPropagator(state, tspan, μ=params.μ, isp=params.isp,
+        g0=params.g0 / (params.lsf / params.tsf^2), eps_mass_leak=params.dm_eps,
+        need_stm=need_stm)
 end
 
 """ 
@@ -197,7 +206,7 @@ function dynamics_func(model::TwoBodyProblem, x_all, u_all, t_all, p)
     tspan = (0.0, model.params.Δt)
 
     # Propagate Two-Body Problem
-    tbp = TwoBodyPropagator(y0, tspan, μ=model.params.μ, isp=model.params.isp, g0=9.8e-3 / (model.params.lsf / model.params.tsf^2), need_stm=false)
+    tbp = twobody_propagator(model.params, y0, tspan, false)
     _, state_all = propagate(tbp)
 
     return state_all[1:7, end]
@@ -226,7 +235,7 @@ function dynamics_func_diff(model::TwoBodyProblem, x_all, u_all, t_all, p, df)
         tspan = (0.0, model.params.Δt) # TODO: t_allを使うようにしたい
 
         # Propagate Two-Body Problem
-        tbp = TwoBodyPropagator(x0, tspan, μ=model.params.μ, isp=model.params.isp, g0=9.8e-3 / (model.params.lsf / model.params.tsf^2), need_stm=true)
+        tbp = twobody_propagator(model.params, x0, tspan, true)
         _, state_all, Φ_all, Ψ_all = propagate(tbp)
 
         df.dx[:, :, k] = Φ_all[1:7, 1:7, end]

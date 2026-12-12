@@ -1,5 +1,6 @@
 using HybridDifferentialDynamicProgramming
 using Test
+using LinearAlgebra
 using TOML
 using ForwardDiff
 
@@ -29,9 +30,16 @@ using ForwardDiff
         hddp_status, trace, results = solve(prob, max_minor_iter=1000, trust_region=(; Δ_ini=1.0e+5), forward=(; is_saturated=false))
 
         @test hddp_status == :solved
-        @test (length(trace[:cost]) - 1) == 5
-        @test last(trace, :cost)[2] ≈ 14.467425073837655 atol = 1.0e-12
-        @test last(trace, :phase_constraint)[2] ≈ 0.0 atol = 1.0e-12
+        # For the symmetric 39-stage problem, KKT gives u_k = clamp(c*(20-k), -T, T).
+        # The first and last eight controls saturate. The terminal position fixes c.
+        T = model.params.max_thrust
+        c = (10 / (2 * 0.15 * 0.25) - T * sum(12:19)) / sum(abs2, 1:11)
+        reference = clamp.(c .* (19:-1:-19), -T, T)
+        @test c * 11 < T < c * 12
+        @test maximum(abs, results.u_all) <= T + 1e-10
+        @test vec(results.u_all) ≈ reference atol=1e-8
+        @test last(trace, :cost)[2] ≈ sum(abs2, reference) atol=1e-10
+        @test norm(results.x_all[:, end], Inf) < 1e-10
     end
 end
 
@@ -340,3 +348,6 @@ end
 
     end
 end
+
+include("regressions.jl")
+include("msjl.jl")

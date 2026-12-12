@@ -36,6 +36,8 @@ struct LQR{K} <: HDDPModel
         )
         params = NamedTuple(merge_recursive(defaults, NamedTuple(kwargs)))
 
+        check_thrust_limit(params.max_thrust)
+
         # Number of stage and phase constraints
         _num_stage_constraints = 1
         _num_phase_constraints = 2
@@ -191,18 +193,10 @@ Stage Constraint Function of Linear-Quadratic Regulator Problem
 - `t_all`: All time along trajectory.
 - `p`: Static parameters.
 
-# Example
-```
-> x_all = [-2.0 0.0 
->          -2.0 0.03333
->          -1.98889 0.06666]
-> u_all = [1.0,1.0,0.0]
-> stage_constraint_func_lqr(x_all, u_all, NaN)
-([0.0, 0.0, -1.0], [0.0 0.0; 0.0 0.0; 0.0 0.0], [2.0, 2.0, 0.0])
-```
+The bound is on absolute input, so the constraint is u^2 - max_thrust^2 <= 0.
 """
 function stage_constraint_func(model::LQR, x_all, u_all, t_all, p)
-    g_all = u_all .^ 2 .- model.params.max_thrust
+    g_all = u_all .^ 2 .- model.params.max_thrust^2
     return g_all
 end
 

@@ -207,7 +207,7 @@ end
 """
    propagate(prob, kwargs...)
 
-Computes the equation of motion for the two body problem.
+Throws `PropagationError` if integration fails or the last sample is not the requested endpoint.
 
 # Arguments
 - `tbp`: TwoBodySundmanPropagator definition
@@ -225,7 +225,7 @@ function propagate(tbp::TwoBodySundmanPropagator; kwargs...)
 
         # Define and solve of ODEProblem
         prob = ODEProblem(eom_tbp_sundman!, tbp.x0, tbp.νspan, tbp.kwargs)
-        sol_ = solve(prob, Vern7(); kwargs_...)
+        sol_ = solve_to_endpoint(prob; kwargs_...)
 
         # Postprocess (Unscaling)
         t_all = sol_.t
@@ -237,13 +237,11 @@ function propagate(tbp::TwoBodySundmanPropagator; kwargs...)
     else # State vector with STM
         ## Preprocess (Scaling and initial STM)
         # Scaling
-        x0_ = tbp.x0
-        # Initial STM
-        append!(x0_, [vec(Matrix{Float64}(I, 10, 10)); zeros(1000, 1)])
+        x0_ = [vec(tbp.x0); vec(Matrix{Float64}(I, 10, 10)); zeros(1000)]
 
         ## Define and solve of ODEProblem
         prob = ODEProblem(eom_tbp_with_stm_sundman!, x0_, tbp.νspan, tbp.kwargs)
-        sol_ = solve(prob, Vern7(); kwargs_...)
+        sol_ = solve_to_endpoint(prob; kwargs_...)
 
         ## Postprocess (Reshape STMs and unscaling)
         ν_all = sol_.t

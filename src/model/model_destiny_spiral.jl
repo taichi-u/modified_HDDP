@@ -154,7 +154,7 @@ Derivatives of Phase Cost Function of Two Body Problem with Sundman Transformati
 """
 function phase_cost_func_diff(model::DestinySpiral, xf, p, dϕ)
     # Calculation of Phase Constraints
-    ψ = phase_constraint_func(model, xf, p)
+    ψ = phase_constraint_func(model, xf, p; differentiating=true)
     dψ_dx_auto = ForwardDiff.jacobian((x) -> phase_constraint_func(model, x, p), xf[1:6])
     d2ψ_dx2_auto = reshape(ForwardDiff.jacobian(xf -> ForwardDiff.jacobian((x) -> phase_constraint_func(model, x, p), xf[1:6]), xf[1:6]), 1, 6, 6)
 
@@ -178,13 +178,21 @@ Phase Constraint Function
 - `ψ`: Phase constraint values.
 ```
 """
-function phase_constraint_func(model::DestinySpiral, xf, p)
+function phase_constraint_func(model::DestinySpiral, xf, p; differentiating=false)
     k_vec = [0.0, 0.0, 1.0]
     h_vec = cross(xf[1:3], xf[4:6])
     h = norm(h_vec)
-    e_vec = cross(xf[4:6], h_vec) / model.params.μ - xf[1:3] / norm(xf[1:3])
     k_cross_h = cross(k_vec, h_vec)
-    ψ = [model.params.μ * model.params.xf_target * (1.0 - abs(dot(e_vec, k_cross_h)) / norm(k_cross_h)) - h^2]
+    node_norm = norm(k_cross_h)
+    if !isfinite(node_norm) || node_norm <= sqrt(eps(Float64)) * h
+        throw(DomainError(node_norm, "DestinySpiral requires a well-defined ascending node"))
+    end
+    e_vec = cross(xf[4:6], h_vec) / model.params.μ - xf[1:3] / norm(xf[1:3])
+    projection = dot(e_vec, k_cross_h)
+    if differentiating && iszero(projection)
+        throw(DomainError(projection, "The absolute node projection is not differentiable at zero"))
+    end
+    ψ = [model.params.μ * model.params.xf_target * (1.0 - abs(projection) / node_norm) - h^2]
     return ψ
 end
 
@@ -199,6 +207,7 @@ Derivatives of Phase Constraint Function
 - `dψ`: Derivatives of phase constraint (For output).
 """
 function phase_constraint_func_diff(model::DestinySpiral, xf, p, dψ)
+    phase_constraint_func(model, xf, p; differentiating=true) # Validate the geometry before differentiating.
     dψ_dx_auto = ForwardDiff.jacobian((x) -> phase_constraint_func(model, x, p), xf[1:6])
     d2ψ_dx2_auto = reshape(ForwardDiff.jacobian(xf -> ForwardDiff.jacobian((x) -> phase_constraint_func(model, x, p), xf[1:6]), xf[1:6]), 1, 6, 6)
 

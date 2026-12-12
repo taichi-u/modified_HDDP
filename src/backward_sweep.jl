@@ -4,6 +4,36 @@ using SparseArrays
 using Logging
 using OSQP
 
+# In the hard case, both signs of the minimum-eigenspace component
+# minimize the QP. Try the other sign before imposing a new equality.
+function feasible_boundary(step, A, rhs, vectors, values)
+    all(A * step .<= rhs) && return step
+    kernel = vectors[:, values .<= length(values) * eps(Float64) * maximum(abs, values)]
+    alternate = step - 2 * kernel * (kernel' * step)
+    return all(A * alternate .<= rhs) ? alternate : step
+end
+
+# For a singular shifted Hessian the unconstrained boundary solution
+# can violate a linearized stage constraint even with zero OSQP dual.
+# Keep the component normal to the active rows and optimize the rest
+# in their nullspace inside the remaining trust-region radius.
+function constrained_boundary(H, g, A, rhs, Δ, options)
+    lift = pinv(A)
+    normal = lift * rhs
+    if !isapprox(A * normal, rhs; atol=options.nearly_zero) || norm(normal) > Δ
+        return nothing
+    end
+    Z = nullspace(A)
+    radius = Δ * sqrt(max(0, 1 - (norm(normal) / Δ)^2))
+    if isempty(Z) || iszero(radius)
+        return normal, zero(H), lift
+    end
+    reduced, status, step = trustregion_quadprog(Z' * H * Z, Z' * (g + H * normal), radius, options)
+    status == :optimal || return nothing
+    K = Z * pinv(reduced; atol=options.ϵ_svd) * Z'
+    return normal + Z * step, K, (I - K * H) * lift
+end
+
 """
 Backward Sweep Calculation of HDDP
 
@@ -83,7 +113,7 @@ function backward_sweep(prob, model_quadprog, traj, Δx_all, diffs, Δ_trust_reg
         qλλ = 0.5 * (qλλ + qλλ')
 
         # Compute Trust-region Coefficient
-        quu_reg, trqp_status, _ = trustregion_quadprog(quu, qu, Δ_trust_region, option.trust_region)
+        quu_reg, trqp_status, step = trustregion_quadprog(quu, qu, Δ_trust_region, option.trust_region)
         if trqp_status != :optimal
             status = :backward_failure
             return status, expected_reduction, dv, policy, Δλ
@@ -92,8 +122,7 @@ function backward_sweep(prob, model_quadprog, traj, Δx_all, diffs, Δ_trust_reg
         # Compute Inverse
         eig_set = eigen(quu_reg)
         s2 = eig_set.values
-        s2_inv = 1.0 ./ s2
-        s2_inv[s2.<option.trust_region.ϵ_svd] .= 0.0
+        s2_inv = map(v -> v <= option.trust_region.ϵ_svd ? 0.0 : inv(v), s2)
         quu_inv = eig_set.vectors * diagm(s2_inv) * (eig_set.vectors')
 
         # Calculate Quadratic Programming to Search Active Constraints
@@ -111,13 +140,27 @@ function backward_sweep(prob, model_quadprog, traj, Δx_all, diffs, Δ_trust_reg
         end
 
         # Identification of Active Constraints
-        ind = results.y .> 0.0 #option.backward.near_zero_l
+        ind = results.y .> 0.0
+        singular = minimum(s2) <= option.trust_region.ϵ_svd
+        if singular
+            A = diffs.dg.du[:, :, k]
+            step = feasible_boundary(step, A, qp_ub, eig_set.vectors, s2)
+            ind .|= A * step .> qp_ub
+        end
         g_active = g[ind, k]
         dgdx_active = diffs.dg.dx[ind, :, k]
         dgdu_active = diffs.dg.du[ind, :, k]
 
         # Find control law
-        if sum(ind) > 0
+        if any(ind) && singular
+            boundary = constrained_boundary(quu, qu, dgdu_active, -g_active, Δ_trust_region, option.trust_region)
+            if isnothing(boundary)
+                return :backward_failure, expected_reduction, dv, policy, Δλ
+            end
+            α_k, K, lift = boundary
+            β_k = -K * qxu' - lift * dgdx_active
+            γ_k = -K * quλ
+        elseif any(ind)
             # There is active constraint
             g_mat_ = ((dgdu_active * (quu_inv * dgdu_active')) \ dgdu_active) * quu_inv
             k_mat_ = quu_inv * (Matrix{Float64}(I, prob.nᵤ, prob.nᵤ) - dgdu_active' * g_mat_)
@@ -125,14 +168,18 @@ function backward_sweep(prob, model_quadprog, traj, Δx_all, diffs, Δ_trust_reg
             β_k = -k_mat_ * qxu' - g_mat_' * dgdx_active
             γ_k = -k_mat_ * quλ
         else
-            # There is no active Constraint
-            α_k = -quu_inv * qu
+            # The pseudoinverse alone would discard the nullspace component.
+            α_k = step
             β_k = -quu_inv * qxu'
             γ_k = -quu_inv * quλ
         end
 
-        # Substitute Control Law
-        β_k = option.backward.safe_guard_param * norm(α_k .+ option.backward.near_zero_s) / maximum([option.backward.safe_guard_param * norm(α_k .+ option.backward.near_zero_s), norm(β_k * Δx_all[:, k])]) * β_k # Lantoine et al. 2012, Part 2, Eq.(8)
+        # Limit the state feedback (Lantoine et al. 2012, Part 2, Eq. 8).
+        cap = option.backward.safe_guard_param * norm(α_k .+ option.backward.near_zero_s)
+        feedback = norm(β_k * Δx_all[:, k])
+        if feedback > cap
+            β_k .*= cap / feedback
+        end
         policy.α_all[:, k] = α_k
         policy.β_all[:, :, k] = β_k
         policy.γ_all[:, :, k] = γ_k

@@ -1,0 +1,13 @@
+# 1-based MSJL phase. Target is specified at et_node + tof_fwd.
+phase_index = 1
+center_id = 10
+target_frame = "ECLIPJ2000"
+gm_km3_s2 = 132712440041.9393
+target_rv = [99999914.0, 131148.0, 0.0, -0.0478, 36.43, 0.0]
+lagrange_multiplier = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+static_param = [10.0]
+
+[solver]
+max_minor_iter = 150
+tol_feasible = 1.0e-7
+is_silent = true

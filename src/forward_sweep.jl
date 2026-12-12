@@ -1,5 +1,25 @@
 using LinearAlgebra
 
+function check_thrust_limit(limit)
+    isfinite(limit) && limit >= 0 || throw(ArgumentError("max_thrust must be finite and nonnegative"))
+end
+
+# Custom models may define their own constraints without a thrust bound.
+function controls_feasible(model, u_all, tol)
+    all(isfinite, u_all) || return false
+    hasproperty(model, :params) && hasproperty(model.params, :max_thrust) || return true
+    return all(u -> norm(u) <= model.params.max_thrust + tol, eachcol(u_all))
+end
+
+function saturate!(u, limit)
+    check_thrust_limit(limit)
+    n = norm(u)
+    if n > limit
+        u .*= limit / n
+    end
+    return u
+end
+
 """
 Forward Sweep Propagation (without Computaion of Derivatives)
 
@@ -48,7 +68,7 @@ function forward_sweep_propagate(prob, traj, policy, Δ_trust_region, traj_new, 
         traj_new.u_all[:, k] = traj.u_all[:, k] + option.forward.safe_guard_param * Δ_trust_region / max(option.forward.safe_guard_param * Δ_trust_region, norm(du)) * du # New control
 
         if option.forward.is_saturated
-            traj_new.u_all[:, k] *= min(1.0, prob.model.params.max_thrust / norm(traj_new.u_all[:, k]))
+            saturate!(view(traj_new.u_all, :, k), prob.model.params.max_thrust)
         end
 
         # Propagate Trajectories

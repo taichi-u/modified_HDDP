@@ -164,7 +164,7 @@ end
 """
    propagate(prob, kwargs...)
 
-Computes the equation of motion for the two body problem.
+Throws `PropagationError` if integration fails or the last sample is not the requested endpoint.
 
 # Arguments
 - `tbp`: TwoBodyPropagator definition
@@ -182,7 +182,7 @@ function propagate(tbp::TwoBodyPropagator; kwargs...)
 
         # Define and solve of ODEProblem
         prob = ODEProblem(eom_tbp!, tbp.x0, tbp.tspan, tbp.kwargs)
-        sol_ = solve(prob, Vern7(); kwargs_...)
+        sol_ = solve_to_endpoint(prob; kwargs_...)
 
         # Postprocess (Unscaling)
         t_all = sol_.t
@@ -198,7 +198,7 @@ function propagate(tbp::TwoBodyPropagator; kwargs...)
 
         ## Define and solve of ODEProblem
         prob = ODEProblem(eom_tbp_with_stm!, x0_, tbp.tspan, tbp.kwargs)
-        sol_ = solve(prob, Vern7(); kwargs_...)
+        sol_ = solve_to_endpoint(prob; kwargs_...)
 
         ## Postprocess (Reshape STMs and unscaling)
         t_all = sol_.t
