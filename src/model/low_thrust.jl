@@ -109,10 +109,12 @@ function stage_constraint_func_diff(model::LowThrustModel, x, u, t, p, dg)
     return dg
 end
 
-function make_propagator(model::LowThrustModel, y, need_stm)
+independent_step(model::TwoBodyProblem) = model.params.Δt
+independent_step(model::Union{TwoBodySundman,DestinySpiral}) = model.params.Δν
+
+function make_propagator(model::LowThrustModel, y, need_stm, step=independent_step(model))
     p = model.params
-    C, step = model isa TwoBodyProblem ? (TwoBodyPropagator, p.Δt) :
-                                         (TwoBodySundmanPropagator, p.Δν)
+    C = model isa TwoBodyProblem ? TwoBodyPropagator : TwoBodySundmanPropagator
     return C(y, (0.0, step); μ=p.μ, isp=p.isp, g0=p.g0/(p.lsf/p.tsf^2),
              control_formulation=p.control_formulation, max_thrust=p.max_thrust,
              eps_mass_leak=p.dm_eps, need_stm)
@@ -127,8 +129,8 @@ function check_stages(x, u)
     return n
 end
 
-function low_thrust_step(model, x, u)
-    _, state = propagate(make_propagator(model, [x; u], false);
+function low_thrust_step(model, x, u, step=independent_step(model))
+    _, state = propagate(make_propagator(model, [x; u], false, step);
                          save_everystep=false, save_start=false)
     return state[1:7,end]
 end

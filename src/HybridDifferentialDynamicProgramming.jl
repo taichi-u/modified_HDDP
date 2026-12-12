@@ -412,5 +412,8 @@ function solve_hddp(prob, record_policy; kwargs...)
 end
 
 include("util/msjl.jl")
+include("shooting/problem.jl")
+include("shooting/rollout.jl")
+include("shooting/optimizer.jl")
 
 end # module DifferentialDynamicProgramming

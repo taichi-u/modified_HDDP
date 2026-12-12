@@ -57,24 +57,24 @@ function thrust_dual(y, v, K, b)
     return dot(s,z) - dot(z,z)/2 + dot(b,y), z, K*z-b, M
 end
 
-function project_terminal(v, G, z0, r, λ0)
+function project_terminal(v, G, z0, r, λ0, dual=thrust_dual; extended=false)
     scale = 1 ./ max.(eps(), norm.(eachrow(G)))
     K = scale .* G
     b = K*z0 - scale .* r
     y = λ0 ./ scale
-    obj, z, e, M = thrust_dual(y, v, K, b)
+    obj, z, e, M = dual(y, v, K, b)
     # Far from the target the tangent constraints may be infeasible. Keep
     # the best scaled residual and bound the work on this local model.
     best = (error=norm(e), z=z, y=y, iter=0)
-    limit = max(100, 4norm(y) + 2norm(v))
-    for i in 1:80
+    limit = max(extended ? 1e5 : 100, 4norm(y) + 2norm(v))
+    for i in 1:(extended ? 130 : 80)
         norm(e,Inf) < 1e-13 && break
         damping = clamp(0.001norm(e), 1e-11, 0.02)
         step = (Symmetric(M) + damping*I) \ e
-        step ./= max(1, norm(step)/max(50, 2norm(v)))
+        step ./= max(1, norm(step)/max(extended ? 1000. : 50., 2norm(v)))
         a = 1.0
         while a > 1e-12
-            h, zn, en, N = thrust_dual(y+a*step, v, K, b)
+            h, zn, en, N = dual(y+a*step, v, K, b)
             if h <= obj - 0.01a*dot(step,e) + max(1e-14, 1e-13abs(obj))
                 obj, z, e, M = h, zn, en, N
                 y += a*step
@@ -83,7 +83,7 @@ function project_terminal(v, G, z0, r, λ0)
             end
             a /= 2
         end
-        (a <= 1e-12 || i > best.iter+12 || norm(y) > limit) && break
+        (a <= 1e-12 || i > best.iter+(extended ? 30 : 12) || norm(y) > limit) && break
     end
     return best.z, best.y .* scale, best.error
 end
@@ -135,17 +135,24 @@ function thrust_tangent!(dy, y, p, t)
     return nothing
 end
 
-function thrust_jacobian(model, x, q)
+function thrust_jacobian(model, x, q, step=independent_step(model))
     p = model.params
     sundman = !(model isa TwoBodyProblem)
-    params = (; p.μ, p.isp, p.max_thrust, g0=p.g0/(p.lsf/p.tsf^2),
-               sundman, command=q)
-    span = (0.0, sundman ? p.Δν : p.Δt)
+    # Cartesian dynamics embed in (τ,w) with unit thrust, τ=√(u'u+ε)
+    # and w=u. The chain rule below includes the derivative of mass loss.
+    native = uses_throttle(model)
+    h = native ? q[1] : sqrt(dot(q,q)+p.dm_eps)
+    command = native ? q : [h; q./h]
+    params = (; p.μ, p.isp, max_thrust=native ? p.max_thrust : 1.0,
+               g0=p.g0/(p.lsf/p.tsf^2), sundman, command)
+    span = (0.0, step)
     y = [x; vec(Matrix{Float64}(I,7,11))]
     problem = Dynamics.ODEProblem(thrust_tangent!, y, span, params)
     sol = Dynamics.solve_to_endpoint(problem; reltol=1e-11, abstol=1e-12,
                                      save_everystep=false, save_start=false)
-    return reshape(sol.u[end][8:end],7,11)
+    J = reshape(sol.u[end][8:end],7,11)
+    native && return J
+    return hcat(J[:,1:7], J[:,9:11] + J[:,8]*(q/h)')
 end
 
 # Back-propagate all terminal rows and the objective in one sweep. For the
