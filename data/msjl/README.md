@@ -1,23 +1,33 @@
 # MSJLの初期推定をHDDPで更新する
 
-MSJLの低推力軌道から、指定した1フェーズの前進区間を取り出してHDDPで計算します。既存のHDDP形式と `solve` は引き続き利用できます。MSJL本体やYAMLパッケージの追加は不要です。
+入力はMSJLの設定・初期推定とHDDPの補足設定です。再計算では共通設定をそのまま使い、残りの2ファイルを前回の出力に差し替えます。MSJL本体やYAMLパッケージは不要です。
+
+| ファイル | 役割 |
+| --- | --- |
+| [`config001.toml`](config001.toml) | MSJL共通のモデル、中心天体、慣性系、推進系、単位設定。フェーズ別の設定を優先します。 |
+| [`iniguess001.toml`](iniguess001.toml) | MSJL共通の初期状態、基準時刻、飛行時間、分割点、推力履歴。 |
+| [`hddp001.toml`](hddp001.toml) | HDDP専用の対象フェーズ、重力定数、終端目標、初期乗数、重み、収束条件。 |
+| [`result/iniguess001.toml`](../../docs/review/2026-12-12-phases/results/result/iniguess001.toml) | MSJLに戻せる更新済みの初期推定。入力と同じファイル名で別のフォルダーに保存します。 |
+| [`result/hddp-result.toml`](../../docs/review/2026-12-12-phases/results/result/hddp-result.toml) | HDDP用の再開設定、対象区間の全節点状態、残差、反復履歴、静的パラメーター、最終乗数。 |
+
+`scripts/run-msjl.jl` は選択したフェーズの前進区間を解きます。初期・終端の一部を自由にする場合、接続点・質量・時刻を最適化する場合、逆時間伝播を使う場合は、同じ入出力の分け方で [`scripts/run-phases.jl` の例](phases/README.md)を使えます。
 
 ## 動かし方
 
 プロジェクト直下で実行します。出力先には親フォルダーが存在する新しい名前を指定します。Windowsの例ではJuliaのパッケージキャッシュを無効にしています。
 
 ```powershell
-julia --project=. --startup-file=no --compiled-modules=no --pkgimages=no scripts/run-msjl.jl data/msjl/config001.toml data/msjl/iniguess001.toml data/msjl/hddp001.toml result001
-julia --project=. --startup-file=no --compiled-modules=no --pkgimages=no scripts/run-msjl.jl data/msjl/config001.toml result001/iniguess001.toml result001/hddp-result.toml result002
+julia --project=. --startup-file=no --compiled-modules=no --pkgimages=no scripts/run-msjl.jl data/msjl/config001.toml data/msjl/iniguess001.toml data/msjl/hddp001.toml result
+julia --project=. --startup-file=no --compiled-modules=no --pkgimages=no scripts/run-msjl.jl data/msjl/config001.toml result/iniguess001.toml result/hddp-result.toml result-again
 ```
 
-1回目は同梱の二体問題、2回目は保存した推力と乗数を初期値にした再最適化です。信頼領域半径や反復カウンターは初期化されます。収束した場合の終了コードは0です。未収束でも有限で出力可能な結果なら保存し、終了コード2を返します。ファイルや設定のエラーは例外として通知します。
+1回目は同梱の二体問題、2回目は保存した推力と乗数を初期値にした再最適化です。信頼領域半径や反復カウンターは初期化されます。3変数例は同じ初期推定を再伝播すると全状態が一致し、再最適化するとさらに16回の判定で終端精度が上がります。収束した場合の終了コードは0です。未収束でも有限で出力可能な結果なら保存し、終了コード2を返します。ファイルや設定のエラーは例外として通知します。
 
 ```julia
 using HybridDifferentialDynamicProgramming
 c = load_msjl_case("data/msjl/config001.toml", "data/msjl/iniguess001.toml", "data/msjl/hddp001.toml")
 status, trace, z = solve(c.problem; c.options...)
-files = save_msjl_result(c, status, trace, z, "result003")
+files = save_msjl_result(c, status, trace, z, "result-julia")
 ```
 
 ### 無推力時に質量を保つ4変数形式
@@ -52,20 +62,13 @@ dm_eps = 0.0
 - 射影法は `tol_feasible` で終端残差と入力範囲、`tol_optimal` で制約内の一次最適性を確認します。各反復の `stationarity_gap` は更新を判定した時点、`cost` と `phase_constraint` は判定後の値です。最終の収束確認では更新を行いません。`step_fraction` は探索方向に沿って実際に進んだ割合です。射影法で使う信頼領域の設定は `Δ_ini`、`Δ_min`、`Δ_max` です。方向とスロットルの範囲は常に適用します。
 - `thrust.csv` と補足TOMLの `[thrust]` に、時刻 [s]、実推力の各成分と大きさ [N]、質量流量に対応する力 [N]、状態差と指令値から別々に計算した燃料消費 [kg] が残ります。`figures/` には大きさ（`thrust-magnitude`）、各成分の単独図（`thrust-x`、`thrust-y`、`thrust-z`）、3成分を縦に並べた図（`thrust-components`）、大きさも含む4段図（`thrust-history`）をPDFとPNGの両方で保存します。後から描画する場合は `julia --project=. scripts/plot-thrust.jl native001/thrust.csv native001/figures` を実行します。
 
-## ファイルの分担
+## 制御則と推力履歴の保存
 
-| ファイル | 役割 |
-| --- | --- |
-| [config001.toml](config001.toml) | MSJLの共通設定。`auxdata` にフェーズごとの `phase.auxdata` を再帰的に重ね、単位スケール、推進系、座標系、中心天体を読みます。 |
-| [iniguess001.toml](iniguess001.toml) | MSJLの `[[phase]]` から状態、時刻、飛行時間、推力、分割点を読みます。 |
-| [hddp001.toml](hddp001.toml) | HDDP用の対象番号、終端目標、重力定数、初期乗数、モデル重み、反復条件を指定します。 |
-| [3変数で出力したiniguess001.toml](../../docs/review/2026-12-12-thrust/results/msjl-cartesian/iniguess001.toml) | 新しいフォルダーに元の初期推定と同じ名前で書き出します。選択した前進推力と、存在すればそのネイティブ表現を更新します。 |
-| [3変数のhddp-result.toml](../../docs/review/2026-12-12-thrust/results/msjl-cartesian/hddp-result.toml) | 補足設定に最終乗数、静的パラメーター、終了状態、残差、全節点の物理量、反復履歴を加えます。再計算時はこのファイルを3番目の引数に渡します。 |
-| [4変数で出力したiniguess001.toml](../../docs/review/2026-12-12-thrust/results/msjl-native/iniguess001.toml) | `control_fwd` に実推力の3成分 [N]、`native_control_fwd` に無次元の4成分を保存します。 |
-| [4変数のhddp-result.toml](../../docs/review/2026-12-12-thrust/results/msjl-native/hddp-result.toml) | 再計算に必要な補足情報、推力履歴、無推力時の質量変化と緩和による消費差を確認できます。 |
-| [4変数のthrust.csv](../../docs/review/2026-12-12-thrust/results/msjl-native/thrust.csv) | 区間ごとの数値を[推力の大きさ](../../docs/review/2026-12-12-thrust/results/msjl-native/figures/thrust-magnitude.pdf)と[各軸の履歴](../../docs/review/2026-12-12-thrust/results/msjl-native/figures/thrust-components.pdf)で確認できます。 |
+- [`result/hddp-policy.toml`](../../docs/review/2026-12-12-phases/results/result/hddp-policy.toml) に α・β・γ、基準の状態・制御・乗数、乗数増分を保存します。再計算だけなら読み込む必要はありません。既定は保存ありで、`[solver]` に `record_policy = false` と書くと省略できます。有効な反復がない場合も出力されません。
+- [`result/thrust.csv`](../../docs/review/2026-12-12-phases/results/result/thrust.csv) に各区間の両端時刻、実推力、大きさ、質量流量に対応する力、質量差と予測消費量を保存します。`--plot` で [大きさ](../../docs/review/2026-12-12-phases/results/result/figures/thrust-magnitude.pdf) と [3成分](../../docs/review/2026-12-12-phases/results/result/figures/thrust-components.pdf) などを生成します。
+- 4変数も同じ分担です。[更新推定](../../docs/review/2026-12-12-phases/results/result-native/iniguess001.toml)には実推力と4変数指令の両方が入ります。[診断](../../docs/review/2026-12-12-phases/results/result-native/hddp-result.toml)から[制御則](../../docs/review/2026-12-12-phases/results/result-native/hddp-policy.toml)を参照できます。HDDPでは最後の収束判定時または採択時の更新前に計算した係数です。射影法では最終解を線形化した補助制御則です。[評価方法](../../README.md#reusing-a-feedback-policy)を参照してください。
 
-MSJLの `solver` ファイルはMSJL実行時に従来どおり使用します。HDDPで使う反復条件は補足の `[solver]` に指定します。MSJLの目的関数、変数境界、パッチ制約をHDDPの問題へ自動変換する機能はありません。初期状態・飛行時間は固定し、終端の位置と速度を一致させ、推力上限を課します。
+MSJLの `solver` ファイルはMSJL実行時に従来どおり使用します。HDDPで使う反復条件は補足の `[solver]` に指定します。MSJLの目的関数、変数境界、パッチ制約をHDDPの問題へ自動変換する機能はありません。単一前進区間では初期状態・飛行時間を固定し、終端の位置と速度を一致させ、推力上限を課します。
 
 ### 補足入力の単位と規約
 
@@ -74,8 +77,9 @@ MSJLの `solver` ファイルはMSJL実行時に従来どおり使用します�
 - `lagrange_multiplier` は無次元の終端制約6本に対する初期値です。省略時はゼロです。`static_param` の既定値は空配列です。`cxf` は無次元の終端誤差の二乗に掛ける6係数、`cmf` は無次元の終端質量に対する係数です。既定値は順に `[10,10,10,100,100,100]` と `0.05` です。
 - `[solver]` で `max_minor_iter`、`tol_feasible`、`tol_optimal`、`is_silent`、4変数用の `throttle_step` と、`solve` の `trust_region`、`forward`、`backward` 各テーブルを指定できます。UnicodeキーはTOMLの規則に従い引用符で囲みます。
 - `diagnostics.residual_inf_scaled` は無次元の最大絶対残差、`residual_rv` は物理単位での符号付き残差です。`trajectory.state_by_node` は節点順に [km, km, km, km/s, km/s, km/s, kg] で並びます。`history` は指標ごとに反復番号を持ちます。更新のない反復には `state_step` がなく、実測の減少量が定義されない場合は `dj_act` が `nan` になります。
+- `tol_feasible` は無次元です。この例は `lsf = 1e8` km なので、位置の許容差を各軸1 mにするには `1e-11` が目安です。既定の3変数例は終了時の最大位置成分誤差が約40 mです。[精度比較](../../docs/review/2026-12-12-phases/results/single.toml)で、再開時と許容値を厳しくした場合の両方を確認できます。
 
-### 適用範囲
+### 単一前進区間の適用範囲
 
 - 対象は7状態、等時間刻み、正の飛行時間、直交3軸の推力 [N] です。`2bp` / `two_body` の直交推力、または中心天体だけを含む `nbp` が対象です。慣性座標系は `J2000` と `ECLIPJ2000` に対応し、`vinf_rsw`、多天体摂動、非等間隔の格子はエラーにします。
 - 入力には成分順の一次元配列、成分ごとの3行、`physical_control_layout="column_major"` の時系列順を使用できます。4変数の保存解を3変数に変換する際は、正のスロットルで方向の長さが1未満なら拒否します。

@@ -5,10 +5,11 @@ The Julia package name remains `HybridDifferentialDynamicProgramming`.
 
 ## Run the package
 
-The changes in [PR #2](https://github.com/taichi-u/modified_HDDP/pull/2) are on the review branch. Clone that branch and instantiate the Julia environment.
+The phase and policy branch builds on [PR #2](https://github.com/taichi-u/modified_HDDP/pull/2).
+Clone the review branch and instantiate the Julia environment.
 
 ```sh
-git clone --branch codex/hddp-correctness https://github.com/taichi-u/modified_HDDP.git
+git clone --branch codex/hddp-phases https://github.com/taichi-u/modified_HDDP.git
 cd modified_HDDP
 julia --project=. -e 'using Pkg; Pkg.instantiate()'
 julia --project=. -e 'using Pkg; Pkg.test()'
@@ -50,7 +51,8 @@ The plotting script writes `thrust-magnitude`, `thrust-x`, `thrust-y` and
 
 The four-control mode defaults to a projected first-order search in (τ, τd)
 to allow restart from a coast. Use `solve(problem; throttle_step="hddp")`
-for the quadratic HDDP update. Cartesian models always use HDDP. See the
+for the quadratic HDDP update. In `solve(::HDDP)`, Cartesian controls use
+the quadratic step. See the
 [numerical checks and figures](docs/review/2026-12-12-thrust/README.md),
 the [interactive histories](docs/review/2026-12-12-thrust/thrust-viewer.html)
 and the [Marp slides in Japanese](docs/review/2026-12-12-thrust/hddp-thrust.pdf).
@@ -72,9 +74,47 @@ julia --project=. scripts/run-msjl.jl data/msjl/config-native001.toml data/msjl/
 See the [Cartesian example](docs/review/2026-12-12-msjl/hddp-msjl.pdf)
 and [solver corrections](docs/review/2026-12-12-fixes/hddp-fixes.pdf).
 
+## Free boundary states, mass, time and multiple phases
+
+[This example](data/msjl/phases/README.md) solves a two-body transfer from
+zero thrust, propagating forward from departure and backward from arrival.
+It frees all seven components of the common node, final mass, departure
+epoch and the first flight time. The restart uses the original configuration
+plus the two new TOML files. To also vary launch mass, departure vx, arrival
+vy and both durations with a free arrival date, use the
+[alternative supplement](data/msjl/phases/hddp-free.toml) with the same MSJL inputs.
+
+```sh
+julia --project=. scripts/run-phases.jl data/msjl/phases/config.toml data/msjl/phases/iniguess.toml data/msjl/phases/hddp.toml transfer --plot
+julia --project=. scripts/run-phases.jl data/msjl/phases/config.toml transfer/iniguess.toml transfer/hddp-result.toml again
+```
+
+```julia
+using HybridDifferentialDynamicProgramming
+c = load_msjl_phases("data/msjl/phases/config.toml", "data/msjl/phases/iniguess.toml", "data/msjl/phases/hddp.toml")
+status, history, z = solve(c.problem; c.options...)
+@show status z.parameters z.epoch_s z.nodes[7,:]
+files = save_msjl_phases(c, status, history, z, "transfer-api")
+```
+
+`solve(::MultiPhaseProblem)` uses projected multiple shooting, with
+first derivatives of the transitions, a regularized equality step and
+a merit line search. The original `solve(::HDDP)` remains available.
+Use `StaticParameter` in place of a fixed number in a boundary state,
+epoch or positive two-body duration. The optional `objective` and
+`equalities` callbacks receive physical boundaries and named parameters.
+Discrete LQR and DoubleIntegrator phases retain their fixed time grid.
+All phases share continuous states. Gravity is two-body in a common
+inertial frame. There are no flyby resets or ephemeris constraints.
+
+The [numerical review](docs/review/2026-12-12-phases/README.md) includes
+analytic comparisons, allocation measurements, the MSJL reader check
+and [Marp slides](docs/review/2026-12-12-phases/hddp-phases.pdf).
+
 ## Reusing a feedback policy
 
 ```julia
+using HybridDifferentialDynamicProgramming
 p = HDDP(LQR(), load_trjdata_from_toml("data/lqr_traj_iniguess001.toml"))
 status, trace, z = solve(p; policy_file="lqr-policy.toml")
 s = load_policy_from_toml("lqr-policy.toml")
@@ -101,6 +141,9 @@ stored multiplier increment. Check the status before using the trajectory.
 Use `record_policy=false` to omit the snapshot. `save_trjdata_to_toml` includes
 it by default, with `include_policy=false` for a compact restart.
 `save_msjl_result` writes a separate `hddp-policy.toml` when available.
+`save_msjl_phases` writes `hddp-policy-1.toml`, `hddp-policy-2.toml`, etc.
+The suffix follows chronological arc order. Each file uses the full multiplier
+vector. For fixed controls the auxiliary increments are zero.
 Standalone policy files require a fresh path. The keys `alpha`, `beta`, `gamma`
 are column-major arrays of sizes (nu,N), (nu,nx,N), (nu,nlambda,N).
 
