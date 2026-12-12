@@ -2,6 +2,8 @@
 
 [修正スライド](hddp-fixes.pdf) と [Marp原稿](hddp-fixes.md) を収録しています。HTML版は図を内蔵しており、左右の矢印キーでページを切り替えられます。原稿の再変換にはMarpのHTML有効化と同じ階層の `assets` が必要です。
 
+この資料の数値は14件を修正した時点の記録です。信頼領域の追加修正後の試行回数と、4変数モデルを含む再検証結果は[最新の数値比較](../2026-12-12-thrust/README.md)にあります。
+
 ## 再現方法
 
 Windows上のJulia 1.12.6で検証しました。リポジトリまたは同梱の検証用プロジェクトの直下で実行してください。未解決の環境では最初に `julia --startup-file=no --compiled-modules=no --pkgimages=no --project=. -e "using Pkg; Pkg.instantiate(; allow_autoprecomp=false)"` で依存関係を取得します。

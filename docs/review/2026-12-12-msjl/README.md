@@ -2,6 +2,8 @@
 
 [PDF](hddp-msjl.pdf) ・ [Marp原稿](hddp-msjl.md) ・ [HTML](hddp-msjl.html) ・ [設定と再実行手順](../../../data/msjl/README.md)
 
+この資料は3変数形式を導入した時点の記録です。[4変数での再開と推力履歴](../2026-12-12-thrust/README.md)では、後退区間を含む入出力や、推力配列と時刻の型も検証しています。
+
 ## 検証条件
 
 Windows上のJulia 1.12.6で実行しました。リポジトリ直下で次のコマンドを使います。
