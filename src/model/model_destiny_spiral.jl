@@ -132,51 +132,6 @@ function stage_cost_func_diff(model::DestinySpiral, x_all, u_all, t_all, p, dl)
 end
 
 """
-Phase Cost Function of Two Body Problem with Sundman Transformation
-
-# Arguments
-- `xf`: Final state vectors on trajectory.
-- `p`: Static parameters.
-
-# Returns
-- `ϕ`: Phase cost values.
-"""
-function phase_cost_func(model::DestinySpiral, xf, p)
-    # Calculation of Phase Constraints
-    ψ = phase_constraint_func(model, xf, p)
-
-    # Calculation of Phase Cost
-    ϕ = -model.params.cmf * xf[7] + ψ' * diagm(model.params.cxf) * ψ
-    return ϕ
-end
-
-"""
-Derivatives of Phase Cost Function of Two Body Problem with Sundman Transformation
-
-# Arguments
-- `xf`: Final state vectors on trajectory.
-- `p`: Static parameters.
-- `dϕ`: Derivatives of phase cost (For output).
-
-# Returns
-- `dϕ`: Derivatives of phase cost (For output).
-"""
-function phase_cost_func_diff(model::DestinySpiral, xf, p, dϕ)
-    # Calculation of Phase Constraints
-    ψ = phase_constraint_func(model, xf, p; differentiating=true)
-    dψ_dx_auto = ForwardDiff.jacobian((x) -> phase_constraint_func(model, x, p), xf[1:6])
-    d2ψ_dx2_auto = reshape(ForwardDiff.jacobian(xf -> ForwardDiff.jacobian((x) -> phase_constraint_func(model, x, p), xf[1:6]), xf[1:6]), 1, 6, 6)
-
-    # Calculate Derivatives of the Phase Cost
-    dϕ.dx .= 0.0
-    dϕ.dxx .= 0.0
-    dϕ.dx[1:6] = 2.0 * ψ' * diagm(model.params.cxf) * dψ_dx_auto
-    dϕ.dx[7] = -model.params.cmf
-    dϕ.dxx[1:6, 1:6] = 2.0 * dψ_dx_auto' * diagm(model.params.cxf) * dψ_dx_auto + 2.0 * ψ[1] * model.params.cxf[1] * d2ψ_dx2_auto[1, :, :]
-    return dϕ
-end
-
-"""
 Phase Constraint Function
 
 # Arguments

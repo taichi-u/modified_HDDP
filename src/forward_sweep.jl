@@ -21,6 +21,8 @@ function saturate!(u, limit)
     return u
 end
 
+terminal_cost_diff(model, xf, p, dϕ, dψ) = phase_cost_func_diff(model, xf, p, dϕ)
+
 stage_value(model, x, u, k, p) = stage_cost_func(model, x[:,k], u[:,k], NaN, p)[1]
 
 """
@@ -115,9 +117,10 @@ Forward Sweep Calculation of Derivatives
 function forward_sweep_diff(prob, traj, diffs, option)
     diffs.df = dynamics_func_diff(prob.model, traj.x_all, traj.u_all, NaN, traj.p, diffs.df) # NaN = traj.t_all
     diffs.dl = stage_cost_func_diff(prob.model, traj.x_all, traj.u_all, NaN, traj.p, diffs.dl) # NaN = traj.t_all
-    diffs.dϕ = phase_cost_func_diff(prob.model, traj.x_all[:, end], traj.p, diffs.dϕ)
     diffs.dg = stage_constraint_func_diff(prob.model, traj.x_all, traj.u_all, NaN, traj.p, diffs.dg) # NaN = traj.t_all
-    diffs.dψ = phase_constraint_func_diff(prob.model, traj.x_all[:, end], traj.p, diffs.dψ)
+    xf = traj.x_all[:,end]
+    diffs.dψ = phase_constraint_func_diff(prob.model, xf, traj.p, diffs.dψ)
+    diffs.dϕ = terminal_cost_diff(prob.model, xf, traj.p, diffs.dϕ, diffs.dψ)
 
     return diffs
 end

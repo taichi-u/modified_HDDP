@@ -210,42 +210,23 @@ function solve_hddp(prob, record_policy; kwargs...)
 
     # Initialization
     trace = MVHistory() # Trace of optimization steps
-    traj = Trajectory(
-        zeros(prob.nₓ, prob.n_stage + 1), # x_all, State trajectory
-        copy(prob.u_all_guess), # u_all, Control on trajectory
-        copy(prob.λ), # λ, Lagrange multiplier
-        copy(prob.p) # p, Static parameters
-    )
-    traj.x_all[:, 1] .= prob.x0 # Initial state
-    traj_new = Trajectory(
-        zeros(prob.nₓ, prob.n_stage + 1), # x_all_new, State trajectory
-        copy(prob.u_all_guess), # u_all_new, Control on trajectory
-        copy(prob.λ), # λ_new, Lagrange multiplier
-        copy(prob.p) # p_new, Static parameters
-    )
-    costs = CostConstraints(
-        zeros(prob.n_stage), # l_cost_all, Cost on trajectory
-        0.0, # ϕ_cost, Phase cost
-        zeros(prob.n_λ), # ψ_constr, Phase constraint
-    )
-    costs_new = CostConstraints(
-        zeros(prob.n_stage), # l_cost_all_new, Cost on trajectory
-        0.0, # ϕ_cost_new, Phase cost
-        zeros(prob.n_λ), # ψ_constr_new, Phase constraint
-    )
-
+    option.max_minor_iter isa Integer && option.max_minor_iter >= 0 ||
+        throw(ArgumentError("max_minor_iter must be a nonnegative integer"))
     if uses_throttle(prob.model)
-        if option.throttle_step in ("projected", :projected)
-            forward_sweep_propagate(prob, traj, nothing, option.trust_region.Δ_ini, traj_new, costs, option)
-            return solve_throttle(prob, traj_new, traj, costs, costs_new, trace, option, record_policy)
-        end
-        option.throttle_step in ("hddp", :hddp) ||
+        option.throttle_step in ("projected", :projected, "hddp", :hddp) ||
             throw(ArgumentError("throttle_step must be projected or hddp"))
     end
-
-    if option.max_minor_iter == 0
-        forward_sweep_propagate(prob, traj, nothing, option.trust_region.Δ_ini, traj_new, costs, option)
-        return :max_minor_iter, trace, traj_new
+    new_trajectory() = Trajectory(zeros(prob.nₓ,prob.n_stage+1),copy(prob.u_all_guess),
+                                  copy(prob.λ),copy(prob.p))
+    new_costs() = CostConstraints(zeros(prob.n_stage),0.,zeros(prob.n_λ))
+    traj, costs = new_trajectory(), new_costs()
+    # The initial rollout has no feedback. It can write directly to the
+    # nominal arrays, and replay-only runs never need trial buffers.
+    forward_sweep_propagate(prob, traj, nothing, option.trust_region.Δ_ini, traj, costs, option)
+    option.max_minor_iter == 0 && return :max_minor_iter, trace, traj
+    traj_new, costs_new = new_trajectory(), new_costs()
+    if uses_throttle(prob.model) && option.throttle_step in ("projected", :projected)
+        return solve_throttle(prob, traj, traj_new, costs, costs_new, trace, option, record_policy)
     end
 
     Δx_all = zeros(prob.nₓ, prob.n_stage + 1) # Change in state trajectory
@@ -265,11 +246,6 @@ function solve_hddp(prob, record_policy; kwargs...)
     is_updated = true # Update flag
     hddp_status = :initial # HDDP initial status
     Δ_trust_region = option.trust_region.Δ_ini # Trust region radius
-
-    # Step 0: Forward sweep propagate trajectory
-    traj_new, costs = forward_sweep_propagate(prob, traj, policy, Δ_trust_region, traj_new, costs, option)
-    traj.x_all .= traj_new.x_all
-    traj.u_all .= traj_new.u_all
 
     attempts = 0
     accepted = 0
@@ -361,8 +337,8 @@ function solve_hddp(prob, record_policy; kwargs...)
             traj.u_all .= traj_new.u_all
             costs.l_cost_all .= costs_new.l_cost_all
             costs.ϕ_cost = costs_new.ϕ_cost
-            costs.ψ_constr = costs_new.ψ_constr
-            traj.λ += Δλ
+            costs.ψ_constr .= costs_new.ψ_constr
+            traj.λ .+= Δλ
             is_updated = true
 
         else

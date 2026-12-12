@@ -15,6 +15,13 @@ function compare_memory(dir=joinpath(@__DIR__,"results","memory"))
                 "   allocation ratio=",b["allocated_bytes"]/a["allocated_bytes"])
         end
     end
+    @testset "Feedback workspace at fixed horizon" begin
+        a,b=readcase("law-before"),readcase("law-after")
+        @test a["checksum"] ≈ b["checksum"] atol=1e-12
+        @test a["n"] == b["n"] == 12000
+        @test a["snapshot"] == b["snapshot"]
+        @test maximum(b["allocated"]) < minimum(a["allocated"])
+    end
     @testset "Windows x64 private commit after repeated OSQP calls" begin
         a, b = readcase("native-before-long"), readcase("native-after-long")
         @test a["qp_solves"] == b["qp_solves"] == 24960

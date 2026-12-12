@@ -29,29 +29,54 @@ function linearized_policy(stage!, z, J, g, H, W, iter, direction, cone;
     nx = size(z.x_all,1)
     nu, n = size(z.u_all)
     law = ControlPolicy(nu,nx,length(z.λ),n)
-    indices = direction == :forward ? (n:-1:1) : (1:n)
     if !fixed
-        for k in indices
-            A, B = view(J,:,1:nx,k), view(J,:,nx+1:nx+nu,k)
-            qxx = A' * H * A
-            qux = B' * H * A
-            quu = B' * H * B + regularization*I
-            qx, qu = A' * g, B' * g
-            stage!(qx, qu, qxx, quu, k)
-            R = cholesky(Symmetric(quu))
-            a, b, c = -(R \ qu), -(R \ qux), -(R \ (B' * W))
-            law.α_all[:,k] .= a
-            law.β_all[:,:,k] .= b
-            law.γ_all[:,:,k] .= c
-            g = qx + qux' * a
-            U = qxx + qux' * b
-            H = (U + U')/2
-            W = A' * W + qux' * c
-        end
+        # Only the previous and next values of g,H,W are live. The solves
+        # overwrite the output slices, reusing one Cholesky factor per step.
+        riccati!(stage!,law,J,copy(g),Matrix(H),Matrix(W),regularization,direction)
     end
     return PolicySnapshot(law.α_all, law.β_all, law.γ_all, copy(z.x_all), copy(z.u_all),
         copy(z.λ), zeros(length(z.λ)), copy(z.p), iter, :linearized,
         fixed ? :fixed : :postsolve, direction, cone ? :cone : :native, Inf, true, regularization)
+end
+
+function riccati!(stage!,law,J,g,H,W,ρ,direction)
+    nx,nu,n = length(g),size(law.α_all,1),size(law.α_all,2)
+    qx,qxx,nextW=similar(g),similar(H),similar(W)
+    qux,quu=zeros(nu,nx),zeros(nu,nu)
+    AtH,BtH=similar(H),similar(qux)
+    for k in (direction == :forward ? (n:-1:1) : (1:n))
+        A, B = view(J,:,1:nx,k), view(J,:,nx+1:nx+nu,k)
+        a,b,c=view(law.α_all,:,k),view(law.β_all,:,:,k),view(law.γ_all,:,:,k)
+        mul!(AtH,A',H)
+        mul!(BtH,B',H)
+        mul!(qxx,AtH,A)
+        mul!(qux,BtH,A)
+        mul!(quu,BtH,B)
+        for i in 1:nu
+            quu[i,i]+=ρ
+        end
+        mul!(qx,A',g)
+        mul!(a,B',g)
+        stage!(qx,a,qxx,quu,k)
+        R=cholesky!(Symmetric(quu))
+        a .*= -1.
+        b .= .-qux
+        mul!(c,B',W,-1.,0.)
+        ldiv!(R,a)
+        ldiv!(R,b)
+        ldiv!(R,c)
+        mul!(qx,qux',a,1.,1.)
+        mul!(qxx,qux',b,1.,1.)
+        for j in 2:nx,i in 1:j-1
+            qxx[i,j]=qxx[j,i]=(qxx[i,j]+qxx[j,i])/2
+        end
+        mul!(nextW,A',W)
+        mul!(nextW,qux',c,1.,1.)
+        g,qx=qx,g
+        H,qxx=qxx,H
+        W,nextW=nextW,W
+    end
+    return law
 end
 
 """Raw affine increment at physical interval k, before step clipping or projection."""

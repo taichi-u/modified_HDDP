@@ -157,14 +157,21 @@ end
 
 # Back-propagate all terminal rows and the objective in one sweep. For the
 # three low-thrust models the running cost depends only on the state.
-function thrust_adjoint(model, traj, diffs)
+function thrust_linearization!(model, traj, diffs)
     x, q, p = traj.x_all, traj.u_all, traj.p
     J = diffs.J
     Threads.@threads for k in axes(q,2)
         J[:,:,k] = thrust_jacobian(model, x[:,k], q[:,k])
     end
-    phase_cost_func_diff(model, x[:,end], p, diffs.dϕ)
-    phase_constraint_func_diff(model, x[:,end], p, diffs.dψ)
+    xf = x[:,end]
+    phase_constraint_func_diff(model,xf,p,diffs.dψ)
+    terminal_cost_diff(model,xf,p,diffs.dϕ,diffs.dψ)
+    return J
+end
+
+function thrust_adjoint(model, traj, diffs)
+    x,q = traj.x_all,traj.u_all
+    J = thrust_linearization!(model,traj,diffs)
     R = vcat(diffs.dψ.dx, diffs.dϕ.dx')
     G = Matrix{Float64}(undef, size(R,1), length(q))
     temp = similar(R)
@@ -207,7 +214,6 @@ end
 # Warm start the small dual (one unknown per terminal equality), then check
 # the actual nonlinear rollout with an L1 merit function and backtracking.
 function solve_throttle(prob, traj, trial, costs, next_costs, trace, option, record_policy=true)
-    option.max_minor_iter == 0 && return :max_minor_iter, trace, traj
     diffs = (; J=Array{Float64}(undef,7,11,prob.n_stage),
              dϕ=Diffϕx(7), dψ=Diffψx(prob.n_λ,7))
     trust = option.trust_region
@@ -313,7 +319,7 @@ function solve_throttle(prob, traj, trial, costs, next_costs, trace, option, rec
         end
         if record_policy && (solved || !updated || iter == option.max_minor_iter)
             # J belongs to the previous reference when the last trial was accepted.
-            updated && thrust_adjoint(prob.model, traj, diffs)
+            updated && thrust_linearization!(prob.model, traj, diffs)
             E = diffs.dψ.dx
             g = diffs.dϕ.dx + E' * traj.λ
             H = 2 * E' * Diagonal(prob.model.params.cxf) * E

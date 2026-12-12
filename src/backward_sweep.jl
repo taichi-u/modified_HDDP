@@ -87,7 +87,6 @@ Backward Sweep Calculation of HDDP
 """
 function backward_sweep(prob, _, traj, Δx_all, diffs, Δ_trust_region, expected_reduction, dv, policy, Δλ, option)
     # Initialization
-    status = :backward_success
     expected_reduction .= 0.0
     dv.dx .= 0.0
     dv.dλ .= 0.0
@@ -129,8 +128,7 @@ function backward_sweep(prob, _, traj, Δx_all, diffs, Δ_trust_region, expected
         # Compute Trust-region Coefficient
         quu_reg, trqp_status, step = trustregion_quadprog(quu, qu, Δ_trust_region, option.trust_region)
         if trqp_status != :optimal
-            status = :backward_failure
-            return status, expected_reduction, dv, policy, Δλ
+            return :backward_failure, expected_reduction, dv, policy, Δλ
         end
 
         # Compute Inverse
@@ -208,22 +206,16 @@ function backward_sweep(prob, _, traj, Δx_all, diffs, Δ_trust_region, expected
 
     end
 
-    # Update Lagrange (Calculate Δλ)
-    if status == :backward_success
-        qλ = dv.dλ[:, 1]
-        qλλ = dv.dλλ[:, :, 1]
-        qλλ = 0.5 * (qλλ + qλλ')
-        qλλ_reg, trqp_status, Δλ = trustregion_quadprog(-qλλ, -qλ, Δ_trust_region * option.trust_region.scaling_for_λ, option.trust_region)
-        if trqp_status != :optimal
-            status = :backward_failure
-            Δλ = zeros(prob.n_λ)
-        end
-
-        expected_reduction[:, end] = [qλ' * Δλ; 0.5 * Δλ' * qλλ * Δλ]
-    else
-        Δλ = zeros(prob.n_λ)
-        expected_reduction[:, end] = [qλ' * Δλ; 0.5 * Δλ' * qλλ * Δλ]
+    # Unsuccessful stage solves already returned. Only a complete sweep
+    # supplies meaningful multiplier sensitivities.
+    qλ = dv.dλ[:,1]
+    qλλ = dv.dλλ[:,:,1]
+    qλλ = 0.5 * (qλλ + qλλ')
+    _, trqp_status, Δλ = trustregion_quadprog(-qλλ, -qλ,
+        Δ_trust_region * option.trust_region.scaling_for_λ, option.trust_region)
+    if trqp_status != :optimal
+        return :backward_failure, expected_reduction, dv, policy, zeros(prob.n_λ)
     end
-
-    return status, expected_reduction, dv, policy, Δλ
+    expected_reduction[:,end] = [qλ' * Δλ; 0.5 * Δλ' * qλλ * Δλ]
+    return :backward_success, expected_reduction, dv, policy, Δλ
 end

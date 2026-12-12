@@ -1,0 +1,20 @@
+[destiny_spiral_optimal203]
+gamma_shape = [4, 1, 12000]
+intervals = 12000
+snapshot_bytes = 4512584
+status = "max_minor_iter"
+toml_bytes = 12298375
+
+[twobody_traj_iniguess001]
+gamma_shape = [4, 6, 40]
+intervals = 40
+snapshot_bytes = 22104
+status = "max_minor_iter"
+toml_bytes = 59557
+
+[twobodysundman_traj_optimal103]
+gamma_shape = [4, 5, 10000]
+intervals = 10000
+snapshot_bytes = 5040648
+status = "max_minor_iter"
+toml_bytes = 14006694

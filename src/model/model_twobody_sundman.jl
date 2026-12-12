@@ -58,46 +58,6 @@ stage_cost_func(model::TwoBodySundman, x_all, u_all, t_all, p) = stage_cost_func
 stage_cost_func_diff(model::TwoBodySundman, x_all, u_all, t_all, p, dl) = stage_cost_func_diff(model.super_model, x_all, u_all, t_all, p, dl)
 
 """
-Phase Cost Function of Two Body Problem with Sundman Transformation
-
-# Arguments
-- `xf`: Final state vectors on trajectory.
-- `p`: Static parameters.
-
-# Returns
-- `ϕ`: Phase cost values.
-"""
-function phase_cost_func(model::TwoBodySundman, xf, p)
-    ψ = phase_constraint_func(model, xf, p)
-    ϕ = -model.params.cmf * xf[7] + ψ' * diagm(model.params.cxf) * ψ
-    return ϕ
-end
-
-"""
-Derivatives of Phase Cost Function of Two Body Problem with Sundman Transformation
-
-# Arguments
-- `xf`: Final state vectors on trajectory.
-- `p`: Static parameters.
-- `dϕ`: Derivatives of phase cost (For output).
-
-# Returns
-- `dϕ`: Derivatives of phase cost (For output).
-"""
-function phase_cost_func_diff(model::TwoBodySundman, xf, p, dϕ)
-    ψ = phase_constraint_func(model, xf, p)
-    dψ = phase_constraint_func_diff(model, xf, p, Diffψx(model.num_phase_constraints,7))
-    weighted = 2 .* model.params.cxf .* ψ
-    dϕ.dx .= dψ.dx' * weighted
-    dϕ.dx[7] = -model.params.cmf
-    dϕ.dxx .= 2 .* (dψ.dx' * Diagonal(model.params.cxf) * dψ.dx)
-    for k in eachindex(ψ)
-        @views dϕ.dxx .+= weighted[k] .* dψ.dxx[k,:,:]
-    end
-    return dϕ
-end
-
-"""
 Phase Constraint Function
 
 # Arguments
