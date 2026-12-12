@@ -102,6 +102,27 @@
         end
     end
 
+    @testset "Sundman time of flight on a coasting ellipse" begin
+        # a=1, e=0.6, μ=1. Start at periapsis. At ν=π/2, cos(E)=e.
+        # Kepler's equation gives the exact time to each quarter turn.
+        e = 0.6
+        quarter = acos(e) - e*sqrt(1-e^2)
+        start = [1-e,0.,0.,0.,sqrt((1+e)/(1-e)),0.,1.]
+        m = TwoBodySundman(;params...,Δν=π/2,control_formulation=native)
+        p = problem(m,start,zeros(4,4))
+        _,_,z = solve(p;max_minor_iter=0,is_silent=true)
+        original = copy(z.x_all)
+        t = thrust_history(m,z)
+        exact = [0.,quarter,π,2π-quarter,2π] .* m.params.tsf
+        @test maximum(abs,t.elapsed_s-exact) < 1e-5
+        @test all(iszero,t.mass_used_kg)
+        @test all(iszero,t.predicted_mass_used_kg)
+        @test z.x_all == original
+        # The clock is independent of intermediate output rounding.
+        z.x_all[1,2] += 1e-6
+        @test thrust_history(m,z).elapsed_s == t.elapsed_s
+    end
+
     @testset "Variational equations at coast and under power" begin
         for (P,rhs!,augmented!) in
                 ((D.TwoBodyPropagator,D.eom_tbp!,D.eom_tbp_with_stm!),

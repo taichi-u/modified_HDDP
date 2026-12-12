@@ -1,19 +1,32 @@
 export thrust_history, save_thrust_history
 
 # Time is an extra quadrature for a Sundman arc. Deriving Δt from mass
-# loss would be undefined at a coast. Reuse the very same stage RHS.
-stage_seconds(model::TwoBodyProblem, x, u) = model.params.Δt * model.params.tsf
-function stage_seconds(model::Union{TwoBodySundman,DestinySpiral}, x, u)
-    arc = make_propagator(model, [x; u], false)
+# loss would be undefined at a coast. Carry the same integrated state across
+# switches so the exported epochs belong to one continuous trajectory.
+function stage_durations(model::TwoBodyProblem, z)
+    return fill(model.params.Δt * model.params.tsf, size(z.u_all,2))
+end
+
+function stage_durations(model::Union{TwoBodySundman,DestinySpiral}, z)
     function with_time!(dy, y, p, ν)
         r, v = view(y,1:3), view(y,4:6)
-        Dynamics.eom_tbp_sundman!(view(dy,1:length(y)-1), view(y,1:length(y)-1), p, ν)
+        n = length(y)-1
+        Dynamics.eom_tbp_sundman!(view(dy,1:n), view(y,1:n), p, ν)
         dy[end] = norm(r)^2 / norm(cross(r, v))
         return nothing
     end
-    problem = Dynamics.ODEProblem(with_time!, [arc.x0; 0.0], arc.νspan, arc.kwargs)
-    sol = Dynamics.solve_to_endpoint(problem; reltol=1e-11, abstol=1e-12, save_everystep=false)
-    return sol.u[end][end] * model.params.tsf
+    durations = zeros(size(z.u_all,2))
+    x = z.x_all[:,1]
+    for k in eachindex(durations)
+        arc = make_propagator(model, [x; z.u_all[:,k]], false)
+        problem = Dynamics.ODEProblem(with_time!, [arc.x0; 0.0], arc.νspan, arc.kwargs)
+        sol = Dynamics.solve_to_endpoint(problem; reltol=1e-13, abstol=1e-13,
+                                         save_everystep=false, save_start=false)
+        x = sol.u[end][1:7]
+        x[7] > 0 || throw(ArgumentError("nonpositive mass during time reconstruction"))
+        durations[k] = sol.u[end][end] * model.params.tsf
+    end
+    return durations
 end
 
 """
@@ -22,7 +35,8 @@ end
 Return N+1 elapsed times in seconds and N physical thrust vectors in newtons.
 Each column is constant on the associated interval. The flow-equivalent
 force includes the commanded throttle or the Cartesian smoothing term.
-Sundman stages require a separate time quadrature, including at zero thrust.
+For Sundman arcs the epochs are reconstructed from the initial state and the
+entire control history. Measured mass changes always use the supplied nodes.
 """
 function thrust_history(model::LowThrustModel, z::Trajectory)
     n = size(z.u_all, 2)
@@ -41,7 +55,7 @@ function thrust_history(model::LowThrustModel, z::Trajectory)
     magnitude = norm.(eachcol(F))
     h = native ? p.max_thrust .* scale .* z.u_all[1,:] :
         sqrt.(magnitude.^2 .+ p.dm_eps * scale^2)
-    dt = [stage_seconds(model, z.x_all[:,k], z.u_all[:,k]) for k in 1:n]
+    dt = stage_durations(model, z)
     all(x -> isfinite(x) && x > 0, dt) || throw(ArgumentError("invalid stage duration"))
     mass = (z.x_all[7,1:n] .- z.x_all[7,2:n+1]) .* p.msf
     predicted = dt .* h ./ (1000 * p.g0 * p.isp * p.tsf)
