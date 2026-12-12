@@ -6,18 +6,12 @@ using .Dynamics
 export DestinySpiral
 
 """
-DestinySpiral{K}(; kwargs...)
+    DestinySpiral(; control_formulation="cartesian", kwargs...)
 
-Constructor of the Struct `DestinySpiral{K}`.
-
-# Keyword Arguments
-- `cu`: Coefficient of stage cost (default value is 1.0).
-- `cxf`: Coefficient of phase cost (defaults value is [1.0e1, 1.0e1]).
-- `xf_target`: Target final state vectors (default value is [0.0, 0.0]).
-- `a_mat`: Coefficient Matrix A (default value is [1.0 0.15; 0.0 1.0]).
-- `b_mat`: Coefficient Matrix B (default value is [0; 0.25])
-- `max_thrust`: Upper bound of control inputs (default value is 1.0).
-- `eps`: Small value (default value is 1.0e-6)
+Use three Cartesian thrust components with positive `dm_eps`, or
+`"magnitude_relaxed_direction"` for four dimensionless controls and zero
+coast mass consumption. `max_thrust` is scaled force, `g0` is in km/s²,
+and `isp` is scaled time. Δν is the Sundman step in radians.
 """
 struct DestinySpiral{K} <: HDDPModel
     super_model::TwoBodySundman
@@ -45,13 +39,14 @@ struct DestinySpiral{K} <: HDDPModel
             Δν=2.0π / 100.0, # rad
             isp=3000.0 / _tsf, #= s =#
             max_thrust=4.0e-5 / (_msf * _lsf / _tsf^2), # kN = 36-40mN
-            eps=1.0e-6,
+            eps=1.0e-6, g0=9.8e-3, dm_eps=1.0e-6,
+            control_formulation=Dynamics.CARTESIAN,
             barrier_param=1.0e-4, # Barrier function parameter (small positive numbers)
         )
-        params = NamedTuple(merge_recursive(defaults, NamedTuple(kwargs)))
+        params = low_thrust_parameters(merge_recursive(defaults, NamedTuple(kwargs)))
 
         # Number of stage and phase constraints
-        _num_stage_constraints = 1 # Low-thrust constraint
+        _num_stage_constraints = params.control_formulation == Dynamics.RELAXED ? 3 : 1
         _num_phase_constraints = 1 # Flyby Problem
 
         return new{typeof(params)}(
@@ -62,12 +57,7 @@ struct DestinySpiral{K} <: HDDPModel
     end
 end
 
-stage_constraint_func(model::DestinySpiral, x_all, u_all, t_all, p) = stage_constraint_func(model.super_model, x_all, u_all, t_all, p)
-stage_constraint_func_diff(model::DestinySpiral, x_all, u_all, t_all, p, dg) = stage_constraint_func_diff(model.super_model, x_all, u_all, t_all, p, dg)
-dynamics_func(model::DestinySpiral, x_all, u_all, t_all, p) = dynamics_func(model.super_model, x_all, u_all, t_all, p)
-dynamics_func_diff(model::DestinySpiral, x_all, u_all, t_all, p, df) = dynamics_func_diff(model.super_model, x_all, u_all, t_all, p, df)
-
-""" 
+"""
 Stage Cost Function of Kepler Motion
 
 # Arguments
@@ -113,7 +103,7 @@ function stage_cost_func_diff(model::DestinySpiral, x_all, u_all, t_all, p, dl)
     dl.dpp .= 0.0
     dl.dxp .= 0.0
     dl.dup .= 0.0
-    
+
     for k=1:n_stage
         dl.dx[1:3,k] = -exp_r[k]*r[:,k]./r_norm[k]
         dl.dxx[1:3,1:3,k] = (1.0/model.params.barrier_param)*exp_r[k]*(r[:,k]*r[:,k]')/(r_norm[k]^2) - exp_r[k]*(r_norm[k]^2*Matrix{Float64}(I,3,3) - r[:,k]*r[:,k]')/(r_norm[k]^3)
@@ -167,7 +157,7 @@ function phase_cost_func_diff(model::DestinySpiral, xf, p, dϕ)
     return dϕ
 end
 
-""" 
+"""
 Phase Constraint Function
 
 # Arguments

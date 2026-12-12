@@ -39,13 +39,15 @@ function trustregion_quadprog(h_mat, g, Δ, option)
     # Keep the positive definite Newton iteration. Singular problems need
     # the minimum eigenspace, including when the minimum eigenvalue is zero.
     chol = cholesky(h_mat, check=false)
-    if !issuccess(chol)
+    if !issuccess(chol) || minimum(abs, diag(chol.L)) <= sqrt(eps(Float64)) * maximum(abs, diag(chol.L))
         return spectral_trustregion(h_mat, g, Δ, option)
     end
 
     λ = 0.0
     shifted = h_mat
-    s = -((chol.L * chol.L') \ g)
+    # Solve with the factor itself. Rebuilding L*L' can make the system
+    # singular by roundoff when the active controls have low rank.
+    s = -(chol \ g)
     for i in 0:option.max_iter
         radius = norm(s)
         isfinite(radius) || return fail(:inf_nan)
@@ -61,7 +63,7 @@ function trustregion_quadprog(h_mat, g, Δ, option)
         all(isfinite, shifted) || return fail(:inf_nan)
         chol = cholesky(shifted, check=false)
         issuccess(chol) || return fail(:cholesky_fail)
-        s = -(shifted \ g)
+        s = -(chol \ g)
     end
     return fail(:max_iter)
 end

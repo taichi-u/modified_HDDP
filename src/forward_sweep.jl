@@ -7,6 +7,7 @@ end
 # Custom models may define their own constraints without a thrust bound.
 function controls_feasible(model, u_all, tol)
     all(isfinite, u_all) || return false
+    uses_throttle(model) && return all(q -> throttle_feasible(q, tol), eachcol(u_all))
     hasproperty(model, :params) && hasproperty(model.params, :max_thrust) || return true
     return all(u -> norm(u) <= model.params.max_thrust + tol, eachcol(u_all))
 end
@@ -62,13 +63,17 @@ function forward_sweep_propagate(prob, traj, policy, Δ_trust_region, traj_new, 
     traj_new.x_all[:, 1] = prob.x0
 
     for k = 1:prob.n_stage
-        dx = traj_new.x_all[:, k] - traj.x_all[:, k] # Difference between new and old state
-        du = (traj_new.u_all[:, k] + policy.β_all[:, :, k] * dx) - traj.u_all[:, k] # Difference between new and old control
+        if policy !== nothing
+            dx = traj_new.x_all[:, k] - traj.x_all[:, k] # Difference between new and old state
+            du = (traj_new.u_all[:, k] + policy.β_all[:, :, k] * dx) - traj.u_all[:, k] # Difference between new and old control
 
-        traj_new.u_all[:, k] = traj.u_all[:, k] + option.forward.safe_guard_param * Δ_trust_region / max(option.forward.safe_guard_param * Δ_trust_region, norm(du)) * du # New control
+            traj_new.u_all[:, k] = traj.u_all[:, k] + option.forward.safe_guard_param * Δ_trust_region / max(option.forward.safe_guard_param * Δ_trust_region, norm(du)) * du # New control
+        end
 
-        if option.forward.is_saturated
-            saturate!(view(traj_new.u_all, :, k), prob.model.params.max_thrust)
+        # A negative throttle creates mass. Keep native commands admissible
+        # even when optional Cartesian saturation is disabled.
+        if option.forward.is_saturated || uses_throttle(prob.model)
+            project_control!(prob.model, view(traj_new.u_all, :, k))
         end
 
         # Propagate Trajectories

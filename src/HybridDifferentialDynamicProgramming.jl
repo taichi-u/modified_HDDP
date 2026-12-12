@@ -8,7 +8,7 @@ using TOML
 using NamedTupleTools
 
 export HDDP
-export solve
+export solve, cartesian_thrust, throttle_controls
 export dynamics_func, dynamics_func_diff
 export stage_cost_func, stage_cost_func_diff
 export phase_cost_func, phase_cost_func_diff
@@ -29,6 +29,11 @@ include("model/model_double_integrator.jl")
 include("model/model_twobody.jl")
 include("model/model_twobody_sundman.jl")
 include("model/model_destiny_spiral.jl")
+include("model/low_thrust.jl")
+include("util/thrust_history.jl")
+include("throttle_sweep.jl")
+
+initial_controls(model, x0, controls, λ) = controls
 
 """
 Initialization function of the HybridDifferentialDynamicProgramming module, 
@@ -79,6 +84,7 @@ struct HDDP
         u_all_guess_ = reduce(hcat, iniguess["phase"][1]["control_fwd"])'
         λ_ = iniguess["phase"][1]["lagrange_multiplier"]
         p_ = iniguess["phase"][1]["static_param"]
+        u_all_guess_ = initial_controls(model, x0_, u_all_guess_, λ_)
 
         # Calculate the dimensions of the state/control vector and the number of time steps
         nₓ_ = length(x0_)
@@ -119,6 +125,8 @@ Solve Hybrid Differential Dynamic Programming (HDDP) problem.
 
 # Keyword Arguments
 - `max_major_iter`: maximum major iterations (default value is 300)
+- `throttle_step`: `"projected"` for a cone-constrained first-order sweep in
+  four-control models, or `"hddp"` for the quadratic HDDP policy.
 - `max_minor_iter`: maximum minor iterations (default value is 300)
 - `tol_optimal` : Tolerance of optimality (default value is 1.0e-10)
 - `tol_feasible` : Tolerance of feasibility (default value is 1.0e-10)
@@ -145,7 +153,8 @@ Solve Hybrid Differential Dynamic Programming (HDDP) problem.
 - `forward.safe_guard_param` : Safe guarding parameter 2 (default value is 1.0e+3)
 
 # Return
-- `hddp_status`: `:solved`, `:max_minor_iter`, or `:trust_region_failed`
+- `hddp_status`: `:solved`, `:max_minor_iter`, `:trust_region_failed`, or
+  `:nonfinite_model` if the projected sweep finds nonfinite data
 - `trace`: `:phase_constraint` is the infinity norm, `:update` marks accepted steps,
   and `:state_step` records the Frobenius norm of each accepted state change.
 - `Trajectory`: HDDP results includings
@@ -159,6 +168,7 @@ function solve(prob::HDDP; kwargs...)
 
     # Merge keyword argments
     defaults = (;
+        throttle_step="projected",
         max_major_iter=300, # maximum major iterations
         max_minor_iter=300, # maximum minor iterations
         tol_optimal=1.0e-10, # Tolerance of optimality
@@ -215,13 +225,6 @@ function solve(prob::HDDP; kwargs...)
         copy(prob.λ), # λ_new, Lagrange multiplier
         copy(prob.p) # p_new, Static parameters
     )
-    Δx_all = zeros(prob.nₓ, prob.n_stage + 1) # Change in state trajectory
-    Δλ = zeros(prob.n_λ) # Change in Lagrange multiplier
-    policy = ControlPolicy(
-        zeros(prob.nᵤ, prob.n_stage), # α_all, Open loop control policy
-        zeros(prob.nᵤ, prob.nₓ, prob.n_stage), # β_all, Linear closed loop control policy with respect to the state
-        zeros(prob.nᵤ, prob.n_λ, prob.n_stage), # γ_all, Closed loop control policy with respect to phase constraints
-    )
     costs = CostConstraints(
         zeros(prob.n_stage), # l_cost_all, Cost on trajectory
         0.0, # ϕ_cost, Phase cost
@@ -231,6 +234,23 @@ function solve(prob::HDDP; kwargs...)
         zeros(prob.n_stage), # l_cost_all_new, Cost on trajectory
         0.0, # ϕ_cost_new, Phase cost
         zeros(prob.n_λ), # ψ_constr_new, Phase constraint
+    )
+
+    if uses_throttle(prob.model)
+        if option.throttle_step in ("projected", :projected)
+            forward_sweep_propagate(prob, traj, nothing, option.trust_region.Δ_ini, traj_new, costs, option)
+            return solve_throttle(prob, traj_new, traj, costs, costs_new, trace, option)
+        end
+        option.throttle_step in ("hddp", :hddp) ||
+            throw(ArgumentError("throttle_step must be projected or hddp"))
+    end
+
+    Δx_all = zeros(prob.nₓ, prob.n_stage + 1) # Change in state trajectory
+    Δλ = zeros(prob.n_λ) # Change in Lagrange multiplier
+    policy = ControlPolicy(
+        zeros(prob.nᵤ, prob.n_stage), # α_all, Open loop control policy
+        zeros(prob.nᵤ, prob.nₓ, prob.n_stage), # β_all, Linear closed loop control policy with respect to the state
+        zeros(prob.nᵤ, prob.n_λ, prob.n_stage), # γ_all, Closed loop control policy with respect to phase constraints
     )
     diffs = Differentials(
         DiffFxup(prob.nₓ, prob.nᵤ, prob.nₚ, prob.n_stage), # df, Derivative of dynamics along trajectory
