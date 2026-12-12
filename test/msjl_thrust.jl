@@ -122,6 +122,40 @@
         write(path,replace(read(sup,String),form=>"bad"))
         @test_throws ArgumentError load_msjl_case(cfg,ini,path)
 
+        @testset "Flat MSJL output for nested controls and integer grids" begin
+            for (k,layout) in enumerate(("component_major", "column_major"))
+                nested = deepcopy(c.guess)
+                phase = only(nested["phase"])
+                phase["physical_control_layout"] = layout
+                phase["tau_fwd"] = [0,1]
+                phase["control_fwd"] = [[.1],[-.03],[.01]]
+                phase["tau_back"] = [0.,.25,1.]
+                phase["tof_back"] = -600.
+                phase["control_back"] = [[.1,0.],[0.,.2],[.05,0.]]
+                open(io -> TOML.print(io,nested),path,"w")
+                input = load_msjl_case(cfg,path,sup)
+                st0,t0,z0 = solve(input.problem;max_minor_iter=0,is_silent=true)
+                f = save_msjl_result(input,st0,t0,z0,joinpath(dir,"flat$k"))
+                out = only(TOML.parsefile(f.guess)["phase"])
+                @test out["tau_fwd"] isa Vector{Float64}
+                @test out["tau_fwd"] == [0.,1.]
+                @test out["tau_back"] == phase["tau_back"]
+                @test out["control_fwd"] ≈ [.1,-.03,.01]
+                @test out["control_back"] isa Vector{Float64}
+                @test out["control_back"] == (k == 1 ? [.1,0.,0.,.2,.05,0.] : [.1,0.,.05,0.,.2,0.])
+                @test out["physical_control_layout"] == layout
+                reopened = load_msjl_case(cfg,f.guess,f.supplement)
+                @test reopened.problem.u_all_guess == input.problem.u_all_guess
+                @test reopened.native_back == input.native_back
+                @test phase["control_back"] == only(input.guess["phase"])["control_back"]
+                for grid in ([0.,.25,.25], [0.,1.,1.], [0.,1.25,1.], [0.,NaN,1.], [0.,1.])
+                    phase["tau_back"] = grid
+                    open(io -> TOML.print(io,nested),path,"w")
+                    @test_throws ArgumentError load_msjl_case(cfg,path,sup)
+                end
+            end
+        end
+
         # A native coast with no useful direction must still be able to turn on.
         b = deepcopy(c.guess)
         q = only(b["phase"])

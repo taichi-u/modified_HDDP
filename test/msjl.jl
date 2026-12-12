@@ -103,7 +103,10 @@
                 copydata = TOML.parsefile(f.guess)
                 @test copydata["phase"][1] == b["phase"][1]
                 @test copydata["phase"][2]["control_back"] == p["control_back"]
-                @test copydata["phase"][2]["control_fwd"] == ctrl
+                expected = idx == 2 ? ctrl : [.1,.2,-.03,.04,.01,-.02]
+                @test copydata["phase"][2]["control_fwd"] == expected
+                @test copydata["phase"][2]["control_fwd"] isa Vector{Float64}
+                @test load_msjl_case(paths[1], f.guess, f.supplement).problem.u_all_guess ≈ v.problem.u_all_guess
                 @test isempty(TOML.parsefile(f.supplement)["history"])
                 @test TOML.parsefile(f.supplement)["diagnostics"]["status"] == "max_minor_iter"
             end

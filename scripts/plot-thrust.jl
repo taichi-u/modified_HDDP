@@ -68,14 +68,15 @@ function history_figure(t, series, unit, panels; slides=false)
     return fig
 end
 
-"""Render signed Cartesian components and magnitude as interval step functions."""
+"""Render the magnitude and signed Cartesian components separately and together, preserving all switches."""
 function plot_thrust_history(csv, directory; slides=false)
     t, series, unit = read_thrust_history(csv)
     mkpath(directory)
     with_theme(theme_latexfonts()) do
         n = size(series,2)
         panels_to_plot = [(1:4, "thrust-history", n), (1:1, "thrust-magnitude", n),
-                          (2:4, "thrust-components", n)]
+                          (2:4, "thrust-components", n), (2:2, "thrust-x", n),
+                          (3:3, "thrust-y", n), (4:4, "thrust-z", n)]
         # Dense histories need a readable view of the individual switches.
         n > 1000 && push!(panels_to_plot, (1:4, "thrust-first-300", 300))
         for (panels, name, last_stage) in panels_to_plot

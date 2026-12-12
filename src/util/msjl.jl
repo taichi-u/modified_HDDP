@@ -23,13 +23,17 @@ function msjl_cartesian(phase, key, n)
     if raw isa AbstractVector && !isempty(raw) && first(raw) isa AbstractVector
         length(raw) == 3 || throw(ArgumentError("expected three Cartesian rows"))
         u = permutedims(hcat([msjl_vector(r, n, "$key row") for r in raw]...))
-        layout = "rows"
     else
         flat = msjl_vector(raw, 3n, key)
         u = layout == "column_major" ? reshape(flat, 3, n) : permutedims(reshape(flat, n, 3))
     end
     return u, layout
 end
+
+# Julia TOML reads an array of arrays as Vector{Any}. The reference MSJL
+# reader then treats it as a flat array and miscounts the intervals. Accept
+# three-row inputs but write a flat Float64 vector in the phase's axis order.
+msjl_flat(u, layout) = layout == "column_major" ? vec(u) : vec(permutedims(u))
 
 function msjl_thrust(phase, n, tmax; native=false, key="control_fwd")
     u, layout = msjl_cartesian(phase, key, n)
@@ -56,20 +60,24 @@ function msjl_thrust(phase, n, tmax; native=false, key="control_fwd")
     return native ? throttle_controls(u, tmax) : u, layout
 end
 
-# The formulation tag applies to both time directions. When adding a
-# native forward arc, keep the physical backward arc and provide the
-# corresponding native field for the MSJL reader.
-function msjl_native_back(phase, tmax)
+# The formulation tag applies to both time directions. Preserve the physical
+# backward arc, including a nonuniform grid, when converting its storage.
+function msjl_backward(phase, tmax, native)
     back = get(phase, "control_back", [])
-    n = max(0, length(get(phase, "tau_back", []))-1)
-    if isempty(back) && iszero(n)
+    grid = get(phase, "tau_back", [])
+    if isempty(back) && isempty(grid)
         isempty(get(phase, "native_control_back", [])) ||
             throw(ArgumentError("native backward controls without a grid"))
-        return Float64[]
+        return Float64[], Float64[], Float64[]
     end
+    n = length(grid)-1
     n > 0 && !isempty(back) || throw(ArgumentError("invalid backward grid or controls"))
-    q, _ = msjl_thrust(phase, n, tmax; native=true, key="control_back")
-    return vec(q)
+    tau = msjl_vector(grid, n+1, "tau_back")
+    first(tau) == 0 && last(tau) == 1 && all(>(0), diff(tau)) ||
+        throw(ArgumentError("tau_back must increase strictly from 0 to 1"))
+    u, layout = msjl_cartesian(phase, "control_back", n)
+    q = native ? first(msjl_thrust(phase, n, tmax; native=true, key="control_back")) : Float64[]
+    return tau, msjl_flat(u, layout), vec(q)
 end
 
 # Keep offsets in MSJL metadata as strings. Julia's TOML parser does not
@@ -154,7 +162,7 @@ function load_msjl_case(config_file, guess_file, supplement_file)
     force = msjl_positive(1000 * msf * lsf / tsf^2, "force scale")
     tmax = msjl_positive(aux.engine.Tmax, "Tmax")
     thrust, layout = msjl_thrust(phase, n, tmax; native)
-    native_back = native ? msjl_native_back(phase, tmax) : nothing
+    tau_back, control_back, native_back = msjl_backward(phase, tmax, native)
     target = msjl_vector(extra["target_rv"], 6, "target_rv")
     model = TwoBodyProblem(; lsf, tsf, msf, Δt=tof/n/tsf,
         μ=msjl_positive(extra["gm_km3_s2"], "gm_km3_s2") * tsf^2 / lsf^3,
@@ -170,7 +178,7 @@ function load_msjl_case(config_file, guess_file, supplement_file)
         "static_param" => msjl_vector(p, length(p), "static_param"))])
     options = msjl_options(get(extra, "solver", Dict()))
     return (; problem=HDDP(model, data), options, guess, extra, i, et, tof, formulation, flow,
-        scale, force, tmax, layout, native_back, filename=basename(guess_file))
+        scale, force, tmax, layout, tau_back, control_back, native_back, filename=basename(guess_file))
 end
 
 # Patch only the selected forward arc. Recompute both representations when
@@ -195,8 +203,13 @@ function msjl_updated_guess(c, z)
     end
     result = deepcopy(c.guess)
     phase = result["phase"][c.i]
-    phase["control_fwd"] = c.layout == "rows" ? [collect(v) for v in eachrow(u)] :
-        c.layout == "column_major" ? vec(u) : vec(permutedims(u))
+    phase["control_fwd"] = msjl_flat(u, c.layout)
+    # The reference reader discards grids with integer or mixed TOML types.
+    phase["tau_fwd"] = Float64.(phase["tau_fwd"])
+    if !isempty(c.tau_back)
+        phase["tau_back"] = copy(c.tau_back)
+        phase["control_back"] = copy(c.control_back)
+    end
     if uses_throttle(model)
         phase["control_formulation"] = Dynamics.RELAXED
         phase["massflow_model"] = "native"
