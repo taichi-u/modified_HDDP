@@ -24,10 +24,36 @@ function invariants(X)
     de=maximum(abs(energy(x)/E0-1.) for x in eachcol(X))
     dh=maximum(norm(momentum(x)-h0)/norm(h0) for x in eachcol(X))
     dm=maximum(abs,X[7,:].-m0)
-    @test de<1e-8
-    @test dh<1e-8
+    @test de<1e-10
+    @test dh<1e-10
     @test dm<1e-8
     Dict{String,Any}("relative_energy_error"=>de,"relative_momentum_error"=>dh,"mass_change_kg"=>dm)
+end
+
+# Solve Kepler's equation at the same fraction of the reference orbit.
+# Using fixed analytic times exposes timing errors as well as shape errors.
+function position_error(X,times_s)
+    function at(M)
+        E=M
+        for _ in 1:12
+            step=(E-e*sin(E)-M)/(1-e*cos(E))
+            E-=step
+            abs(step) <= 4eps()*max(1.,abs(E)) && break
+        end
+        abs(E-e*sin(E)-M)<1e-13 || error("Kepler equation did not converge")
+        q=a*sqrt(1-e^2)*sin(E)
+        return [a*(cos(E)-e),.8q,.6q]
+    end
+    @assert size(X,2)==length(times_s)
+    return [1e3*norm(X[1:3,k]-at(2π*t/period)) for (k,t) in enumerate(times_s)]
+end
+
+# Equal true-anomaly steps are not equal time steps on an ellipse.
+function reference_times(C,n)
+    C==TwoBodyProblem && return range(0,period;length=n+1)
+    E=[2atan(sqrt(1-e)*sinpi(k/n),sqrt(1+e)*cospi(k/n)) for k in 0:n]
+    E[end]=2π
+    return (E.-e.*sin.(E)).*(period/(2π))
 end
 
 function scaled_model(C,ls,ts,ms,n)
@@ -46,15 +72,20 @@ function coast(C,n)
         X[:,k+1]=dynamics_func(model,X[:,k],U[:,k],NaN,Float64[])
     end
     t=Trajectory(X,U,zeros(model.num_phase_constraints),Float64[])
-    time=last(thrust_history(model,t).elapsed_s)
+    elapsed=thrust_history(model,t).elapsed_s
+    target=reference_times(C,n)
     physical=X.*scale
     report=invariants(physical)
-    report["period_error_s"]=abs(time-period)
+    report["period_error_s"]=abs(last(elapsed)-period)
+    report["max_time_error_s"]=norm(elapsed-target,Inf)
+    @test report["max_time_error_s"]<1e-6
     report["return_position_error_m"]=1e3*norm(physical[1:3,end]-departure[1:3])
     report["apoapsis_position_error_m"]=1e3*norm(physical[1:3,n÷2+1]-arrival[1:3])
-    @test report["return_position_error_m"]<1.
-    @test report["apoapsis_position_error_m"]<1.
-    @test report["period_error_s"]<1e-4
+    report["max_position_error_m"]=maximum(position_error(physical,target))
+    @test report["max_position_error_m"]<.001
+    @test report["return_position_error_m"]<.001
+    @test report["apoapsis_position_error_m"]<.001
+    @test report["period_error_s"]<1e-6
     @test maximum(abs,physical[4:6,end]-departure[4:6])<1e-6
     return report
 end
@@ -78,20 +109,23 @@ function optimize(dir,n)
     @test st==:solved
     @test norm(z.residual,Inf) <= 1e-10
     @test last(t,:stationarity_gap)[2] <= 1e-9
-    @test abs(z.parameters.T-period/2)<1e-5
+    @test abs(z.parameters.T-period/2)<1e-6
     @test abs(z.epoch_s[1]-10.)<1e-7
     @test z.nodes[7,:] ≈ [m0,m0] atol=1e-8
     @test iszero(z.cost)
     @test all(iszero,thrust_history(prob,z).mass_used_kg)
     X=z.phases[1].x_all.*HO.state_units(model)
     details=invariants(X)
+    details["position_errors_m"]=position_error(X,range(0,period/2;length=n+1))
+    details["max_position_error_m"]=maximum(details["position_errors_m"])
+    @test details["max_position_error_m"] < .001
     details["time_error_s"]=abs(z.parameters.T-period/2)
     details["residual_inf"]=norm(z.residual,Inf)
     details["stationarity"]=last(t,:stationarity_gap)[2]
     details["iterations"]=length(t[:cost])
     details["node_position_error_m"]=1e3*max(norm(z.nodes[1:3,1]-departure[1:3]),norm(z.nodes[1:3,2]-arrival[1:3]))
     details["node_velocity_error_km_s"]=max(norm(z.nodes[4:6,1]-departure[4:6]),norm(z.nodes[4:6,2]-arrival[4:6]))
-    @test details["node_position_error_m"]<.01
+    @test details["node_position_error_m"]<.001
     @test details["node_velocity_error_km_s"]<1e-8
     return details,X
 end
@@ -114,7 +148,7 @@ function run(output)
             report["backward"]=right
             report["max_position_delta_m"]=1e3*maximum(norm,eachcol(x[1:3,:]-y[1:3,:]))
             report["max_velocity_delta_km_s"]=maximum(norm,eachcol(x[4:6,:]-y[4:6,:]))
-            @test report["max_position_delta_m"]<.01
+            @test report["max_position_delta_m"]<.001
             @test report["max_velocity_delta_km_s"]<1e-8
         end
     end

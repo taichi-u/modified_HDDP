@@ -109,6 +109,64 @@ function rk4(results,slides)
     return fig
 end
 
+function coast_errors(dir,slides)
+    report=TOML.parsefile(joinpath(dir,"orbit.toml"))
+    fig=Figure(;size=slides ? (681,376) : (456,250),fontsize=slides ? 19 : 10)
+    ax=axis(fig,"Position error, mm";xlabel="Elapsed time, s",
+            xticks=0:1000:5000,yticks=0:.02:.10,ytickformat="{:.2f}")
+    limits!(ax,-65,5150,-.004,.104)
+    scale=slides ? 2. : 1.15
+    for (name,label,color,marker) in (("backward","Backward",amber,:rect),("forward","Forward",teal,:circle))
+        v=1e3 .* report[name]["position_errors_m"]
+        t=range(0,report["period_s"]/2,length=length(v))
+        scatterlines!(ax,t,v;label,color,marker,markersize=3.1scale,linewidth=1.15scale)
+    end
+    axislegend(ax;position=:lt,orientation=:horizontal,framevisible=false,padding=2,margin=(5,0,0,2))
+    return fig
+end
+
+function angular_limits(dir,slides)
+    data=TOML.parsefile(joinpath(dir,"radius-bounds.toml"))
+    fig=Figure(;size=slides ? (1100,362) : (635,212),fontsize=slides ? 19 : 10.5)
+    factor=slides ? 1.7 : 1.
+    for (i,case,ymax,cap,label) in (
+            (1,"twobodysundman_traj_iniguess001",48,"target_radius_km","Sundman 001"),
+            (2,"destiny_spiral_iniguess001",33,"minimum_radius_km","Spiral 001"))
+        item=data[case]["4"]
+        radii=item["radius_envelope_km"]./1000
+        boundary=item[cap]/1000
+        k=item["completed_intervals"]
+        ax=Axis(fig[1,i];xlabel="Completed intervals",ylabel="Radius, 1000 km",
+             title=label,titlealign=:left,titlesize=slides ? 21 : 12,
+             xticks=0:10:40,yticks=0:(i==1 ? 10 : 5):ymax,
+             xminorgridvisible=true,yminorgridvisible=true,
+             xminorticks=IntervalsBetween(5),yminorticks=IntervalsBetween(5),
+             xminorgridcolor=(:black,.12),yminorgridcolor=(:black,.12),
+             xminorgridstyle=:dot,yminorgridstyle=:dot,xgridcolor=(:black,.2),ygridcolor=(:black,.2),
+             xgridwidth=.5,ygridwidth=.5,xminorgridwidth=.3,yminorgridwidth=.3,spinewidth=.65)
+        limits!(ax,-1,41.5,0,ymax)
+        hlines!(ax,boundary;linewidth=factor,linestyle=:dash,color=amber)
+        text!(ax,i==1 ? 1 : 15,boundary+.6;
+            text=(i==1 ? "Target" : "Threshold")*@sprintf("  %.3f",boundary),
+            color=amber,align=(:left,:bottom))
+        lines!(ax,0:40,radii;linewidth=1.5factor,color=teal)
+        y=radii[k+1]
+        scatter!(ax,[k],[y];markersize=5.6factor,color=teal)
+        text!(ax,k-1,y;text=@sprintf("Upper bound  %.3f",y),color=teal,
+            align=(:right,i==1 ? :center : :top),offset=(0,i==1 ? 0 : -3factor))
+    end
+    return fig
+end
+
+function save_panel(root,assets,name,make,source)
+    println("Drawing ",name)
+    flush(stdout)
+    fig=make(source,false)
+    save(joinpath(root,name*".pdf"),fig;pt_per_unit=1)
+    save(joinpath(root,name*".png"),fig;px_per_unit=600/72)
+    save(joinpath(assets,name*".png"),make(source,true);px_per_unit=2)
+end
+
 function run(dir; assets=joinpath(dir,"assets"))
     transfer_dir=joinpath(dir,"transfer")
     plots=joinpath(transfer_dir,"figures")
@@ -117,12 +175,13 @@ function run(dir; assets=joinpath(dir,"assets"))
     with_theme(theme_latexfonts()) do
         for (name,make,root) in (("transfer",transfer,transfer_dir),("mass",mass,transfer_dir),
                 ("convergence",convergence,transfer_dir),("duration",duration,dir),("rk4",rk4,dir))
-            println("Drawing ",name)
-            flush(stdout)
-            fig=make(root,false)
-            save(joinpath(plots,name*".pdf"),fig;pt_per_unit=1)
-            save(joinpath(plots,name*".png"),fig;px_per_unit=600/72)
-            save(joinpath(assets,name*".png"),make(root,true);px_per_unit=2)
+            save_panel(plots,assets,name,make,root)
+        end
+        if isfile(joinpath(dir,"orbit.toml"))
+            save_panel(dir,assets,"orbit",coast_errors,dir)
+        end
+        if isfile(joinpath(dir,"radius-bounds.toml"))
+            save_panel(dir,assets,"radius-bounds",angular_limits,dir)
         end
         t,series,unit=LegacyFigures.read_thrust_history(joinpath(transfer_dir,"thrust.csv"))
         for (name,panels) in (("thrust-magnitude",1:1),("thrust-components",2:4),("thrust-history",1:4))
@@ -130,8 +189,9 @@ function run(dir; assets=joinpath(dir,"assets"))
             save(joinpath(assets,name*".png"),fig;px_per_unit=2)
         end
     end
-    for case in ("result","result-native","transfer")
+    for case in ("result","result-native","transfer","free")
         root=joinpath(dir,case)
+        case=="free" && !isdir(root) && continue
         LegacyFigures.plot_thrust_history(joinpath(root,"thrust.csv"),joinpath(root,"figures"))
     end
 end

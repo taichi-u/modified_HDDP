@@ -5,17 +5,16 @@ module PhaseReaderCheck
 using Test, TOML, LinearAlgebra, HybridDifferentialDynamicProgramming
 import ..MSJLReaderCheck
 const MS=MSJLReaderCheck.MultipleShooting
-const H=HybridDifferentialDynamicProgramming
 const dir=normpath(joinpath(@__DIR__,"..","..","..","data","msjl","phases"))
 
-@testset "MSJL f978752 reads the signed two-phase restart" begin
-    cfg,ini,sup=[joinpath(dir,f) for f in ("config.toml","iniguess.toml","hddp.toml")]
+@testset "MSJL f978752 reads the signed two-phase restart, $name" for name in ("hddp.toml","hddp-free.toml")
+    cfg,ini,sup=[joinpath(dir,f) for f in ("config.toml","iniguess.toml",name)]
     c=load_msjl_phases(cfg,ini,sup)
     status,trace,z=solve(c.problem;c.options...)
     @test status==:solved
     mktempdir() do out
         f=save_msjl_phases(c,status,trace,z,joinpath(out,"run"))
-        config=H.msjl_toml(cfg)
+        config=HybridDifferentialDynamicProgramming.msjl_toml(cfg)
         aux=MS.initialize_auxdata(config,Vector{Dict{String,Any}}(config["phase"]))
         parsed=TOML.parsefile(f.guess)
         phases=MS.build_phase_variables(parsed,aux)
