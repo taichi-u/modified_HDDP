@@ -2,15 +2,15 @@
 Struct defines the derivatives of the stage cost function L.
 """
 struct DiffLxup
-    dx::Array{Float64,2}
-    du::Array{Float64,2}
-    dp::Array{Float64,2}
-    dxx::Array{Float64,3}
-    duu::Array{Float64,3}
-    dxu::Array{Float64,3}
-    dpp::Array{Float64,3}
-    dxp::Array{Float64,3}
-    dup::Array{Float64,3}
+    dx::Array{Float64, 2}
+    du::Array{Float64, 2}
+    dp::Array{Float64, 2}
+    dxx::Array{Float64, 3}
+    duu::Array{Float64, 3}
+    dxu::Array{Float64, 3}
+    dpp::Array{Float64, 3}
+    dxp::Array{Float64, 3}
+    dup::Array{Float64, 3}
 
     """
     Constructor of DiffLxup.
@@ -35,15 +35,17 @@ end
 Struct defines the derivatives of the dynamics function F.
 """
 struct DiffFxup
-    dx::Array{Float64,3}
-    du::Array{Float64,3}
-    dp::Array{Float64,3}
-    dxx::Array{Float64,4}
-    duu::Array{Float64,4}
-    dxu::Array{Float64,4}
-    dpp::Array{Float64,4}
-    dxp::Array{Float64,4}
-    dup::Array{Float64,4}
+    # dx = fx, du = fu — transition Jacobians / 状態・制御に関する遷移微分
+    # dxu = fxu — output × state × control × interval / 出力 × 状態 × 制御 × 区間
+    dx::Array{Float64, 3}
+    du::Array{Float64, 3}
+    dp::Array{Float64, 3}
+    dxx::Array{Float64, 4}
+    duu::Array{Float64, 4}
+    dxu::Array{Float64, 4}
+    dpp::Array{Float64, 4}
+    dxp::Array{Float64, 4}
+    dup::Array{Float64, 4}
 
     """
     Constructor of DiffFxup.
@@ -67,8 +69,8 @@ end
 Struct defines the derivatives of the phase cost function ϕ.
 """
 struct Diffϕx
-    dx::Array{Float64,1}
-    dxx::Array{Float64,2}
+    dx::Array{Float64, 1}
+    dxx::Array{Float64, 2}
 
     """
     Constructor of Diffϕx.
@@ -85,9 +87,9 @@ end
 Struct defines the derivatives of the stage cost function L.
 """
 struct DiffGxup
-    dx::Array{Float64,3}
-    du::Array{Float64,3}
-    dp::Array{Float64,3}
+    dx::Array{Float64, 3}
+    du::Array{Float64, 3}
+    dp::Array{Float64, 3}
 
     """
     Constructor of DiffGxup.
@@ -105,8 +107,8 @@ end
 Struct defines the derivatives of the phase constraint function ψ.
 """
 struct Diffψx
-    dx::Array{Float64,2}
-    dxx::Array{Float64,3}
+    dx::Array{Float64, 2}
+    dxx::Array{Float64, 3}
 
     """
     Constructor of Diffψx.
@@ -124,11 +126,12 @@ end
 Struct defines the derivatives of the cost-to-go function V.
 """
 struct DiffVxλ
-    dx::Array{Float64,2}
-    dλ::Array{Float64,2}
-    dxx::Array{Float64,3}
-    dλλ::Array{Float64,3}
-    dxλ::Array{Float64,3}
+    # Vx, Vλ, Vxx, Vλλ, Vxλ — value derivatives / 価値関数の微分。最終軸は節点。
+    dx::Array{Float64, 2}
+    dλ::Array{Float64, 2}
+    dxx::Array{Float64, 3}
+    dλλ::Array{Float64, 3}
+    dxλ::Array{Float64, 3}
 
     """
     Constructor of DiffVxλ.

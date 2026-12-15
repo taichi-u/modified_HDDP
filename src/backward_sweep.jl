@@ -20,7 +20,7 @@ end
 function constrained_boundary(H, g, A, rhs, Δ, options)
     lift = pinv(A)
     normal = lift * rhs
-    if !isapprox(A * normal, rhs; atol=options.nearly_zero) || norm(normal) > Δ
+    if !isapprox(A * normal, rhs; atol = options.nearly_zero) || norm(normal) > Δ
         return nothing
     end
     Z = nullspace(A)
@@ -30,7 +30,7 @@ function constrained_boundary(H, g, A, rhs, Δ, options)
     end
     reduced, status, step = trustregion_quadprog(Z' * H * Z, Z' * (g + H * normal), radius, options)
     status == :optimal || return nothing
-    K = Z * pinv(reduced; atol=options.ϵ_svd) * Z'
+    K = Z * pinv(reduced; atol = options.ϵ_svd) * Z'
     return normal + Z * step, K, (I - K * H) * lift
 end
 
@@ -40,7 +40,7 @@ end
 function active_rows(P, q, A, ub, verbose)
     model = OSQP.Model()
     try
-        OSQP.setup!(model; P, q, A, u=ub, verbose)
+        OSQP.setup!(model; P, q, A, u = ub, verbose)
         result = OSQP.solve!(model)
         return result.info.status, result.y .> 0.0
     finally
@@ -59,7 +59,7 @@ Backward Sweep Calculation of HDDP
     - `u_all`: All control vectors along trajectory.
     - `p`: Static parameters.
     - `λ`: Lagrange multiplier of phase constraint.
-- `Δx_all`: Difference between new and old state.
+- `δx_all`: Difference between new and old state.
 - `diffs`: Derivatives of cost and constraints includes:
     - `df`: Dynamics function derivatives.
     - `dl`: Stage cost function derivatives.
@@ -73,19 +73,25 @@ Backward Sweep Calculation of HDDP
     - `α_all`: All linear open loop control policy along trajectory (for output).
     - `β_all`: All linear closed loop control policy with respect to state along trajectory (for output).
     - `γ_all`: All linear closed loop control policy with respect to Lagrange multiplier along trajectory (for output).
-- `Δλ`: Lagrange multiplier update (for output).
+- `δλ`: Lagrange multiplier update (for output).
 
 # Returns
 - `status`: status of the solution
 - `expected_reduction`: Expected reduction of cost.
 - `dv`: Derivatives of cost-to-go approximation.
 - `policy`: All control policy along trajectory includes:
-    - `α_all`: All linear closed loop control policy along trajectory.
-    - `β_all`: All linear closed loop control policy along trajectory.
-    - `γ_all`: All linear closed loop control policy along trajectory.
-- `Δλ`: Lagrange multiplier update.
+    - `α_all`: Feedforward terms.
+    - `β_all`: State feedback gains.
+    - `γ_all`: Multiplier feedback gains.
+- `δλ`: Lagrange multiplier update.
 """
-function backward_sweep(prob, _, traj, Δx_all, diffs, Δ_trust_region, expected_reduction, dv, policy, Δλ, option)
+function backward_sweep(prob, _, traj, δx_all, diffs, Δ_trust_region, expected_reduction, dv, policy, δλ, options)
+    # k = N, …, 1 — reverse sweep in model units / モデル単位での後退計算
+    # Qx (nx), Qu (nu), Quu (nu × nu) — local cost derivatives / 局所費用の微分
+    # dv.dx, dv.dxx, dv.dxλ store Vx, Vxx, Vxλ per node / 各節点での価値関数の微分
+    # δu = α + β * δx + γ * δλ — model units / モデル単位の制御増分
+    # α (nu), β (nu × nx), γ (nu × nc) — feedforward, state and multiplier gains
+    # フィードフォワード項、状態ゲイン、乗数ゲイン。nc は終端等式数。
     # Initialization
     expected_reduction .= 0.0
     dv.dx .= 0.0
@@ -98,7 +104,7 @@ function backward_sweep(prob, _, traj, Δx_all, diffs, Δ_trust_region, expected
     policy.γ_all .= 0.0
 
     # Calculate Constraint
-    g = stage_constraint_func(prob.model, traj.x_all, traj.u_all, NaN, traj.p) # NaN = traj.t_all
+    g = stage_constraint_func(prob.model, traj.x_all, traj.u_all, NaN, traj.p)
     ψ = phase_constraint_func(prob.model, traj.x_all[:, end], traj.p)
 
     # Set terminal Condition
@@ -110,45 +116,51 @@ function backward_sweep(prob, _, traj, Δx_all, diffs, Δ_trust_region, expected
 
     for k = prob.n_stage:-1:1
         # Principle of Optimality Vk(x) = Lk(x,u) + Vk+1(f(x,u))
-        # Ref. Jacobson and Mayer's DDP book pp.103, and Lin and Arora's paper
-        qx = diffs.dl.dx[:, k] + diffs.df.dx[:, :, k]' * dv.dx[:, k+1]
-        qu = diffs.dl.du[:, k] + diffs.df.du[:, :, k]' * dv.dx[:, k+1]
-        qλ = dv.dλ[:, k+1]
-        @tensor qxx[i, j] := diffs.dl.dxx[:, :, k][i, j] + dv.dxx[:, :, k+1][m, n] * diffs.df.dx[:, :, k][m, i] * diffs.df.dx[:, :, k][n, j] + dv.dx[:, k+1][l] * diffs.df.dxx[:, :, :, k][l, i, j]
-        @tensor quu[i, j] := diffs.dl.duu[:, :, k][i, j] + dv.dxx[:, :, k+1][m, n] * diffs.df.du[:, :, k][m, i] * diffs.df.du[:, :, k][n, j] + dv.dx[:, k+1][l] * diffs.df.duu[:, :, :, k][l, i, j]
-        qλλ = dv.dλλ[:, :, k+1]
-        @tensor qxu[i, j] := diffs.dl.dxu[:, :, k][i, j] + dv.dxx[:, :, k+1][m, n] * diffs.df.dx[:, :, k][m, i] * diffs.df.du[:, :, k][n, j] + dv.dx[:, k+1][l] * diffs.df.dxu[:, :, :, k][l, i, j]
-        @tensor qxλ[i, j] := dv.dxλ[:, :, k+1][l, j] * diffs.df.dx[:, :, k][l, i]
-        @tensor quλ[i, j] := dv.dxλ[:, :, k+1][l, j] * diffs.df.du[:, :, k][l, i]
+        # Ref. Jacobson and Mayne's DDP book pp.103, and Lin and Arora's paper
+        Qx = diffs.dl.dx[:, k] + diffs.df.dx[:, :, k]' * dv.dx[:, k + 1]
+        Qu = diffs.dl.du[:, k] + diffs.df.du[:, :, k]' * dv.dx[:, k + 1]
+        Qλ = dv.dλ[:, k + 1]
+        @tensor Qxx[i, j] := diffs.dl.dxx[:, :, k][i, j] +
+            dv.dxx[:, :, k + 1][m, n] * diffs.df.dx[:, :, k][m, i] * diffs.df.dx[:, :, k][n, j] +
+            dv.dx[:, k + 1][l] * diffs.df.dxx[:, :, :, k][l, i, j]
+        @tensor Quu[i, j] := diffs.dl.duu[:, :, k][i, j] +
+            dv.dxx[:, :, k + 1][m, n] * diffs.df.du[:, :, k][m, i] * diffs.df.du[:, :, k][n, j] +
+            dv.dx[:, k + 1][l] * diffs.df.duu[:, :, :, k][l, i, j]
+        Qλλ = dv.dλλ[:, :, k + 1]
+        @tensor Qxu[i, j] := diffs.dl.dxu[:, :, k][i, j] +
+            dv.dxx[:, :, k + 1][m, n] * diffs.df.dx[:, :, k][m, i] * diffs.df.du[:, :, k][n, j] +
+            dv.dx[:, k + 1][l] * diffs.df.dxu[:, :, :, k][l, i, j]
+        @tensor Qxλ[i, j] := dv.dxλ[:, :, k + 1][l, j] * diffs.df.dx[:, :, k][l, i]
+        @tensor Quλ[i, j] := dv.dxλ[:, :, k + 1][l, j] * diffs.df.du[:, :, k][l, i]
 
         # Regularization
-        quu = 0.5 * (quu + quu')
-        qλλ = 0.5 * (qλλ + qλλ')
+        Quu = 0.5 * (Quu + Quu')
+        Qλλ = 0.5 * (Qλλ + Qλλ')
 
         # Compute Trust-region Coefficient
-        quu_reg, trqp_status, step = trustregion_quadprog(quu, qu, Δ_trust_region, option.trust_region)
+        Quu_reg, trqp_status, step = trustregion_quadprog(Quu, Qu, Δ_trust_region, options.trust_region)
         if trqp_status != :optimal
-            return :backward_failure, expected_reduction, dv, policy, Δλ
+            return :backward_failure, expected_reduction, dv, policy, δλ
         end
 
         # Compute Inverse
-        eig_set = eigen(quu_reg)
+        eig_set = eigen(Quu_reg)
         s2 = eig_set.values
-        s2_inv = map(v -> v <= option.trust_region.ϵ_svd ? 0.0 : inv(v), s2)
-        quu_inv = eig_set.vectors * diagm(s2_inv) * (eig_set.vectors')
+        s2_inv = map(v -> v <= options.trust_region.ϵ_svd ? 0.0 : inv(v), s2)
+        Quu_inv = eig_set.vectors * diagm(s2_inv) * (eig_set.vectors')
 
         # Calculate Quadratic Programming to Search Active Constraints
-        qp_pmat = sparse(quu_reg)
-        qp_qvec = qu
-        qp_amat = sparse(diffs.dg.du[:, :, k] .+ option.backward.near_zero_s)
+        qp_pmat = sparse(Quu_reg)
+        qp_qvec = Qu
+        qp_amat = sparse(diffs.dg.du[:, :, k] .+ options.backward.near_zero_s)
         qp_ub = -g[:, k]
         qp_status, ind = active_rows(qp_pmat, qp_qvec, qp_amat, qp_ub,
-                                     !option.backward.is_silent_quadprog)
+                                     !options.backward.is_silent_quadprog)
         if qp_status != :Solved
             @warn "OSQP failed at stage $k" qp_status
-            return :backward_failure, expected_reduction, dv, policy, Δλ
+            return :backward_failure, expected_reduction, dv, policy, δλ
         end
-        singular = minimum(s2) <= option.trust_region.ϵ_svd
+        singular = minimum(s2) <= options.trust_region.ϵ_svd
         if singular
             A = diffs.dg.du[:, :, k]
             step = feasible_boundary(step, A, qp_ub, eig_set.vectors, s2)
@@ -160,30 +172,30 @@ function backward_sweep(prob, _, traj, Δx_all, diffs, Δ_trust_region, expected
 
         # Find control law
         if any(ind) && singular
-            boundary = constrained_boundary(quu, qu, dgdu_active, -g_active, Δ_trust_region, option.trust_region)
+            boundary = constrained_boundary(Quu, Qu, dgdu_active, -g_active, Δ_trust_region, options.trust_region)
             if isnothing(boundary)
-                return :backward_failure, expected_reduction, dv, policy, Δλ
+                return :backward_failure, expected_reduction, dv, policy, δλ
             end
             α_k, K, lift = boundary
-            β_k = -K * qxu' - lift * dgdx_active
-            γ_k = -K * quλ
+            β_k = -K * Qxu' - lift * dgdx_active
+            γ_k = -K * Quλ
         elseif any(ind)
-            # There is active constraint
-            g_mat_ = ((dgdu_active * (quu_inv * dgdu_active')) \ dgdu_active) * quu_inv
-            k_mat_ = quu_inv * (Matrix{Float64}(I, prob.nᵤ, prob.nᵤ) - dgdu_active' * g_mat_)
-            α_k = -k_mat_ * qu - g_mat_' * g_active * (Δ_trust_region / maximum([Δ_trust_region, norm(g_mat_' * g_active)]))
-            β_k = -k_mat_ * qxu' - g_mat_' * dgdx_active
-            γ_k = -k_mat_ * quλ
+            # K maps gradients into the feasible tangent space / 制約の接空間に勾配を写す行列
+            constraint_lift_T = ((dgdu_active * (Quu_inv * dgdu_active')) \ dgdu_active) * Quu_inv
+            K = Quu_inv * (Matrix{Float64}(I, prob.nᵤ, prob.nᵤ) - dgdu_active' * constraint_lift_T)
+            α_k = -K * Qu - constraint_lift_T' * g_active * (Δ_trust_region / maximum([Δ_trust_region, norm(constraint_lift_T' * g_active)]))
+            β_k = -K * Qxu' - constraint_lift_T' * dgdx_active
+            γ_k = -K * Quλ
         else
             # The pseudoinverse alone would discard the nullspace component.
             α_k = step
-            β_k = -quu_inv * qxu'
-            γ_k = -quu_inv * quλ
+            β_k = -Quu_inv * Qxu'
+            γ_k = -Quu_inv * Quλ
         end
 
         # Limit the state feedback (Lantoine et al. 2012, Part 2, Eq. 8).
-        cap = option.backward.safe_guard_param * norm(α_k .+ option.backward.near_zero_s)
-        feedback = norm(β_k * Δx_all[:, k])
+        cap = options.backward.safe_guard_param * norm(α_k .+ options.backward.near_zero_s)
+        feedback = norm(β_k * δx_all[:, k])
         if feedback > cap
             β_k .*= cap / feedback
         end
@@ -193,12 +205,12 @@ function backward_sweep(prob, _, traj, Δx_all, diffs, Δ_trust_region, expected
 
         # Update Cost-to-go Approximation
         # See Jacobson and Mayne's DDP book p.107
-        expected_reduction[:, k] = [qu' * α_k; 0.5 * α_k' * quu * α_k]
-        dv.dx[:, k] = qx + β_k' * qu + qxu * α_k + β_k' * quu * α_k
-        dv.dλ[:, k] = qλ + γ_k' * qu + quλ' * α_k + γ_k' * quu * α_k
-        dv.dxx[:, :, k] = qxx + qxu * β_k + β_k' * qxu' + β_k' * quu * β_k
-        dv.dxλ[:, :, k] = qxλ + qxu * γ_k + β_k' * quλ + β_k' * quu * γ_k
-        dv.dλλ[:, :, k] = qλλ + quλ' * γ_k + γ_k' * quλ + γ_k' * quu * γ_k
+        expected_reduction[:, k] = [Qu' * α_k; 0.5 * α_k' * Quu * α_k]
+        dv.dx[:, k] = Qx + β_k' * Qu + Qxu * α_k + β_k' * Quu * α_k
+        dv.dλ[:, k] = Qλ + γ_k' * Qu + Quλ' * α_k + γ_k' * Quu * α_k
+        dv.dxx[:, :, k] = Qxx + Qxu * β_k + β_k' * Qxu' + β_k' * Quu * β_k
+        dv.dxλ[:, :, k] = Qxλ + Qxu * γ_k + β_k' * Quλ + β_k' * Quu * γ_k
+        dv.dλλ[:, :, k] = Qλλ + Quλ' * γ_k + γ_k' * Quλ + γ_k' * Quu * γ_k
 
         # Regularization
         dv.dxx[:, :, k] = 0.5 * (dv.dxx[:, :, k] + dv.dxx[:, :, k]')
@@ -208,14 +220,14 @@ function backward_sweep(prob, _, traj, Δx_all, diffs, Δ_trust_region, expected
 
     # Unsuccessful stage solves already returned. Only a complete sweep
     # supplies meaningful multiplier sensitivities.
-    qλ = dv.dλ[:,1]
-    qλλ = dv.dλλ[:,:,1]
-    qλλ = 0.5 * (qλλ + qλλ')
-    _, trqp_status, Δλ = trustregion_quadprog(-qλλ, -qλ,
-        Δ_trust_region * option.trust_region.scaling_for_λ, option.trust_region)
+    Qλ = dv.dλ[:, 1]
+    Qλλ = dv.dλλ[:, :, 1]
+    Qλλ = 0.5 * (Qλλ + Qλλ')
+    _, trqp_status, δλ = trustregion_quadprog(-Qλλ, -Qλ,
+        Δ_trust_region * options.trust_region.scaling_for_λ, options.trust_region)
     if trqp_status != :optimal
         return :backward_failure, expected_reduction, dv, policy, zeros(prob.n_λ)
     end
-    expected_reduction[:,end] = [qλ' * Δλ; 0.5 * Δλ' * qλλ * Δλ]
-    return :backward_success, expected_reduction, dv, policy, Δλ
+    expected_reduction[:, end] = [Qλ' * δλ; 0.5 * δλ' * Qλλ * δλ]
+    return :backward_success, expected_reduction, dv, policy, δλ
 end

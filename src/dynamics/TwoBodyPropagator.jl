@@ -13,7 +13,7 @@ function control_formulation(value)
     throw(ArgumentError("control_formulation must be cartesian or magnitude_relaxed_direction"))
 end
 
-function thrust_parameters(formulation, max_thrust, dm_eps, g0, isp; allow_zero=false)
+function thrust_parameters(formulation, max_thrust, dm_eps, g0, isp; allow_zero = false)
     form = control_formulation(formulation)
     for (key, value) in (("g0", g0), ("isp", isp))
         value isa Real && !(value isa Bool) && isfinite(value) && value > 0 ||
@@ -43,12 +43,12 @@ function propagation_parameters(x0, defaults, kwargs)
     length(x0) == n || throw(DimensionMismatch("expected 7 states and $(n - 7) controls for $form"))
     all(isfinite, x0) && x0[7] > 0 && norm(x0[1:3]) > 0 ||
         throw(ArgumentError("expected finite initial values, positive mass and nonzero position"))
-    if form == RELAXED && !(0 <= x0[8] <= 1 && norm(x0[9:11]) <= 1 + 8eps())
+    if form == RELAXED && !(0 <= x0[8] <= 1 && norm(x0[9:11]) <= 1 + 8 * eps())
         throw(ArgumentError("throttle must be in [0,1] and direction inside the unit ball"))
     end
-    buffers = p.need_stm ? (; df_dy=zeros(n,n), d2f_dy2=zeros(n,n,n),
-                             δ=Matrix{Float64}(I,3,3)) : (;)
-    return merge(buffers, p, (; control_formulation=form, eps_mass_leak=leak))
+    buffers = p.need_stm ? (; df_dy = zeros(n, n), d2f_dy2 = zeros(n, n, n),
+                             δ = Matrix{Float64}(I, 3, 3)) : (;)
+    return merge(buffers, p, (; control_formulation = form, eps_mass_leak = leak))
 end
 
 """
@@ -66,20 +66,20 @@ struct TwoBodyPropagator{K}
     kwargs::K
 
     function TwoBodyPropagator(x0, tspan; kwargs...)
-        defaults = (; μ=132712440041.9393, g0=9.8e-3, isp=3000.0,
-            control_formulation=CARTESIAN, max_thrust=nothing,
-            eps_mass_leak=1.0e-6, need_stm=true)
+        defaults = (; μ = 132712440041.9393, g0 = 9.8e-3, isp = 3000.0,
+            control_formulation = CARTESIAN, max_thrust = nothing,
+            eps_mass_leak = 1.0e-6, need_stm = true)
         p = propagation_parameters(x0, defaults, kwargs)
         n = length(x0)
-        stm0 = p.need_stm ? [vec(Matrix{Float64}(I,n,n)); zeros(n^3)] : Float64[]
+        stm0 = p.need_stm ? [vec(Matrix{Float64}(I, n, n)); zeros(n^3)] : Float64[]
         new{typeof(p)}(x0, tspan, stm0, p)
     end
 end
 
 # Force for the acceleration and force-equivalent propellant flow. A slack
 # direction reduces acceleration but does not reduce the commanded throttle.
-flow_force(u, p) = p.control_formulation == RELAXED ? p.max_thrust*u[1] :
-    sqrt(dot(u,u) + p.eps_mass_leak)
+flow_force(u, p) = p.control_formulation == RELAXED ? p.max_thrust * u[1] :
+    sqrt(dot(u, u) + p.eps_mass_leak)
 
 function thrust_and_flow(u, p)
     h = flow_force(u, p)
@@ -87,15 +87,18 @@ function thrust_and_flow(u, p)
 end
 
 function eom_tbp!(dy, y, p, t)
+    # y = [r; v; m; u] (7 + nu) — position, velocity, mass, constant control / 位置・速度・質量・一定指令
+    # dy = dy/dt — model units per model time / モデル時間に対する変化率
+    # μ — gravitational parameter [L³/T²] / 中心天体の重力パラメータ。h は質量流量に対応する力 [ML/T²]。
     dy .= 0
-    r = view(y,1:3)
+    r = view(y, 1:3)
     R = norm(r)
     native = p.control_formulation == RELAXED
-    h = flow_force(view(y,8:length(y)), p)
+    h = flow_force(view(y, 8:length(y)), p)
     for i in 1:3
-        dy[i] = y[i+3]
-        force = native ? h*y[8+i] : y[7+i]
-        dy[i+3] = -p.μ*r[i]/R^3 + force/y[7]
+        dy[i] = y[i + 3]
+        force = native ? h * y[8 + i] : y[7 + i]
+        dy[i + 3] = -p.μ * r[i] / R^3 + force / y[7]
     end
     dy[7] = -h / (p.g0 * p.isp)
     return nothing
@@ -105,6 +108,9 @@ end
 # Cartesian flow has a norm derivative. In particular, no division by the
 # throttle or by the direction norm occurs in the four-control equations.
 function time_partials!(dy, y, p)
+    # n = 7 + nu, A = ∂f/∂y (n × n), B = ∂²f/∂y² (n × n × n)
+    # Time-domain derivatives in model units / 時間領域での運動方程式の微分（モデル単位）
+    # F (3), h — delivered and flow-equivalent forces / 実推力と流量換算推力 [ML/T²]
     A, B = p.df_dy, p.d2f_dy2
     A .= 0
     B .= 0
@@ -123,9 +129,9 @@ function time_partials!(dy, y, p)
     c = 15.0p.μ / R^7
     A[1:3, 4:6] = p.δ
     for i in 1:3, j in 1:3
-        A[i+3,j] = a * p.δ[i,j] + b * r[i] * r[j]
+        A[i + 3, j] = a * p.δ[i, j] + b * r[i] * r[j]
         for k in 1:3
-            B[i+3,j,k] = b * (p.δ[i,j]*r[k] + p.δ[i,k]*r[j] + p.δ[j,k]*r[i]) -
+            B[i + 3, j, k] = b * (p.δ[i, j] * r[k] + p.δ[i, k] * r[j] + p.δ[j, k] * r[i]) -
                          c * r[j] * r[k] * r[i]
         end
     end
@@ -150,14 +156,16 @@ function time_partials!(dy, y, p)
 end
 
 function variations!(dy, y, A, B)
+    # Φ = ∂y/∂y₀ (n × n), Ψ = ∂²y/∂y₀² (n × n × n)
+    # First and second variations follow the state block / 状態の後ろに一次・二次感度を列優先で格納
     n = size(A, 1)
     split = n + n^2
-    Φ = reshape(view(y,n+1:split), n, n)
-    Ψ = reshape(view(y,split+1:length(y)), n, n, n)
+    Φ = reshape(view(y, n + 1:split), n, n)
+    Ψ = reshape(view(y, split + 1:length(y)), n, n, n)
     dΦ = A * Φ
-    @tensor dΨ[p,q,r] := Φ[j,r] * B[p,i,j] * Φ[i,q] + A[p,i] * Ψ[i,q,r]
-    dy[n+1:split] .= vec(dΦ)
-    dy[split+1:end] .= vec(dΨ)
+    @tensor dΨ[p, q, r] := Φ[j, r] * B[p, i, j] * Φ[i, q] + A[p, i] * Ψ[i, q, r]
+    dy[n + 1:split] .= vec(dΦ)
+    dy[split + 1:end] .= vec(dΨ)
     return nothing
 end
 
@@ -170,14 +178,14 @@ function propagate_arc(rhs!, rhs_stm!, x0, span, p, stm0; kwargs...)
     n = length(x0)
     y = p.need_stm ? [vec(x0); stm0] : vec(x0)
     problem = ODEProblem(p.need_stm ? rhs_stm! : rhs!, y, span, p)
-    opts = merge((; reltol=1e-10, abstol=1e-10), kwargs)
+    opts = merge((; reltol = 1e-10, abstol = 1e-10), kwargs)
     sol = solve_to_endpoint(problem; opts...)
     state = sol[1:n, :]
-    state[7,end] > 0 || throw(PropagationError(:nonpositive_mass, last(sol.t), last(span)))
+    state[7, end] > 0 || throw(PropagationError(:nonpositive_mass, last(sol.t), last(span)))
     if p.need_stm
         split = n + n^2
-        Φ = reshape(sol[n+1:split, :], n, n, :)
-        Ψ = reshape(sol[split+1:n+n^2+n^3, :], n, n, n, :)
+        Φ = reshape(sol[n + 1:split, :], n, n, :)
+        Ψ = reshape(sol[split + 1:n + n^2 + n^3, :], n, n, n, :)
         return sol.t, state, Φ, Ψ
     end
     return sol.t, state
@@ -187,11 +195,11 @@ end
 function propagate(tbp::TwoBodyPropagator; kwargs...)
     # In physical time the commanded mass rate is constant. Reject
     # depletion before the integrator reaches its 1/m singularity.
-    p=tbp.kwargs
-    t0,tf=tbp.tspan
-    flow=flow_force(view(tbp.x0,8:length(tbp.x0)),p)
-    if tbp.x0[7] <= (tf-t0)*flow/(p.g0*p.isp)
-        throw(PropagationError(:nonpositive_mass,t0,tf))
+    p = tbp.kwargs
+    t0, tf = tbp.tspan
+    flow = flow_force(view(tbp.x0, 8:length(tbp.x0)), p)
+    if tbp.x0[7] <= (tf - t0) * flow / (p.g0 * p.isp)
+        throw(PropagationError(:nonpositive_mass, t0, tf))
     end
     return propagate_arc(eom_tbp!, eom_tbp_with_stm!, tbp.x0, tbp.tspan,
                          tbp.kwargs, tbp.stm0; kwargs...)
