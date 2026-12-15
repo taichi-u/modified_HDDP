@@ -1,0 +1,58 @@
+Julia 1.12.6, Windows, 4 threads, BLAS 1 thread.
+Test suite: test/runtests.jl, seed 20261005, outer verbose testset.
+Numerical checks: examples/part2/verify.jl, independent process.
+Counts refer to assertions. See verification.toml for solver outcomes.
+
+Test Summary:                                                           | Pass  Total     Time
+HDDP complete                                                           | 2041   2041  7m28.0s
+  LQR Problem                                                           |    9      9    21.3s
+  Double Integrator Problem                                             |   34     34  1m06.5s
+  HDDP regression tests                                                 |  159    159    21.5s
+  MSJL forward arc and HDDP supplement                                  |   79     79    10.8s
+  Selectable low-thrust coordinates                                     |  331    331    54.7s
+  MSJL native controls, restart and physical output                     |  174    174    12.3s
+  Physical consistency and workspace ownership                          |   84     84     3.0s
+  Recoverable policy snapshots                                          |   66     66     3.2s
+  Bounded boundary and epoch decisions                                  |   58     58    24.7s
+  Chronological controls, signed dynamics and free time                 |   48     48     5.0s
+  Joint optimization of initial mass, terminal mass and duration        |   36     36     3.7s
+  Multiple shooting and original HDDP                                   |  109    109     2.1s
+  Derivatives of the complete shooting residual and merit               |   45     45     2.6s
+  Signed MSJL two-phase transfer and restart                            |  122    122    17.4s
+  Use shooting multipliers as a warm start                              |   27     27     1.7s
+  Double integrator with smoothed fuel and bounded controls             |  132    132     2.0s
+  Propagation guards, linear input shapes and solver tolerances         |   63     63     8.1s
+  Part 1, single phase and original examples                            |   23     23     7.8s
+  Matching three phases against analytic and shooting solutions         |   10     10    11.3s
+  Part 1 p.33 f, lagged closure against the independent KKT system      |   15     15     7.1s
+  Four gains, boundary laws, all cross terms and TOML replay            |   45     45     0.8s
+  Nonlinear transition, entrance and inter-phase curvature              |    5      5     5.6s
+  Bounds, active rows, saddle signs and radius/penalty rules            |   22     22     5.1s
+  Rejection, cancellation, and degeneracy                               |   13     13     5.5s
+  Signed two-body flow with mixed time derivatives and no leak          |   36     36     9.0s
+  Single-phase MSJL, identical starting commands                        |   14     14     1.6s
+  Forward and backward phases with variable endpoints, masses and times |   24     24    12.0s
+  Closed-form phase laws, Eqs. 34, 48 and 52                            |   13     13     3.9s
+  Part 2 §4, one update and all ten gains                               |   68     68     6.1s
+  Seven selectable tests and signed residuals                           |   48     48     1.9s
+  Part 2 (8)–(13), step, scaling and acceptance                         |   26     26     1.4s
+  Pontryagin identities, Part 1 (59)–(63)                               |    5      5     2.1s
+  MSJL [optimality] and single-phase v2 round trip                      |   20     20     2.4s
+  Value substitution, Part 1 (47), (51), (54)                           |    9      9     2.5s
+  Part 2 (18)–(20), impulse and coast                                   |   11     11     1.7s
+  Part 2 (21) and (22), circular target and 40/80/160/300 coast arcs    |   17     17     0.0s
+  Part 2 (23),(24), flyby and rendezvous                                |    6      6     0.4s
+  Tables 5 and 7, 25 GTOC4 boundary evaluations                         |   35     35     0.8s
+
+case1 max_lambda 15 f=1.421172943201835
+case2 max_lambda 16 f=1.3498958781378887
+case3 max_lambda 23 f=0.965905024135164
+case4 max_lambda 25 f=1.3704200456801914
+coupled solved 2 f=1.1102230246251565e-16
+gtoc4 boundary_checks_only  f=n/a
+lq solved 2 f=4.192531146681075e-14
+mars_local solved 80 f=8.036362333148292e-11
+mars_zero max_iter 44 f=0.0525514993794949
+paper solved 19 f=1.5005163778170072e-9
+Test Summary:     | Pass  Total     Time
+Papers, HDDP only |  100    100  1m11.5s

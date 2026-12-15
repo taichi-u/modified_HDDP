@@ -103,17 +103,17 @@ function terminal_jet(phases, points, σ)
     return scalar_jet(terminal, q)
 end
 
-function boundary_jet(phases, points, i, σ)
+function boundary_jet(phases, points, i, σ, carry = true)
     # Eqs. (25)–(29). q = [x₋; w₋; carried w₁; λ₋; w₊; λ₊].
     # 接続の交差微分は境界費用に、次相の入口感度は Γ の写像に含める。
     p, z = phases[i], points[i]
     prev = i == 1 ? Float64[] : [phase_end(phases[i - 1], points[i - 1]);
-                                  phase_variables(points, i - 1); points[i - 1].λ]
+                                  (carry ? phase_variables(points, i - 1) : points[i - 1].w); points[i - 1].λ]
     q = [prev; z.w; z.λ]
     iw = length(prev) .+ (1:length(z.w))
     function entrance_map(y)
         w = y[iw]
-        r = if i == 1
+        r = if i == 1 || !carry
             eltype(y)[]
         else
             start = size(points[i - 1].x, 1) + (i == 2 ? 0 : length(points[i - 1].w))
@@ -137,10 +137,16 @@ function boundary_jet(phases, points, i, σ)
     return (; L, F)
 end
 
-function expand_trajectory(phases, points, σ)
+function expand_trajectory(phases, points, σ, cyclic_boundary = :coupled)
     # Cache local derivatives on rejection (Step 5 → 2) / 棄却時は局所微分を再利用
-    stages = [[stage_jet(p, points[i], carried(points, i), k) for k in axes(p.u, 2)]
+    carry = cyclic_boundary == :coupled
+    stages = [[stage_jet(p, points[i], carry ? carried(points, i) : Float64[], k) for k in axes(p.u, 2)]
               for (i, p) in enumerate(phases)]
-    boundaries = [boundary_jet(phases, points, i, σ) for i in eachindex(phases)]
-    return (; stages, boundaries, terminal = terminal_jet(phases, points, σ))
+    boundaries = [boundary_jet(phases, points, i, σ, carry) for i in eachindex(phases)]
+    terminal = terminal_jet(phases, points, σ)
+    if !carry && length(points) > 1 && !isempty(points[1].w)
+        terminal, edge = split_cycle(terminal, points)
+        return (; stages, boundaries, terminal, edge, carry)
+    end
+    return (; stages, boundaries, terminal, edge = nothing, carry)
 end

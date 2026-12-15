@@ -1,0 +1,10 @@
+# Example tolerances for the nondimensional LQ benchmark.
+# 無次元の線形二次問題用。false または省略でその項目を無効化する。
+[optimality]
+expected_reduction = 1e-10
+primal_feasibility = 1e-9
+dual_feasibility = 1e-9
+stationarity = 1e-9
+complementarity = 1e-9
+kkt_residual = 1e-9
+minimum_reduced_eigenvalue = 0.0

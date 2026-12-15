@@ -85,7 +85,7 @@ Backward Sweep Calculation of HDDP
     - `γ_all`: Multiplier feedback gains.
 - `δλ`: Lagrange multiplier update.
 """
-function backward_sweep(prob, _, traj, δx_all, diffs, Δ_trust_region, expected_reduction, dv, policy, δλ, options)
+function backward_sweep(prob, observations, traj, δx_all, diffs, Δ_trust_region, expected_reduction, dv, policy, δλ, options)
     # k = N, …, 1 — reverse sweep in model units / モデル単位での後退計算
     # Qx (nx), Qu (nu), Quu (nu × nu) — local cost derivatives / 局所費用の微分
     # dv.dx, dv.dxx, dv.dxλ store Vx, Vxx, Vxλ per node / 各節点での価値関数の微分
@@ -170,6 +170,14 @@ function backward_sweep(prob, _, traj, δx_all, diffs, Δ_trust_region, expected
         dgdx_active = diffs.dg.dx[ind, :, k]
         dgdu_active = diffs.dg.du[ind, :, k]
 
+        if observations isa NamedTuple
+            observations.active[:, k] = ind
+            Z = nullspace(dgdu_active)
+            if !isempty(Z)
+                observations.curvature[] = min(observations.curvature[], eigmin(Symmetric(Z' * Quu * Z)))
+            end
+        end
+
         # Find control law
         if any(ind) && singular
             boundary = constrained_boundary(Quu, Qu, dgdu_active, -g_active, Δ_trust_region, options.trust_region)
@@ -223,6 +231,9 @@ function backward_sweep(prob, _, traj, δx_all, diffs, Δ_trust_region, expected
     Qλ = dv.dλ[:, 1]
     Qλλ = dv.dλλ[:, :, 1]
     Qλλ = 0.5 * (Qλλ + Qλλ')
+    if observations isa NamedTuple && !isempty(Qλλ)
+        observations.curvature[] = min(observations.curvature[], eigmin(Symmetric(-Qλλ)))
+    end
     _, trqp_status, δλ = trustregion_quadprog(-Qλλ, -Qλ,
         Δ_trust_region * options.trust_region.scaling_for_λ, options.trust_region)
     if trqp_status != :optimal

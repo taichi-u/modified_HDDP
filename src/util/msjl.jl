@@ -209,6 +209,11 @@ function load_msjl_case(config_file, guess_file, supplement_file)
         "lagrange_multiplier" => msjl_vector(get(extra, "lagrange_multiplier", zeros(6)), 6, "lagrange_multiplier"),
         "static_param" => msjl_vector(p, length(p), "static_param"))])
     options = msjl_options(get(extra, "solver", Dict()))
+    if haskey(extra, "optimality")
+        table = extra["optimality"]
+        table isa AbstractDict || throw(ArgumentError("expected [optimality]"))
+        options = merge(options, (; optimality = optimality_settings(table)))
+    end
     return (; problem = HDDP(model, data), options, guess, extra, i, et, tof, formulation, flow,
         scale, force, tmax, layout, tau_back, control_back, native_back, filename = basename(guess_file))
 end
@@ -320,8 +325,11 @@ function msjl_diagnostics(c, status, trace, traj, history = thrust_history(c.pro
         "max_thrust_N" => maximum(magnitudes),
         "accepted_updates" => haskey(trace, :update) ? count(values(trace, :update)) : 0)
     if haskey(trace, :stationarity)
-        out["diagnostics"]["recursion"] = "part1"
+        out["diagnostics"]["recursion"] = haskey(trace, :sweep_stationarity) ? "part1" : "legacy"
         out["diagnostics"]["last_stationarity"] = last(trace, :stationarity)[2]
+        out["diagnostics"]["tested_iteration"] = last(trace, :stationarity)[1]
+        out["diagnostics"]["optimality_reference"] = "before_trial"
+        out["diagnostics"]["last_test"] = Dict(string(k) => last(trace, k)[2] for k in OPTIMALITY_KEYS)
     end
     out["trajectory"] = Dict(
         "et_s" => c.et .+ c.tof .* c.guess["phase"][c.i]["tau_fwd"],

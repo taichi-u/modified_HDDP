@@ -1,5 +1,7 @@
 # 論文の式と多相 HDDP の実装
 
+> このページは [6504dc6 時点](https://github.com/taichi-u/modified_HDDP/tree/6504dc6618d392d43f5d808e8fd45ad187e22165) の記録です。行番号・循環境界の既定値・保存形式が変わりました。現行版の [Part 1・2 対応表](../2026-12-15-papers/equations.md)と[実行結果](../2026-12-15-papers/README.md)をご覧ください。
+
 [スライド PDF](theory.pdf) ・ [ブラウザー版](theory.html) ・ [Marp 原稿](theory.md) ・ [実装](../../../src/recursive) ・ [式別の対応表](#equations)
 
 G. Lantoine & R. P. Russell, [A Hybrid Differential Dynamic Programming Algorithm for Constrained Optimal Control Problems, Part 1: Theory](https://doi.org/10.1007/s10957-012-0039-0), JOTA 154, 382–417 (2012)。ページは提供された採択稿の通し番号です。

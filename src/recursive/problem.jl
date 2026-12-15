@@ -129,15 +129,18 @@ struct PhaseLaw
     Dw::Matrix{Float64}
     ref::PhasePoint
     direction::Symbol
+    max_step::Float64
 end
 
 struct RecursivePolicy
     phases::Vector{PhaseLaw}
     iteration::Int
     outcome::Symbol
+    cyclic_boundary::Symbol
 end
+RecursivePolicy(phases, iteration, outcome) = RecursivePolicy(phases, iteration, outcome, :coupled)
 
-"""Raw control increment (before bounds), with w including the carried w₁ in later phases."""
+"""Raw increment before bounds. Only :coupled appends w₁ to w in later phases."""
 function policy_delta(law::PhaseLaw, k::Integer, x; δw = zeros(size(law.C, 2)), δλ = zero(law.ref.λ))
     δx = x - law.ref.x[:, inlet(law, k)]
     return law.α[:, k] + law.β[:, :, k] * δx + law.C[:, :, k] * δw + law.γ[:, :, k] * δλ

@@ -57,7 +57,11 @@
                 ("alpha",[Inf],ArgumentError),("nx",true,ArgumentError),("order","row-major",ArgumentError),
                 ("method","projected",ArgumentError),("saturated",1,ArgumentError))
             d = TOML.parsefile(f)
-            d[key]=value
+            if key in ("gamma", "alpha")
+                d["dynamic"][key == "alpha" ? "A" : "D"] = value
+            else
+                d[key] = value
+            end
             open(io->TOML.print(io,d),path,"w")
             @test_throws error load_policy_from_toml(path)
         end

@@ -65,6 +65,8 @@ dm_eps = 0.0
 
 ## 制御則と推力履歴の保存
 
+- `hddp001.toml` のトップレベルに [\[optimality\] の記入例](../../examples/part2/optimality.toml) を追加できます。数値のある項目すべてを満たしたときに停止し、省略または `false` は無効です。表全体を省略すれば従来の判定です。[各指標の定義と単位](../../docs/review/2026-12-15-papers/README.md#optimality)を確認してください。出力の `[diagnostics.last_test]` は試行前の値です。
+- 新規保存は `hddp-policy-v2` です。動的・静的・乗数の[10個の係数](../../docs/review/2026-12-15-papers/README.md#policy)を列優先で保存します。固定パラメータの単相例では静的変数の軸は空です。以下の既存例は旧形式も含みます。
 - [`result/hddp-policy.toml`](../../docs/review/2026-12-12-phases/results/result/hddp-policy.toml) に α・β・γ、基準の状態・制御・乗数、乗数増分を保存します。再計算だけなら読み込む必要はありません。既定は保存ありで、`[solver]` に `record_policy = false` と書くと省略できます。有効な反復がない場合も出力されません。
 - [`result/thrust.csv`](../../docs/review/2026-12-12-phases/results/result/thrust.csv) に各区間の両端時刻、実推力、大きさ、質量流量に対応する力、質量差と予測消費量を保存します。`--plot` で [大きさ](../../docs/review/2026-12-12-phases/results/result/figures/thrust-magnitude.pdf) と [3成分](../../docs/review/2026-12-12-phases/results/result/figures/thrust-components.pdf) などを生成します。
 - 4変数も同じ分担です。[更新推定](../../docs/review/2026-12-15-theory/native/iniguess001.toml)には実推力と4変数指令の両方が入ります。[診断](../../docs/review/2026-12-15-theory/native/hddp-result.toml)から[制御則](../../docs/review/2026-12-15-theory/native/hddp-policy.toml)を参照できます。HDDPでは最後の収束判定時または採択時の更新前に計算した係数です。[評価方法](../../README.md#reusing-a-feedback-policy)を参照してください。

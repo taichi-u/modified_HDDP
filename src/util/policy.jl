@@ -48,6 +48,7 @@ function policy_control(model, s::PolicySnapshot, k::Integer, x; Δλ = s.Δλ)
     δu = policy_delta(s, k, x; Δλ)
     all(isfinite, δu) || throw(ArgumentError("nonfinite policy increment"))
     isfinite(s.max_step) && saturate!(δu, s.max_step)
+    # The recursive adapter also records its Part 2 step cap.
     s.coordinates == :native || throw(ArgumentError("use Comparison.reference_control for a cone policy"))
     model isa LowThrustModel && check_control_size(model, u)
     u .+= δu
@@ -78,15 +79,18 @@ end
 function policy_data(s::PolicySnapshot)
     validate_policy(s)
     nu, n = size(s.u_ref)
+    paper = s.method == :hddp
+    gains = paper ? gain_tables(s) : Dict("alpha" => vec(s.α_all), "beta" => vec(s.β_all),
+        "gamma" => vec(s.γ_all), "delta_lambda" => s.Δλ)
     return Dict{String, Any}(
-        "format" => "hddp-policy-v1", "order" => "column-major", "intervals" => n,
+        "format" => (paper ? "hddp-policy-v2" : "hddp-policy-v1"), "order" => "column-major", "intervals" => n,
         "nx" => size(s.x_ref, 1), "nu" => nu, "nlambda" => length(s.λ_ref), "np" => length(s.p),
         "iteration" => s.iteration, "method" => string(s.method), "outcome" => string(s.outcome),
         "direction" => string(s.direction), "coordinates" => string(s.coordinates),
         "max_step" => s.max_step, "saturated" => s.saturated, "regularization" => s.regularization,
-        "alpha" => vec(s.α_all), "beta" => vec(s.β_all), "gamma" => vec(s.γ_all),
+        gains...,
         "state_reference" => vec(s.x_ref), "control_reference" => vec(s.u_ref),
-        "lambda_reference" => s.λ_ref, "delta_lambda" => s.Δλ, "static_param" => s.p)
+        "lambda_reference" => s.λ_ref, "static_param" => s.p)
 end
 
 """Write coefficients and their operating point to a new TOML file."""
@@ -105,10 +109,14 @@ end
 function load_policy_from_toml(path)
     doc = TOML.parsefile(path)
     d = get(doc, "policy", doc)
-    if d isa AbstractDict && get(d, "format", nothing) == "hddp-recursive-policy-v1"
+    if d isa AbstractDict && get(d, "format", nothing) in ("hddp-recursive-policy-v1", "hddp-recursive-policy-v2")
         return read_recursive_policy(d)
     end
-    d isa AbstractDict && get(d, "format", nothing) == "hddp-policy-v1" &&
+    if d isa AbstractDict && get(d, "format", nothing) == "hddp-policy-v2"
+        get(d, "method", nothing) == "hddp" || throw(ArgumentError("invalid HDDP policy method"))
+        d = unpack_gains(d; single = true)
+    end
+    d isa AbstractDict && get(d, "format", nothing) in ("hddp-policy-v1", "hddp-policy-v2") &&
         get(d, "order", nothing) == "column-major" || throw(ArgumentError("invalid policy format"))
     function integer(key)
         x = get(d, key, nothing)

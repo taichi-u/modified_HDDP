@@ -180,7 +180,10 @@ function solve(prob::HDDP; record_policy::Bool = true, policy_file = nothing,
     return status, trace, traj
 end
 
-function solve_hddp(prob, record_policy; kwargs...)
+function solve_hddp(prob, record_policy; optimality = nothing, kwargs...)
+    criteria = isnothing(optimality) ? nothing : optimality_settings(optimality)
+    observations = isnothing(criteria) ? nothing :
+        (; active = falses(prob.n_g, prob.n_stage), curvature = Ref(Inf))
     # N = prob.n_stage — intervals / 制御区間数。状態は N + 1 節点。
     # traj, traj_new — reference and trial in model units / モデル単位の基準軌道と試行軌道
     # δx_all (nx × (N + 1)), δλ (nc) — accepted state changes and multiplier step
@@ -285,8 +288,9 @@ function solve_hddp(prob, record_policy; kwargs...)
         end
 
         # Step 2: Backward sweep = Compute optimal control law and cost-to-go function
+        isnothing(observations) || (observations.curvature[] = Inf)
         hddp_status, expected_reduction, dv, policy, δλ = backward_sweep(
-            prob, nothing, traj, δx_all, diffs, Δ_trust_region,
+            prob, observations, traj, δx_all, diffs, Δ_trust_region,
             expected_reduction, dv, policy, δλ, options
         )
 
@@ -297,6 +301,13 @@ function solve_hddp(prob, record_policy; kwargs...)
         is_converged = hddp_status == :backward_success && abs(ΔJ_expected) < options.tol_optimal &&
                 isfinite(residual) && residual < options.tol_feasible &&
                 controls_feasible(prob.model, traj.u_all, options.tol_feasible)
+        if hddp_status == :backward_success && !isnothing(criteria)
+            metrics = legacy_metrics(prob, traj, diffs, residual, ΔJ_expected, observations)
+            for (key, value) in pairs(metrics)
+                push!(trace, key, iter, value)
+            end
+            is_converged = passes_optimality(metrics, criteria)
+        end
         if is_converged
             hddp_status = :solved
             record_policy && record_sweep!(traj, policy, δλ, iter, :converged, step_limit, options)
@@ -417,7 +428,11 @@ const LinearModel = Union{LQR, DoubleIntegrator}
 include("recursive/problem.jl")
 include("recursive/expansion.jl")
 include("recursive/twobody.jl")
+include("recursive/optimality.jl")
+include("recursive/variants.jl")
+include("recursive/cycle.jl")
 include("recursive/minimize.jl")
+include("recursive/gains.jl")
 include("recursive/policy.jl")
 include("recursive/solve.jl")
 include("recursive/single.jl")

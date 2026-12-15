@@ -6,7 +6,8 @@ function propagate_phase(p, law, δprev, δw1)
         δw, δλ = Float64[], Float64[]
     else
         δxprev, δwprev, δλprev = δprev
-        step = law.Aw + law.Bw * δxprev + law.Cw * δwprev + law.Dw * δλprev
+        step = isempty(δxprev) ? law.Aw :
+            law.Aw + law.Bw * δxprev + law.Cw * δwprev + law.Dw * δλprev
         w = clamp.(law.ref.w + step, p.w_lower, p.w_upper)
         δw = [w - law.ref.w; δw1]
         δλ = law.Aλ + law.Cλ * δw
@@ -21,6 +22,7 @@ function propagate_phase(p, law, δprev, δw1)
         state = x[:, inlet(p, k)]
         if !isnothing(law)
             δu = policy_delta(law, k, state; δw, δλ)
+            isfinite(law.max_step) && saturate!(δu, law.max_step)  # Part 2 (9)
             u[:, k] = clamp.(law.ref.u[:, k] + δu, p.u_lower[:, k], p.u_upper[:, k])
             enforce_native_bounds!(p, view(u, :, k), k)
         end
@@ -31,12 +33,12 @@ function propagate_phase(p, law, δprev, δw1)
     return PhasePoint(x, u, w, λ)
 end
 
-function recursive_rollout(phases, laws = nothing)
+function recursive_rollout(phases, laws = nothing, cyclic_boundary = :coupled)
     points = PhasePoint[]
     δprev = (Float64[], Float64[], Float64[])
     for (i, p) in enumerate(phases)
         law = isnothing(laws) ? nothing : laws[i]
-        δw1 = i == 1 || isnothing(law) ? Float64[] : points[1].w - laws[1].ref.w
+        δw1 = i == 1 || isnothing(law) || cyclic_boundary == :paper ? Float64[] : points[1].w - laws[1].ref.w
         z = propagate_phase(p, law, δprev, δw1)
         push!(points, z)
         if !isnothing(law)
@@ -81,7 +83,7 @@ function replay_policy(prob::RecursiveHDDP, policy::RecursivePolicy)
             length(p.w) == length(law.ref.w) && length(p.λ) == length(law.ref.λ) ||
             throw(DimensionMismatch("incompatible phase or direction"))
     end
-    phases = recursive_rollout(prob.phases, policy.phases)
+    phases = recursive_rollout(prob.phases, policy.phases, policy.cyclic_boundary)
     return (; phases, recursive_metrics(prob.phases, phases)...)
 end
 
@@ -101,9 +103,9 @@ function penalty_update(σ, h, f, f_new, kσ)
     return clamp(target, σ, kσ * σ)
 end
 
-function recursive_trial(phases, laws, current, σ, ER)
+function recursive_trial(phases, laws, current, σ, ER, cyclic_boundary)
     try
-        points = recursive_rollout(phases, laws)
+        points = recursive_rollout(phases, laws, cyclic_boundary)
         trial = recursive_metrics(phases, points)
         # Eq. (55) in differences to avoid subtracting large offsets / 大きい定数項の相殺を避ける
         actual = (trial.cost - current.cost) + (trial.dual - current.dual) +
@@ -127,32 +129,45 @@ Solve a single- or multi-phase problem by Eqs. (13)–(58). Returns
 (status, trace, result). Each trace row describes the reference BEFORE the
 trial. result.phases contains chronological x, u and local w, λ. A recorded
 policy is evaluated at its own reference, including on an iteration limit.
+Use optimality = path or a named tuple to replace the compatibility stopping rule.
+The paper closure lags boundary feedback. Set cyclic_boundary = :coupled to
+carry first-phase parameters. Optional variants use scaling = :hessian or
+:affine, safeguards = true, or use_filter = true.
 """
 function solve(prob::RecursiveHDDP; σ = 1., kσ = 1.1, Δ_ini = 1., Δ_min = 1e-12, Δ_max = 1e6,
                ϵ1 = 0.01, ϵ2 = 0.1, κ = 0.25, cutoff = 1e-13, active_tol = 1e-12,
                tol_optimal = 1e-10, tol_feasible = 1e-9, tol_stationarity = sqrt(tol_optimal),
+               cyclic_boundary = :paper, optimality = nothing, scaling = :fixed,
+               safeguards::Bool = false, η1 = 10., η2 = 1000., use_filter::Bool = false,
                max_minor_iter::Integer = 500, record_policy::Bool = true, policy_file = nothing)
     check_policy_destination(record_policy, policy_file)
+    cyclic_boundary in (:paper, "paper", :coupled, "coupled") ||
+        throw(ArgumentError("cyclic_boundary must be paper or coupled"))
+    cyclic_boundary = Symbol(cyclic_boundary)
+    criteria = isnothing(optimality) ? nothing : optimality_settings(optimality)
+    scaling in (:fixed, :hessian, :affine) || throw(ArgumentError("unknown scaling"))
+    previous = changes = nothing
     all(x -> x isa Real && !(x isa Bool) && isfinite(x) && x > 0,
-        (tol_optimal, tol_feasible, tol_stationarity, Δ_min, Δ_ini, Δ_max, active_tol, kσ)) &&
+        (tol_optimal, tol_feasible, tol_stationarity, Δ_min, Δ_ini, Δ_max, active_tol, kσ, η1, η2)) &&
         0 <= cutoff < Inf && 0 <= ϵ1 < ϵ2 < 1 && 0 < κ < 1 && Δ_min <= Δ_ini <= Δ_max &&
         0 < σ < Inf && kσ > 1 && max_minor_iter >= 0 && !(max_minor_iter isa Bool) ||
         throw(ArgumentError("invalid recursive HDDP options"))
-    options = (; Δ_min, Δ_max, ϵ1, ϵ2, κ, cutoff, active_tol, κ_easy = 1e-10,
+    options = (; Δ_min, Δ_max, ϵ1, ϵ2, κ, cutoff, active_tol, scaling, safeguards, η1, η2, κ_easy = 1e-10,
                max_iter = 150, λ_max = 1e25)
     phases = prob.phases
     points = recursive_rollout(phases)
     current = recursive_metrics(phases, points)
+    entries = [(current.h, current.f)]
     Δ = float(Δ_ini)
     trace = NamedTuple[]
     status = :max_minor_iter
     policy = jets = nothing
     for iteration in 1:max_minor_iter
         if isnothing(jets)
-            jets = expand_trajectory(phases, points, σ)
+            jets = expand_trajectory(phases, points, σ, cyclic_boundary)
         end
         sweep = try
-            recursive_sweep(phases, points, jets, Δ, options)
+            recursive_sweep(phases, points, jets, Δ, options, previous, changes)
         catch err
             err isa SweepFailure || rethrow()
             status = err.reason
@@ -160,25 +175,34 @@ function solve(prob::RecursiveHDDP; σ = 1., kσ = 1.1, Δ_ini = 1., Δ_min = 1e
         end
         # Sign-cancelling ER or tiny trust radii alone must never certify a solution.
         # ER の相殺や半径縮小だけで収束としない。停留性、実行可能性、曲率を独立に確認。
-        is_converged = abs(sweep.ER) < tol_optimal && current.f < tol_feasible &&
+        metrics = optimality_metrics(phases, points, current, jets, sweep)
+        is_converged = isnothing(criteria) ?
+            abs(sweep.ER) < tol_optimal && current.f < tol_feasible &&
             current.violation < tol_feasible && sweep.curvature > cutoff &&
-            sweep.stationarity < tol_stationarity
-        row = (; iteration, current.cost, current.f, current.residual_inf, current.violation, Δ, σ, sweep.ER,
-               sweep.curvature, sweep.stationarity)
+            sweep.stationarity < tol_stationarity : passes_optimality(metrics, criteria)
+        row = (; iteration, current.cost, current.h, current.f, current.residual_inf, current.violation, Δ, σ, sweep.ER,
+               sweep.curvature, sweep_stationarity = sweep.stationarity, metrics...,
+               lagged = !isnothing(previous))
         if is_converged
             status = :solved
-            record_policy && (policy = RecursivePolicy(sweep.laws, iteration, :converged))
+            record_policy && (policy = RecursivePolicy(sweep.laws, iteration, :converged, cyclic_boundary))
             push!(trace, (; row..., actual = NaN, ρ = NaN, accepted = false, state_step = 0.))
             break
         end
-        step = recursive_trial(phases, sweep.laws, current, σ, sweep.ER)
+        step = recursive_trial(phases, sweep.laws, current, σ, sweep.ER, cyclic_boundary)
         accepted, Δ_new = radius_update(step.ρ, Δ, options)
+        if accepted && use_filter
+            accepted = filter_accept!(entries, step.trial.h, step.trial.f; inner = abs(step.ρ - 1) <= ϵ1)
+            accepted || (Δ_new = max((1 - κ) * Δ, Δ_min))
+        end
         state_step = accepted ? sqrt(sum(sum(abs2(b.x[j] - a.x[j]) for j in eachindex(a.x))
             for (a, b) in zip(points, step.points))) : 0.
         push!(trace, (; row..., step.actual, step.ρ, accepted, state_step))
         if accepted
             σ = penalty_update(σ, current.h, current.f, step.trial.f, kσ)
-            record_policy && (policy = RecursivePolicy(sweep.laws, iteration, :accepted))
+            record_policy && (policy = RecursivePolicy(sweep.laws, iteration, :accepted, cyclic_boundary))
+            safeguards && (changes = [b.x - a.x for (a, b) in zip(points, step.points)])
+            previous = sweep.closing
             points, current = step.points, step.trial
             jets = nothing
         elseif Δ <= Δ_min
@@ -188,5 +212,10 @@ function solve(prob::RecursiveHDDP; σ = 1., kσ = 1.1, Δ_ini = 1., Δ_min = 1e
         Δ = Δ_new
     end
     !isnothing(policy_file) && !isnothing(policy) && save_policy_to_toml(policy, policy_file)
-    return status, trace, (; phases = points, current..., σ, policy, method = :recursive_hddp)
+    # Never label an unchecked trial with the preceding nominal metrics.
+    # 未検査の最終採択点に更新前の残差を付けない。
+    measured = isempty(trace) || last(trace).accepted ? nothing :
+        NamedTuple{OPTIMALITY_KEYS}(last(trace))
+    return status, trace, (; phases = points, current..., σ, policy, method = :recursive_hddp,
+                            cyclic_boundary, criteria, optimality = measured)
 end

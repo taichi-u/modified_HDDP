@@ -5,8 +5,9 @@ The Julia package name remains `HybridDifferentialDynamicProgramming`.
 
 [Numerical notation and source guide / 数式と実装の対応表](docs/notation.md)
 
-[Lantoine & Russell (2012) Part 1, equations 1–58 / 論文の式別対応と数値検証](docs/review/2026-12-15-theory/README.md)
- · [Marp PDF](docs/review/2026-12-15-theory/theory.pdf)
+[Lantoine & Russell (2012), Parts 1 and 2 / 数値例と再現範囲](docs/review/2026-12-15-papers/README.md)
+ · [全131式とテスト](docs/review/2026-12-15-papers/equations.md)
+ · [Marp PDF](docs/review/2026-12-15-papers/audit.pdf)
 
 ## Run the package
 
@@ -108,6 +109,34 @@ covers per-variable scales, signed flight time, the policy TOML format and
 the limits of the [two-phase transfer comparison](docs/review/2026-12-15-theory/compare.jl).
 The signed two-phase [analytic test](test/recursive_pair.jl) optimizes the endpoint states, masses, times and match point together.
 
+## Stopping tests and cyclic boundaries
+
+A supplied [optimality table](examples/part2/optimality.toml) replaces the
+compatibility stopping rule. All numeric criteria must pass. Omit a key or
+set it to `false` to disable it. Upper tolerances are inclusive. The minimum
+local reduced eigenvalue must strictly exceed its floor. A KKT residual
+combines primal, dual, stationarity and complementarity errors. Use tolerances
+appropriate for your model units. MSJL accepts the same top-level table in
+`hddp001.toml`. See [definitions and limitations](docs/review/2026-12-15-papers/README.md#optimality).
+
+```julia
+include("examples/part2/linear_quadratic.jl")
+status, trace, solution = solve(paper_lq(); Δ_ini = 1e4, σ = 0.001,
+    optimality = "examples/part2/optimality.toml", policy_file = "lq-paper.toml")
+@show status solution.criteria solution.optimality
+@show solution.policy.dynamic.C[2] solution.policy.static.D[2] solution.policy.multiplier.C[2]
+```
+
+For a closing link to the first phase, `cyclic_boundary = :paper` (default)
+uses the last accepted feedback in the next terminal expansion. This is an
+interpretation of footnote f, Part 1 p.33. The previous simultaneous treatment
+is available with `cyclic_boundary = :coupled`. Optional Part 2 variants are
+`safeguards = true`, `scaling = :hessian` or `:affine`, and `use_filter = true`.
+Run `julia --project=. examples/part2/verify.jl out-papers` with a new output
+directory for the numerical checks. Inspect `verification.toml` for individual
+statuses. The Earth–Mars cold start and four multi-revolution cases remain
+unconverged. The GTOC4 example checks boundary data only.
+
 ## Reusing a feedback policy
 
 ```julia
@@ -133,10 +162,13 @@ stored multiplier increment. Check the status before using the trajectory.
 Use `record_policy=false` to omit the snapshot. `save_trjdata_to_toml` includes
 it by default, with `include_policy=false` for a compact restart.
 `save_msjl_result` writes a separate `hddp-policy.toml` when available.
-Single-phase `hddp-policy-v1` keys `alpha`, `beta`, `gamma` have column-major
-sizes (nu,N), (nu,nx,N), (nu,nlambda,N). For recursive problems pass
-`policy_file="law.toml"` to `solve`. This saves the fourth gain `C` and all
-boundary coefficients. Evaluate them with
+HDDP writes `hddp-policy-v2` or `hddp-recursive-policy-v2` in column-major
+order. Both readers also accept v1. The three groups are `dynamic` (A, B, C, D),
+`static` (A, B, C, D) and `multiplier` (A, C). A single phase returns arrays
+directly. Multiple phases return one array per phase under each letter.
+Legacy α, β and γ correspond to dynamic A, B and D. Fixed parameters give
+empty static dimensions. For recursive problems pass `policy_file="law.toml"`
+to `solve`. Evaluate the stored laws with
 `replay_policy(prob, load_policy_from_toml("law.toml"))` on the same model.
 
 ## Reference

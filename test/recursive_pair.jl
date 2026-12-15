@@ -52,7 +52,7 @@ end
         file = save_policy_to_toml(z.policy, joinpath(dir, "pair.toml"))
         saved = load_policy_from_toml(file)
         @test saved.phases[2].direction == :backward
-        @test size(saved.phases[2].C) == (1, 12, 3)
+        @test size(saved.phases[2].C) == (1, 7, 3)
         replay = replay_policy(prob, saved)
         @test replay.f < 1e-10
         @test replay.phases[2].x ≈ b.x atol = 1e-10

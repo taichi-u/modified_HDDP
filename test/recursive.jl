@@ -50,16 +50,10 @@ end
     @test [only(p.λ) for p in z.phases] ≈ fill(-8 / 7, 3)
 end
 
+include(joinpath(@__DIR__, "..", "examples", "part2", "cycle.jl"))
+
 # Independent dense saddle point, including the last-to-first term.
 # 全変数をまとめた検証専用の鞍点系。初相への依存も含める。
-function coupled()
-    return RecursiveHDDP([HDDPPhase([.1 .2]; w = [.15], λ = [-.1], initial = w -> 2w,
-        dynamics = (x, u, w, k) -> x + u + k * w,
-        stage_cost = (x, u, w, k) -> sum(abs2, u) + sum(abs2, x) + sum(abs2, w),
-        phase_cost = (x, w, xn, wn) -> (x[1] - wn[1])^2 + (w[1] + xn[1])^2,
-        equalities = (x, w, xn, wn) -> x - xn .- i) for i in 1:2])
-end
-
 function dense(y)
     cost = zero(eltype(y))
     for i in 1:2
@@ -74,10 +68,38 @@ function dense(y)
     return cost
 end
 
-@testset "Four gains, boundary laws, all cross terms and TOML replay" begin
-    prob = coupled()
+@testset "Part 1 p.33 f, lagged closure against the independent KKT system" begin
+    prob = cycle_case()
     expected = -(ForwardDiff.hessian(dense, zeros(8)) \ ForwardDiff.gradient(dense, zeros(8)))
-    st, trace, sol = solve(prob; Δ_ini = 100.)
+    st, t, z = solve(prob; Δ_ini = 100., optimality = (; kkt_residual = 1e-8))
+    @test z.cyclic_boundary == :paper && st == :solved
+    @test !t[1].lagged && t[1].accepted && t[2].lagged
+    @test t[1].ρ ≈ 1 atol = 1e-12
+    @test t[2].ρ ≈ 1 atol = 1e-12
+    @test z.optimality.kkt_residual < 1e-8
+    a, b = z.phases
+    @test [vec(a.u); vec(b.u); a.w; b.w; a.λ; b.λ] ≈ expected atol = 2e-8
+    @test z.cost ≈ dense(expected) atol = 2e-8
+    @test size(z.policy.dynamic.C[2]) == (1, 1, 2)
+    @test size(z.policy.static.B[1]) == (1, 1)
+    @test !iszero(z.policy.static.D[1])
+    @test size(z.policy.multiplier.C[2]) == (1, 1)
+    @test first(solve(prob; Δ_ini = 100., record_policy = false)) == :solved
+    mktempdir() do dir
+        file = joinpath(dir, "paper-cycle.toml")
+        _, _, trial = solve(prob; max_minor_iter = 2, Δ_ini = 100., policy_file = file)
+        restored = load_policy_from_toml(file)
+        @test restored.static.D[1] == trial.policy.static.D[1]
+        replay = replay_policy(prob, restored)
+        @test replay.residual == trial.residual
+        @test replay.cost == trial.cost
+    end
+end
+
+@testset "Four gains, boundary laws, all cross terms and TOML replay" begin
+    prob = cycle_case()
+    expected = -(ForwardDiff.hessian(dense, zeros(8)) \ ForwardDiff.gradient(dense, zeros(8)))
+    st, trace, sol = solve(prob; cyclic_boundary = :coupled, Δ_ini = 100.)
     @test st == :solved
     @test first(trace).ρ ≈ 1 atol = 1e-12
     a, b = sol.phases
@@ -85,7 +107,7 @@ end
     @test sol.cost ≈ dense(expected) atol = 1e-11
     mktempdir() do dir
         file = joinpath(dir, "law.toml")
-        status, _, trial = solve(prob; max_minor_iter = 1, Δ_ini = 100., policy_file = file)
+        status, _, trial = solve(prob; cyclic_boundary = :coupled, max_minor_iter = 1, Δ_ini = 100., policy_file = file)
         @test status == :max_minor_iter
         law = load_policy_from_toml(file)
         @test law.outcome == :accepted
@@ -107,10 +129,10 @@ end
         end
         @test_throws ArgumentError save_policy_to_toml(law, file)
         bad = TOML.parsefile(file)
-        pop!(bad["phase"][2]["C"])
+        pop!(bad["phase"][2]["dynamic"]["C"])
         @test_throws DimensionMismatch H.read_recursive_policy(bad)
     end
-    @test last(solve(prob; record_policy = false, Δ_ini = 100.)).policy === nothing
+    @test last(solve(prob; cyclic_boundary = :coupled, record_policy = false, Δ_ini = 100.)).policy === nothing
 end
 
 @testset "Nonlinear transition, entrance and inter-phase curvature" begin

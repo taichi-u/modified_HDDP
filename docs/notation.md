@@ -1,6 +1,6 @@
 # 数式と実装の対応表 / Numerical notation
 
-論文 Part 1 の再帰は [式 (1)〜(58) と実装の対応](review/2026-12-15-theory/README.md) にまとめました。
+論文 Part 1・2 の[枝番ごとの式・実装・試験](review/2026-12-15-papers/equations.md)と[係数の次元・保存方法](review/2026-12-15-papers/README.md#policy)を参照してください。
 `RecursiveHDDP` は下記の制御則に静的変数の項 $C_k\delta w$ を加えます。
 旧形式の `γ` は引き続き乗数感度です。論文の $D_k$ に対応します。
 
