@@ -67,8 +67,8 @@
     end
     @testset "Projected controls have a separate regularized local policy" begin
         c = load_msjl_case([joinpath(root,"msjl",f) for f in
-            ("config-native001.toml","iniguess001.toml","hddp-native001.toml")]...)
-        st,t,z = solve(c.problem;c.options...)
+            ("config-native001.toml","iniguess001.toml","../../comparison/hddp-native001.toml")]...)
+        st,t,z = solve_projected(c.problem;is_silent=true,tol_feasible=1e-12)
         s = z.policy
         @test st == :solved && s.method == :linearized && s.outcome == :postsolve
         @test s.x_ref == z.x_all && s.u_ref == z.u_all
@@ -76,26 +76,28 @@
         @test size(s.β_all) == (4,7,2) && size(s.γ_all) == (4,6,2)
         @test norm(s.γ_all) > 0 && norm(s.β_all) > 0
         m = c.problem.model
-        J = H.thrust_jacobian(m,s.x_ref[:,2],s.u_ref[:,2])
+        J = Comparison.thrust_jacobian(m,s.x_ref[:,2],s.u_ref[:,2])
         A,B = J[:,1:7],J[:,8:11]
         E = Matrix{Float64}(I,6,7)
         Q = 2E' * Diagonal(m.params.cxf) * E
         R = I+B'*Q*B
         @test R*s.β_all[:,:,2] ≈ -B'*Q*A atol=1e-12
         @test R*s.γ_all[:,:,2] ≈ -B'*E' atol=1e-12
-        @test H.throttle_feasible(policy_control(m,s,2,fill(1e6,7)),1e-13)
-        @test_throws ArgumentError policy_control(LQR(),s,2,s.x_ref[:,2])
+        @test H.throttle_feasible(reference_control(m,s,2,fill(1e6,7)),1e-13)
+        @test_throws ArgumentError reference_control(LQR(),s,2,s.x_ref[:,2])
         mktempdir() do dir
-            f = save_msjl_result(c,st,t,z,joinpath(dir,"result"))
+            @test_throws ArgumentError save_msjl_result(c,st,t,z,joinpath(dir,"result"))
+            f = save_reference(c,st,t,z,joinpath(dir,"result"))
             diag = TOML.parsefile(f.supplement)["diagnostics"]
+            @test diag["step_method"] == "projected"
             @test diag["policy_method"] == "linearized"
             saved = load_policy_from_toml(joinpath(dirname(f.guess),diag["policy_file"]))
             @test saved.γ_all == s.γ_all
             @test load_msjl_case(joinpath(root,"msjl","config-native001.toml"),f.guess,f.supplement).problem.p == z.p
         end
-        st0,t0,z0 = solve(c.problem;c.options...,record_policy=false)
+        st0,t0,z0 = solve_projected(c.problem;is_silent=true,tol_feasible=1e-12,record_policy=false)
         @test st0 == st && z0.x_all == z.x_all && isnothing(z0.policy)
-        short = last(solve(c.problem;c.options...,max_minor_iter=1))
+        short = last(solve_projected(c.problem;is_silent=true,tol_feasible=1e-12,max_minor_iter=1))
         @test short.policy.x_ref == short.x_all && short.policy.u_ref == short.u_all
     end
 end

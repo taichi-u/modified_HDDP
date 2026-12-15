@@ -9,7 +9,19 @@ lagrange_multiplier = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
 static_param = [10.0]
 
 [solver]
-throttle_step = "projected"
+throttle_step = "hddp"
 max_minor_iter = 150
 tol_feasible = 1.0e-12
 is_silent = true
+
+# Scales for this one-hour rendezvous in model units.
+# 1 時間のランデブー例で使う制御・乗数のスケールとペナルティ係数。
+[solver.recursive]
+u_scale = [0.1, 1.0, 1.0, 1.0]
+lambda_scale = [1.0e4, 1.0e4, 1.0e4, 10.0, 10.0, 10.0]
+sigma = 1.0e5
+
+[solver.trust_region]
+"Δ_ini" = 0.2
+"Δ_max" = 1.0e6
+"ϵ2" = 0.5

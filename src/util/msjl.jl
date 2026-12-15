@@ -106,7 +106,7 @@ end
 
 function msjl_options(d)
     allowed = ("max_minor_iter", "tol_feasible", "tol_optimal", "is_silent",
-        "trust_region", "forward", "backward", "throttle_step", "record_policy")
+        "trust_region", "forward", "backward", "recursive", "throttle_step", "record_policy")
     all(k -> k in allowed, keys(d)) || throw(ArgumentError("unknown HDDP solver option"))
     for k in ("tol_feasible", "tol_optimal")
         haskey(d, k) && msjl_positive(d[k], k)
@@ -298,7 +298,6 @@ function msjl_diagnostics(c, status, trace, traj, history = thrust_history(c.pro
         out["thrust"]["throttle"] = traj.u_all[1, :]
         out["thrust"]["direction_norm"] = norm.(eachcol(traj.u_all[2:4, :]))
     end
-    projected = haskey(trace, :stationarity_gap) || status == :nonfinite_model
     # TwoBodyProblem has zero running cost. Compute from the actual returned
     # trajectory, including runs that terminate before recording a trace.
     out["diagnostics"] = Dict(
@@ -309,7 +308,7 @@ function msjl_diagnostics(c, status, trace, traj, history = thrust_history(c.pro
         "hddp_dm_eps" => model.params.dm_eps,
         "hddp_control_formulation" => model.params.control_formulation,
         "hddp_massflow_model" => native ? "native" : "physical_norm",
-        "step_method" => isempty(keys(trace)) ? "none" : projected ? "projected" : "hddp",
+        "step_method" => isempty(keys(trace)) ? "none" : "hddp",
         "mass_used_kg" => mass,
         "predicted_mass_used_kg" => predicted,
         "mass_balance_error_kg" => mass - predicted,
@@ -320,8 +319,9 @@ function msjl_diagnostics(c, status, trace, traj, history = thrust_history(c.pro
         "residual_rv" => r .* c.scale[1:6],
         "max_thrust_N" => maximum(magnitudes),
         "accepted_updates" => haskey(trace, :update) ? count(values(trace, :update)) : 0)
-    if haskey(trace, :stationarity_gap)
-        out["diagnostics"]["last_checked_gap"] = last(trace, :stationarity_gap)[2]
+    if haskey(trace, :stationarity)
+        out["diagnostics"]["recursion"] = "part1"
+        out["diagnostics"]["last_stationarity"] = last(trace, :stationarity)[2]
     end
     out["trajectory"] = Dict(
         "et_s" => c.et .+ c.tof .* c.guess["phase"][c.i]["tau_fwd"],
@@ -341,12 +341,19 @@ to a **new** directory.
 The status refers to the selected arc only, not to the full MSJL mission.
 """
 function save_msjl_result(c, status, trace, traj::Trajectory, directory)
+    if haskey(trace, :stationarity_gap) || (!isnothing(traj.policy) && traj.policy.method != :hddp)
+        throw(ArgumentError("use the originating solver to save comparison results"))
+    end
+    return write_msjl_result(msjl_diagnostics, c, status, trace, traj, directory)
+end
+
+function write_msjl_result(diagnostics, c, status, trace, traj, directory)
     # traj.x_all (7 × (N + 1)) — scaled states / 無次元状態
     # traj.u_all (nu × N) — Cartesian or throttle and direction / 直交3成分またはスロットルと方向
     lowercase(c.filename) in ("hddp-result.toml", "hddp-policy.toml", "thrust.csv") && throw(ArgumentError("reserved guess filename"))
     guess = msjl_updated_guess(c, traj)
     history = thrust_history(c.problem.model, traj)
-    supplement = msjl_diagnostics(c, status, trace, traj, history)
+    supplement = diagnostics(c, status, trace, traj, history)
     files = (; guess = joinpath(directory, c.filename), supplement = joinpath(directory, "hddp-result.toml"))
     if !isnothing(traj.policy)
         validate_policy(traj.policy)

@@ -16,7 +16,7 @@
         arc=ShootingPhase(model,commands;direction=dir,duration_s=T,optimize_controls=false)
         f=MultiPhaseProblem([arc],[x0,xf];epoch_s=epoch,
             equalities=b->[b.epoch_s[end]-103.,b.p.m0-10.,b.p.launch-100.])
-        st,t,z=solve(f;is_silent=true)
+        st,t,z=solve_shooting(f;is_silent=true)
         push!(runs,z)
         @test st==:solved
         @test z.epoch_s ≈ [100.,103.] atol=1e-10
@@ -31,7 +31,7 @@
         @test z.phases[1].x_all[7,:] ≈ mass atol=1e-11
         @test z.phases[1].u_all == commands
         @test z.phases[1].policy.direction == dir
-        @test policy_control(model,z.phases[1].policy,1,ones(7)) == commands[:,1]
+        @test reference_control(model,z.phases[1].policy,1,ones(7)) == commands[:,1]
         @test z.cost ≈ model.params.cmf*(10. - mass[end]) atol=1e-12
         h=thrust_history(arc,z,1)
         @test h.elapsed_s ≈ [0.,1.5,3.]
@@ -39,7 +39,7 @@
         @test h.magnitude_N ≈ [.5,.6]
         @test h.mass_used_kg ≈ h.predicted_mass_used_kg atol=1e-12
         @test all(>(0),h.mass_used_kg)
-        s0,t0,z0=solve(f;max_minor_iter=0,is_silent=true)
+        s0,t0,z0=solve_shooting(f;max_minor_iter=0,is_silent=true)
         @test s0==:max_minor_iter && !haskey(t0,:cost) && isnothing(z0.phases[1].policy)
         @test z0.epoch_s ≈ [99.,100.2]
         @test norm(z0.residual,Inf)>norm(z.residual,Inf)
@@ -72,7 +72,7 @@ end
         a=ShootingPhase(model,repeat([.5,1.,0.,0.],1,3);direction,duration_s=T,optimize_controls=false)
         f=MultiPhaseProblem([a],[[1.,0.,0.,0.,0.,0.,mi],[xf,0.,0.,log(4/3),0.,0.,mf]];
             objective=b->(b.p.T-4.)^2+((b.p.mi-10.)/2.)^2)
-        st,t,z=solve(f;is_silent=true)
+        st,t,z=solve_shooting(f;is_silent=true)
         tstar=min(35/8,bound)
         @test st==:solved
         @test z.parameters.T ≈ tstar atol=1e-8

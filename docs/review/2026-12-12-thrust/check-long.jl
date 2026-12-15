@@ -1,5 +1,7 @@
 # Check both saved control histories and solve again with the four-variable law.
 using HybridDifferentialDynamicProgramming, LinearAlgebra, Test, TOML
+include(joinpath(@__DIR__, "..", "..", "..", "comparison", "Comparison.jl"))
+using .Comparison
 const long_cases = (("twobodysundman_traj_optimal103", TwoBodySundman, .07),
                     ("destiny_spiral_optimal203", DestinySpiral, .04))
 const data_dir = normpath(joinpath(@__DIR__,"..","..","..","data"))
@@ -47,10 +49,10 @@ function check_long(directory, name, C, T)
     for form in ("cartesian","magnitude_relaxed_direction")
         model = C(;control_formulation=form,max_thrust=T)
         p = HDDP(model,ini)
-        st,t,z = solve(p;max_minor_iter=0,is_silent=true)
+        st,t,z = solve_reference(p;max_minor_iter=0,is_silent=true)
         d[form] = assess_long(p,st,t,z;optimized=false)
         if form != "cartesian"
-            st,t,z = solve(p;max_minor_iter=1000,tol_feasible=1e-5,is_silent=true)
+            st,t,z = solve_reference(p;max_minor_iter=1000,tol_feasible=1e-5,is_silent=true)
             d["optimized"] = assess_long(p,st,t,z;optimized=true)
             @test d["optimized"]["residual_inf_scaled"] < d[form]["residual_inf_scaled"]
             @test d["optimized"]["mass_used_kg"] < d[form]["mass_used_kg"]
@@ -60,7 +62,7 @@ function check_long(directory, name, C, T)
             restart = HDDP(model,load_trjdata_from_toml(path))
             @test restart.u_all_guess == z.u_all
             @test restart.λ == z.λ
-            _,_,again = solve(restart;max_minor_iter=0,is_silent=true)
+            _,_,again = solve_reference(restart;max_minor_iter=0,is_silent=true)
             @test maximum(abs,again.x_all-z.x_all)<1e-8
             d["optimized"]["restart_state_error_scaled"] = maximum(abs,again.x_all-z.x_all)
         end

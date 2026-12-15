@@ -31,8 +31,26 @@
     end
     st,t,z = solve(p;c.options...)
     @test st == :solved
+    @test z.policy.method == :hddp && z.policy.coordinates == :native
+    @test !haskey(t, :stationarity_gap)
+    @test last(t, :curvature)[2] > 0
+    @test !isdefined(H, :solve_throttle) && !isdefined(H, :MultiPhaseProblem)
+    @test !isdefined(H, :solve_projected) && !isdefined(H, :solve_shooting)
+    @test !isdefined(H, :project_terminal)
+    previous = load_msjl_case(cfg, ini, joinpath(root, "..", "..", "comparison", "hddp-native001.toml"))
+    @test_throws ArgumentError solve(previous.problem; previous.options...)
+    @test !any(m -> m.module === Comparison, methods(solve))
+    for method in (:projected, "projected", :sqp, "sqp")
+        @test_throws ArgumentError solve(p; throttle_step = method)
+        @test_throws ArgumentError solve(p; method)
+    end
+    @test_throws ArgumentError solve(p; recursive = (; unsupported = true))
+    plain, tr, cold = solve(p; is_silent = true, tol_feasible = 1e-12)
+    @test plain == :solved && cold.policy.method == :hddp
+    @test cold.u_all == z.u_all && cold.λ == z.λ
+    @test sum(values(tr, :update)) == length(tr[:state_step]) > 0
     @test last(t,:phase_constraint)[2] < c.options.tol_feasible
-    @test last(t,:stationarity_gap)[2] < 1e-10
+    @test last(t,:stationarity)[2] < 1e-10
     @test z.x_all[7,end]*1000 ≈ 999.997219335 atol=1e-7
     @test maximum(norm,eachcol(cartesian_thrust(p.model,z.u_all))) <= p.model.params.max_thrust
     @test H.controls_feasible(p.model,z.u_all,1e-13)
@@ -47,11 +65,17 @@
         @test raw["control_fwd"] ≈ vec(permutedims(100 .* cartesian_thrust(p.model,z.u_all)))
         out = TOML.parsefile(files.supplement)
         d = out["diagnostics"]
-        @test d["step_method"] == "projected"
+        @test d["step_method"] == d["policy_method"] == "hddp"
+        @test d["recursion"] == "part1"
+        saved = load_policy_from_toml(joinpath(dirname(files.guess), d["policy_file"]))
+        @test saved.α_all == z.policy.α_all
+        @test saved.β_all == z.policy.β_all
+        @test saved.γ_all == z.policy.γ_all
+        @test saved.Δλ == z.policy.Δλ
         @test d["hddp_dm_eps"] == 0.
         @test d["hddp_control_formulation"] == form
         @test d["residual_inf_scaled"] == last(t,:phase_constraint)[2]
-        @test d["last_checked_gap"] == last(t,:stationarity_gap)[2]
+        @test d["last_stationarity"] == last(t,:stationarity)[2]
         @test abs(d["mass_balance_error_kg"]) < 1e-10
         @test d["coast_mass_loss_kg"] == 0.
         @test d["relaxation_gap_kg"] < 1e-12
@@ -218,7 +242,7 @@
         q["native_control_fwd"] = zeros(8)
         writecase()
         coast = load_msjl_case(cfg,path,sup)
-        stc,tc,zc = solve(coast.problem;coast.options...)
+        stc,tc,zc = solve_projected(coast.problem; is_silent = true, tol_feasible = 1e-12)
         @test stc == :solved
         @test all(>(0),zc.u_all[1,:])
         @test last(tc,:phase_constraint)[2] < coast.options.tol_feasible
@@ -229,5 +253,20 @@
                           forward=(is_saturated=false,), is_silent=true)
         @test stq != :solved
         @test all(diff(zq.x_all[7,:]) .<= 0)
+        # A positive throttle seed restores ∂F/∂d, even with d = 0.
+        # ゼロ方向でも τ > 0 を初期値に与えれば方向感度が戻る。
+        coast.problem.u_all_guess[1, :] .= .1
+        # With τ = 0.1 the residual alone can pass while stationarity fails.
+        # 機種による丸めの差があっても、停留性と曲率を満たす場合だけ収束とする。
+        status, rows, candidate = solve(coast.problem; coast.options...)
+        r = phase_constraint_func(p.model, candidate.x_all[:, end], candidate.p)
+        certified = norm(r) < coast.options.tol_feasible && last(rows, :stationarity)[2] < 1e-10 &&
+            last(rows, :curvature)[2] > 1e-13 && abs(last(rows, :dj_exp)[2]) < 1e-10
+        @test status != :solved || certified
+        @test candidate.policy.method == :hddp
+        coast.problem.u_all_guess[1, :] .= .005
+        seeded, _, arc = solve(coast.problem; coast.options...)
+        @test seeded == :solved && arc.policy.method == :hddp
+        @test arc.x_all ≈ z.x_all atol = 1e-10
     end
 end

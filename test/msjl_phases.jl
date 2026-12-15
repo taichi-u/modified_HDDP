@@ -9,7 +9,7 @@
     @test p.phases[1].direction==:forward && p.phases[2].direction==:backward
     @test c.anchors == Dict(1=>1,2=>3)
     @test all(a -> iszero(a.controls[1,:]),p.phases)
-    st,t,z=solve(p;c.options...)
+    st,t,z=solve_shooting(p;c.options...)
     @test st == :solved
     @test z.parameters.mass_final ≈ 603.26413072963 atol=1e-6
     @test z.parameters.mass_match ≈ 733.35497 atol=2e-4
@@ -34,7 +34,7 @@
     # Same orbital transfer as the original single-arc code.
     orig=HDDP(TwoBodyProblem(control_formulation=:magnitude_relaxed_direction),
         load_trjdata_from_toml(joinpath(data,"..","..","twobody_traj_iniguess001.toml")))
-    old,_,reference=solve(orig;is_silent=true,record_policy=false)
+    old,_,reference=solve_projected(orig;is_silent=true,record_policy=false)
     @test old==:solved
     @test abs(reference.x_all[7,end]-z.parameters.mass_final)<1e-6
     @test maximum(abs,hist.components_N-thrust_history(orig.model,reference).components_N)<1e-5
@@ -74,7 +74,7 @@
             @test snap.β_all==a.policy.β_all && snap.γ_all==a.policy.γ_all
         end
         again=load_msjl_phases(cfg,files.guess,files.supplement)
-        st2,t2,z2=solve(again.problem;again.options...)
+        st2,t2,z2=solve_shooting(again.problem;again.options...)
         @test st2==:solved
         @test z2.nodes ≈ z.nodes atol=1e-6 rtol=1e-12
         @test z2.cost ≈ z.cost atol=1e-7
@@ -124,7 +124,7 @@
         end
         @test_throws DimensionMismatch trial((a,b,d)->pop!(d["node"]))
         muted=trial((a,b,d)->(d["solver"]["record_policy"]=false))
-        st3,t3,z3=solve(muted.problem;muted.options...)
+        st3,t3,z3=solve_shooting(muted.problem;muted.options...)
         @test st3==st && all(isnothing(a.policy) for a in z3.phases)
         @test z3.p==z.p && z3.cost==z.cost
         h=save_msjl_phases(muted,st3,t3,z3,joinpath(dir,"no-feedback"))
@@ -151,7 +151,7 @@
         @test both.anchors==Dict(1=>2)
         @test both.problem.phases[1].controls[1,:] ≈ [.4,.2]
         @test isempty(both.problem.parameters)
-        sb,tb,zb=solve(both.problem;both.options...,max_minor_iter=0)
+        sb,tb,zb=solve_shooting(both.problem;both.options...,max_minor_iter=0)
         @test sb==:max_minor_iter
         @test zb.epoch_s==[800100000.,800103600.,800105400.]
         @test zb.phases[1].x_all[:,end]==zb.phases[2].x_all[:,1]
@@ -173,7 +173,7 @@
             ph["native_control_back"][1:4]=[.4,.5,0.,0.]
             ph["control_back"][1]=.1
         end
-        sr,tr,zr=solve(relaxed.problem;relaxed.options...,max_minor_iter=0)
+        sr,tr,zr=solve_shooting(relaxed.problem;relaxed.options...,max_minor_iter=0)
         fr=save_msjl_phases(relaxed,sr,tr,zr,joinpath(dir,"relaxed"))
         dr=TOML.parsefile(fr.supplement)["diagnostics"]
         @test dr["coast_mass_loss_kg"]==0.
@@ -183,7 +183,7 @@
 
         # Do not silently re-scale a variable from its new initial value.
         inferred=trial((a,b,d)->delete!(d["parameter"]["mass_final"],"scale"))
-        si,ti,zi=solve(inferred.problem;inferred.options...,max_minor_iter=2)
+        si,ti,zi=solve_shooting(inferred.problem;inferred.options...,max_minor_iter=2)
         fout=save_msjl_phases(inferred,si,ti,zi,joinpath(dir,"scale"))
         reread=load_msjl_phases(cfg,fout.guess,fout.supplement)
         @test zi.parameters.mass_final!=inferred.guess["phase"][2]["state_node"][7]

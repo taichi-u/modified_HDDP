@@ -1,4 +1,6 @@
-# 始点・接続点・終点を同時に解く
+# 比較用の多点シューティングで始点・接続点・終点を解く
+
+このページは過去の比較計算です。現行の [多相 HDDP と順逆伝播](../../../docs/review/2026-12-15-theory/README.md) は `RecursiveHDDP` を使います。
 
 太陽を中心とする二体問題です。出発側の20区間を順方向、到着側の20区間を逆方向に積分します。両側の位置・速度・質量が接続点の同じ値に一致するように、全区間の推力と10個の静的パラメーターを調整します。
 
@@ -13,8 +15,8 @@ MSJL の基準点     phase 1                                     phase 2
 [入力設定](config.toml)・[初期推定](iniguess.toml)・[HDDP補足](hddp.toml)を使います。プロジェクト直下で、新しい出力先を指定します。
 
 ```powershell
-julia --project=. --startup-file=no --compiled-modules=no --pkgimages=no scripts/run-phases.jl data/msjl/phases/config.toml data/msjl/phases/iniguess.toml data/msjl/phases/hddp.toml transfer --plot
-julia --project=. --startup-file=no --compiled-modules=no --pkgimages=no scripts/run-phases.jl data/msjl/phases/config.toml transfer/iniguess.toml transfer/hddp-result.toml again
+julia --project=. --startup-file=no --compiled-modules=no --pkgimages=no comparison/run-phases.jl data/msjl/phases/config.toml data/msjl/phases/iniguess.toml data/msjl/phases/hddp.toml transfer --plot
+julia --project=. --startup-file=no --compiled-modules=no --pkgimages=no comparison/run-phases.jl data/msjl/phases/config.toml transfer/iniguess.toml transfer/hddp-result.toml again
 ```
 
 初回は無推力から出発します。例の数値は [物理量と収束履歴](../../../docs/review/2026-12-12-phases/results/transfer/hddp-result.toml) と [検証用の集計](../../../docs/review/2026-12-12-phases/results/transfer.toml) にあります。
@@ -66,8 +68,8 @@ free = { mass = "mass_initial", vx = "vx_initial" }
 [別の補足設定](hddp-free.toml)を用意しました。`config.toml` と `iniguess.toml` は同じです。出発時刻の等式を残し、到着時刻を自由にしました。弧ごとの推力のほか、出発速度のx成分、出発質量、接続点の7成分、到着速度のy成分、到着質量、出発時刻、前後の飛行時間の計14個の静的変数を解きます。
 
 ```powershell
-julia --project=. --startup-file=no --compiled-modules=no --pkgimages=no scripts/run-phases.jl data/msjl/phases/config.toml data/msjl/phases/iniguess.toml data/msjl/phases/hddp-free.toml free --plot
-julia --project=. --startup-file=no --compiled-modules=no --pkgimages=no scripts/run-phases.jl data/msjl/phases/config.toml free/iniguess.toml free/hddp-result.toml free-again
+julia --project=. --startup-file=no --compiled-modules=no --pkgimages=no comparison/run-phases.jl data/msjl/phases/config.toml data/msjl/phases/iniguess.toml data/msjl/phases/hddp-free.toml free --plot
+julia --project=. --startup-file=no --compiled-modules=no --pkgimages=no comparison/run-phases.jl data/msjl/phases/config.toml free/iniguess.toml free/hddp-result.toml free-again
 ```
 
 | 変数 | 初期推定 | 設定範囲 | 解 |
@@ -90,6 +92,8 @@ julia --project=. --startup-file=no --compiled-modules=no --pkgimages=no scripts
 
 ```julia
 using HybridDifferentialDynamicProgramming
+include("comparison/Comparison.jl")
+using .Comparison
 m = TwoBodyProblem(μ = 0., lsf = 1., tsf = 1., msf = 1., g0 = 1., isp = 1.,
     max_thrust = 1., cmf = 1., control_formulation = :magnitude_relaxed_direction)
 # T [s], mi, mf [kg], xf [km] — duration, endpoint masses and final x / 飛行時間、両端質量、終端位置
@@ -102,7 +106,7 @@ a = ShootingPhase(m, repeat([.5, 1., 0., 0.], 1, 3); direction = :backward,
 nodes = [[1., 0., 0., 0., 0., 0., mi], [xf, 0., 0., log(4 / 3), 0., 0., mf]]
 prob = MultiPhaseProblem([a], nodes;
     objective = b -> (b.p.T - 4.)^2 + ((b.p.mi - 10.) / 2.)^2)
-status, trace, traj = solve(prob; is_silent = true)
+status, trace, traj = solve_shooting(prob; is_silent = true)
 @assert status == :solved
 @show traj.parameters  # T ≈ 4.375, mi ≈ 8.75, mf ≈ 6.5625
 ```

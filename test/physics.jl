@@ -54,7 +54,7 @@
         K=reshape(cos.(1.:32.),2,16)
         v=[.2,.3,-.2,.3, 0.,0.,0.,0., 1.4,1.,.1,.1, .8,.2,.2,.1]
         b=ones(2)
-        obj,z,r,M=H.thrust_dual(y,v,K,b)
+        obj,z,r,M=Comparison.thrust_dual(y,v,K,b)
         s=v-K'*y
         @test r ≈ K*z-b
         @test obj ≈ dot(s,z)-dot(z,z)/2+dot(b,y)
@@ -62,12 +62,12 @@
         @test eigmin(Symmetric(M)) >= -1e-14
         for k in 1:4:length(v)
             j=k:k+3
-            @test z[j] == first(H.project_thrust_cone(s[j]))
+            @test z[j] == first(Comparison.project_thrust_cone(s[j]))
         end
-        @test H.thrust_dual(y,v,K,b)==(obj,z,r,M)
+        @test Comparison.thrust_dual(y,v,K,b)==(obj,z,r,M)
         # Changing the next evaluation must not modify an earlier result.
         stored=copy(z)
-        H.thrust_dual(-y,-v,K,b)
+        Comparison.thrust_dual(-y,-v,K,b)
         @test z == stored
     end
 end

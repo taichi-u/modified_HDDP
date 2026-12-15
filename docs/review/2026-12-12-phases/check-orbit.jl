@@ -2,6 +2,8 @@
 # Units: km, km/s, seconds and kg.
 module OrbitCheck
 using HybridDifferentialDynamicProgramming, LinearAlgebra, Test, TOML
+include(joinpath(@__DIR__, "..", "..", "..", "comparison", "Comparison.jl"))
+using .Comparison
 const HO=HybridDifferentialDynamicProgramming
 const μ=398600.4354360959
 const a=10000.
@@ -64,7 +66,7 @@ end
 
 function coast(C,n)
     model=scaled_model(C,1e4,1e3,1000.,n)
-    scale=HO.state_units(model)
+    scale=Comparison.state_units(model)
     X=zeros(7,n+1)
     X[:,1]=departure./scale
     U=repeat([0.,1.,0.,0.],1,n)
@@ -105,7 +107,7 @@ function optimize(dir,n)
     X=[[r,0.,0.,0.,vy,.6vp,mi],[-ra,y,0.,vx,-.8va,-.6va,mf]]
     prob=MultiPhaseProblem([arc],X;epoch_s=q,
         equalities=b->[(b.p.mi-m0)/100,(b.p.launch-10.)/10])
-    st,t,z=solve(prob;is_silent=true,tol_feasible=1e-10,tol_optimal=1e-9)
+    st,t,z=solve_reference(prob;is_silent=true,tol_feasible=1e-10,tol_optimal=1e-9)
     @test st==:solved
     @test norm(z.residual,Inf) <= 1e-10
     @test last(t,:stationarity_gap)[2] <= 1e-9
@@ -114,7 +116,7 @@ function optimize(dir,n)
     @test z.nodes[7,:] ≈ [m0,m0] atol=1e-8
     @test iszero(z.cost)
     @test all(iszero,thrust_history(prob,z).mass_used_kg)
-    X=z.phases[1].x_all.*HO.state_units(model)
+    X=z.phases[1].x_all.*Comparison.state_units(model)
     details=invariants(X)
     details["position_errors_m"]=position_error(X,range(0,period/2;length=n+1))
     details["max_position_error_m"]=maximum(details["position_errors_m"])

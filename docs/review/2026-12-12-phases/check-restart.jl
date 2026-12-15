@@ -2,6 +2,8 @@
 # the package root, optionally passing a directory produced by check-phases.jl.
 module RestartAudit
 using HybridDifferentialDynamicProgramming, Test, LinearAlgebra, TOML
+include(joinpath(@__DIR__, "..", "..", "..", "comparison", "Comparison.jl"))
+using .Comparison
 const H=HybridDifferentialDynamicProgramming
 const data=normpath(joinpath(@__DIR__,"..","..","..","data","msjl"))
 
@@ -48,7 +50,7 @@ function single(root,suffix)
     sup=joinpath(dir,"hddp-result.toml")
     d=TOML.parsefile(sup)
     c=load_msjl_case(joinpath(data,"config"*suffix*"001.toml"),guess,sup)
-    _,_,z=solve(c.problem;c.options...,max_minor_iter=0)
+    _,_,z=solve_reference(c.problem;c.options...,max_minor_iter=0)
     info=d["diagnostics"]
     @test info["status"]=="solved"
     @test d["lagrange_multiplier"]==z.λ
@@ -70,7 +72,7 @@ function transfer(root,folder,updates,coasts)
     sup=joinpath(dir,"hddp-result.toml")
     d=TOML.parsefile(sup)
     c=load_msjl_phases(joinpath(data,"phases","config.toml"),joinpath(dir,"iniguess.toml"),sup)
-    _,_,z=solve(c.problem;c.options...,max_minor_iter=0)
+    _,_,z=solve_reference(c.problem;c.options...,max_minor_iter=0)
     info=d["diagnostics"]
     @test info["status"]=="solved"
     @test d["lagrange_multiplier"]==z.λ
@@ -86,7 +88,7 @@ function transfer(root,folder,updates,coasts)
     @test abs(info["mass_balance_error_kg"])<1e-9
     @test info["coast_mass_loss_kg"]==0.
     @test info["relaxation_gap_kg"]<1e-9
-    scales=[H.state_units(a.model) for a in c.problem.phases]
+    scales=[Comparison.state_units(a.model) for a in c.problem.phases]
     h=thrust_history(c.problem,z)
     csv=check_history(dir,h,z.phases,scales)
     @test sum(csv[8,:]) ≈ info["mass_used_kg"] atol=1e-10

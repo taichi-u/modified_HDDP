@@ -22,12 +22,12 @@
         f=MultiPhaseProblem([a],[[x,5.,3.,v0,4.,3.,m0],[x,4.,2.,vf,4.,2.,mf]];
             epoch_s=t0,objective=b->.1*b.p.start*b.p.T+b.p.v0*b.p.vf,
             equalities=b->[b.epoch_s[end]-82.,b.p.finish^2-b.p.start])
-        layout=H.ShootingLayout(f)
+        layout=Comparison.ShootingLayout(f)
         y=copy(layout.y0)
-        z=H.shooting_rollout(f,layout,y)
-        G,g=H.shooting_derivatives(f,layout,y,z)
+        z=Comparison.shooting_rollout(f,layout,y)
+        G,g=Comparison.shooting_derivatives(f,layout,y,z)
         numeric=finite_difference(y) do v
-            point=H.shooting_rollout(f,layout,v)
+            point=Comparison.shooting_rollout(f,layout,v)
             [point.cost;point.residual]
         end
         @test maximum(abs,g-numeric[1,:]) < 2e-8
@@ -40,7 +40,7 @@
         K=reshape(sin.(1.:3length(y)),3,length(y))
         b=ones(3)
         λ=[.1,-.1,.3]
-        dual=w->H.shooting_dual(f,layout,w,y,K,b)
+        dual=w->Comparison.shooting_dual(f,layout,w,y,K,b)
         val,d,e,M=dual(λ)
         @test all(isfinite,d) && isfinite(val)
         @test M ≈ M' atol=1e-12
@@ -56,11 +56,11 @@
             for (m,d,T) in ((a,:forward,2.),(b,:backward,3.))]
         mid=[StaticParameter(:rx,5.),0.,0.,1.,0.,0.,StaticParameter(:mass,3.;lower=1.)]
         f=MultiPhaseProblem(arcs,[[1.,0.,0.,1.,0.,0.,4.],mid,[6.,0.,0.,1.,0.,0.,4.]])
-        st,t,z=solve(f;is_silent=true)
+        st,t,z=solve_shooting(f;is_silent=true)
         @test st == :solved
         @test z.p ≈ [3.,4.] atol=1e-10
         @test z.epoch_s == [0.,2.,5.]
-        @test z.phases[1].x_all[:,end].*H.state_units(a) ≈ z.phases[2].x_all[:,1].*H.state_units(b) atol=1e-10
+        @test z.phases[1].x_all[:,end].*Comparison.state_units(a) ≈ z.phases[2].x_all[:,1].*Comparison.state_units(b) atol=1e-10
         @test all(i->iszero(thrust_history(arcs[i],z,i).mass_used_kg),1:2)
     end
 end

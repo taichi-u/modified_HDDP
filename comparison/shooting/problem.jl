@@ -24,7 +24,6 @@ struct StaticParameter
 end
 
 const NodeValue = Union{StaticParameter, Float64}
-const LinearModel = Union{LQR, DoubleIntegrator}
 node_value(p::StaticParameter) = p
 node_value(v) = v isa Real && !(v isa Bool) && isfinite(v) ? Float64(v) :
     throw(ArgumentError("a node component must be a finite number or StaticParameter"))

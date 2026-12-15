@@ -1,5 +1,7 @@
 # 軌道を両側から解き、保存した指令で再現する
 
+> このページは過去の比較実験です。4入力の射影法と多点シューティングは [比較専用](../../../comparison/README.md) に移しました。現行の [HDDP の計算結果](../2026-12-15-theory/README.md) を参照してください。
+
 [MarpのPDF](hddp-phases.pdf) ・ [ブラウザー用スライド](hddp-phases.html) ・ [編集用Markdown](hddp-phases.md) ・ [単一弧の入出力](../../../data/msjl/README.md) ・ [複数弧の設定例](../../../data/msjl/phases/README.md)
 
 太陽中心の二体問題を、出発から20区間、到着から20区間に分けた。全区間の推力をゼロから最適化すると、飛行時間は348.79日、終端質量は603.264131 kgとなった。接続位置の最大成分差は **6.72 mm**。出力を読み直して再開すると、最初の判定で収束し、更新は0回、全節点の状態差は0だった。
@@ -41,9 +43,9 @@ HDDPでは最後の採択前、または収束の判定時に計算した制御�
 | [原版 270–278行](https://github.com/taichi-u/modified_HDDP/blob/d4c3f39b46ebbae1fe200df75eb555cbf0e2043c/src/HybridDifferentialDynamicProgramming.jl#L270-L278) | HDDP本体で符号付き和を使うと $[1,-1]$ が相殺される。判定・履歴に最大絶対値を使う。[修正 289–304行](https://github.com/taichi-u/modified_HDDP/blob/f92a54ef00705df479b6ad86474462e5246940fc/src/HybridDifferentialDynamicProgramming.jl#L289-L304) | [正・負・相殺の試験](../../../test/regressions.jl) |
 | [低推力 119–134行](https://github.com/taichi-u/modified_HDDP/blob/97865e9a8ab04b26534241d85ae363943a72b5e7/src/model/low_thrust.jl#L119-L134) と [螺旋 72–75行](https://github.com/taichi-u/modified_HDDP/blob/97865e9a8ab04b26534241d85ae363943a72b5e7/src/model/model_destiny_spiral.jl#L72-L75) | 先頭列だけを処理するバッチ計算と、終点も数える区間費用を修正。N個の指令とN+1個の状態を区別する。 | [単独計算と一括計算](../../../test/physics.jl) |
 | [質量・積分の検査](../../../src/model/low_thrust.jl) | 実時間で区間末質量が0以下になる候補を積分前に除外する。感度も同じ条件で判定する。 | [質量枯渇と積分失敗](../../../test/guards.jl) |
-| [逆時間の感度](../../../src/shooting/rollout.jl) | 飛行時間は正値。後退では積分刻みと指令の参照順を逆転する。推力符号は保存し、燃料費を早い時刻の質量から遅い時刻の質量を引いて計算する。 | [中心差分との比較](../../../test/shooting_derivatives.jl) ・ [解析解](../../../test/reverse_time.jl) |
+| [逆時間の感度](../../../comparison/shooting/rollout.jl) | 飛行時間は正値。後退では積分刻みと指令の参照順を逆転する。推力符号は保存し、燃料費を早い時刻の質量から遅い時刻の質量を引いて計算する。 | [中心差分との比較](../../../test/shooting_derivatives.jl) ・ [解析解](../../../test/reverse_time.jl) |
 | [逆伝播の旧スケーリング](https://github.com/taichi-u/modified_HDDP/blob/ba9f306f996a752d1da1449d75780e9f87b52ea0/src/shooting/optimizer.jl#L255-L267) | 楕円の端点で小さくなる行感度が積分誤差を増幅した。射影、制約回復、採択判定で同じ重みを使い、分母に下限を置く。[修正 253–271行](https://github.com/taichi-u/modified_HDDP/blob/f92a54ef00705df479b6ad86474462e5246940fc/src/shooting/optimizer.jl#L253-L271) | [小さな摂動・矛盾の試験](../../../test/static_parameters.jl) ・ [楕円軌道](check-orbit.jl) |
-| [二重積分器](../../../src/shooting/optimizer.jl) | $c_u\sqrt{u^2+\varepsilon}$ の曲率はゼロ付近で大きい。局所問題で単調方程式を解き、飽和を処理する。 | [独立な二分法](../../../test/smooth_controls.jl) |
+| [二重積分器](../../../comparison/shooting/optimizer.jl) | $c_u\sqrt{u^2+\varepsilon}$ の曲率はゼロ付近で大きい。局所問題で単調方程式を解き、飽和を処理する。 | [独立な二分法](../../../test/smooth_controls.jl) |
 
 ## 解をどう確かめたか
 
@@ -224,7 +226,7 @@ MSJL参照版 `f978752` が手元にある場合は、そのルートを引数�
 
 ## 適用範囲と残る制限
 
-- [多点シューティング法](../../../src/shooting/optimizer.jl) は各弧の一次感度を使う。従来の単一弧 `solve(::HDDP)` も利用できる。線形離散系は固定刻み。宇宙機は共通の慣性系・中心天体の実時間二体問題で、7状態が連続する。天体暦による境界移動、摂動、多段分離による質量の跳び、フライバイの状態変換は含まない。時刻に依存する条件を与えない自律系では、出発時刻の平行移動は軌道を変えない。
+- [多点シューティング法](../../../comparison/shooting/optimizer.jl) は各弧の一次感度を使う。従来の単一弧 `solve(::HDDP)` も利用できる。線形離散系は固定刻み。宇宙機は共通の慣性系・中心天体の実時間二体問題で、7状態が連続する。天体暦による境界移動、摂動、多段分離による質量の跳び、フライバイの状態変換は含まない。時刻に依存する条件を与えない自律系では、出発時刻の平行移動は軌道を変えない。
 - [長区間の検証と図](../2026-12-12-thrust/README.md) ではSundman 103、螺旋203が保存解などから収束した。一方、全区間推力ゼロで同梱設定を使った螺旋203と短いSundman 001は `trust_region_failed`、螺旋001は初期の半径ペナルティが無限大となり `nonfinite_model` で終了する。[停止条件](../2026-12-12-thrust/results/limits.toml) に記録した。積分回数の上限に故意に達する異常系テストでは警告が表示される。
 - 比較値は同じ二体モデルと離散化のもとでの数値整合性を表す。実機の航法精度や大域的最適性は保証しない。
 

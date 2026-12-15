@@ -3,6 +3,8 @@
 module MemoryMeasurements
 using LinearAlgebra, Test, TOML
 using HybridDifferentialDynamicProgramming
+include(joinpath(@__DIR__, "..", "..", "..", "comparison", "Comparison.jl"))
+using .Comparison
 const H = HybridDifferentialDynamicProgramming
 const inputs = joinpath(pwd(),"data")
 const native = :magnitude_relaxed_direction
@@ -26,12 +28,12 @@ function measure!(results, tag, f; repeats=3)
 end
 
 function replay(p)
-    st, t, z = solve(p; max_minor_iter=0, is_silent=true)
+    st, t, z = solve_reference(p; max_minor_iter=0, is_silent=true)
     return [z.x_all[:,end]; sum(z.u_all)]
 end
 
 function partial(p)
-    st, t, z = solve(p; max_minor_iter=2, is_silent=true)
+    st, t, z = solve_reference(p; max_minor_iter=2, is_silent=true)
     return [z.x_all[:,end]; sum(z.u_all); last(t,:cost)[2]]
 end
 
@@ -46,7 +48,7 @@ function small_dual(n)
     b = ones(6)
     y = [.01,.03,-.02,.04,-.01,.02]
     return () -> begin
-        value,z,res,Hess = H.thrust_dual(y,v,K,b)
+        value,z,res,Hess = Comparison.thrust_dual(y,v,K,b)
         [value, sum(z),norm(res),norm(Hess)]
     end
 end

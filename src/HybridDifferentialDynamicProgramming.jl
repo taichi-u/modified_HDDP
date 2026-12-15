@@ -1,5 +1,6 @@
 module HybridDifferentialDynamicProgramming
 using ValueHistories
+using ForwardDiff
 using Printf
 using OSQP
 using TensorOperations
@@ -31,7 +32,6 @@ include("model/model_twobody_sundman.jl")
 include("model/model_destiny_spiral.jl")
 include("model/low_thrust.jl")
 include("util/thrust_history.jl")
-include("throttle_sweep.jl")
 include("util/policy.jl")
 
 initial_controls(model, x0, controls, λ) = controls
@@ -124,10 +124,9 @@ Solve Hybrid Differential Dynamic Programming (HDDP) problem.
 - `prob`: HDDP definition
 
 # Keyword Arguments
-- `throttle_step`: `"projected"` for a cone-constrained first-order sweep in
-  four-control models, or `"hddp"` for the quadratic HDDP policy.
-- `record_policy`: attach the last accepted or converged HDDP sweep or a
-  post-solve linearized feedback for projected controls (default true).
+- `throttle_step`: only `"hddp"` is accepted. Four-input TwoBodyProblem uses
+  the recursive sweep. See `solve_native` for its trust region and scaling defaults.
+- `record_policy`: attach the last accepted or converged HDDP sweep (default true).
 - `policy_file`: optional new TOML path. Written if a policy is available.
 - `max_minor_iter`: maximum minor iterations (default value is 300)
 - `tol_optimal` : Tolerance of optimality (default value is 1.0e-10)
@@ -153,8 +152,7 @@ Solve Hybrid Differential Dynamic Programming (HDDP) problem.
 - `forward.safe_guard_param` : Control step cap factor / 制御増分上限の係数 (default value is 1.0e+3)
 
 # Return
-- `hddp_status`: `:solved`, `:max_minor_iter`, `:trust_region_failed`, or
-  `:nonfinite_model` if the projected sweep finds nonfinite data
+- `hddp_status`: `:solved`, `:max_minor_iter`, `:trust_region_failed`, or a backward sweep failure
 - `trace`: `:phase_constraint` is the infinity norm, `:update` marks accepted steps,
   and `:state_step` records the Frobenius norm of each accepted state change.
 - `Trajectory`: HDDP results including
@@ -165,9 +163,17 @@ Solve Hybrid Differential Dynamic Programming (HDDP) problem.
     - `policy`: Coefficients and their reference, including the step limit.
 
 """
-function solve(prob::HDDP; record_policy::Bool = true, policy_file = nothing, kwargs...)
+function solve(prob::HDDP; record_policy::Bool = true, policy_file = nothing,
+               throttle_step = :hddp, kwargs...)
+    throttle_step in (:hddp, "hddp") || throw(ArgumentError("only throttle_step = hddp is supported"))
+    any(k -> k in (:method, :algorithm, :solver), keys(kwargs)) &&
+        throw(ArgumentError("solve(HDDP) only runs HDDP"))
     check_policy_destination(record_policy, policy_file)
-    status, trace, traj = solve_hddp(prob, record_policy; kwargs...)
+    native = prob.model isa TwoBodyProblem && uses_throttle(prob.model)
+    !native && haskey(kwargs, :recursive) &&
+        throw(ArgumentError("use RecursiveHDDP(prob) to specify recursion scales for this model"))
+    run = native ? solve_native : solve_hddp
+    status, trace, traj = run(prob, record_policy; kwargs...)
     if !isnothing(policy_file) && !isnothing(traj.policy)
         save_policy_to_toml(traj, policy_file)
     end
@@ -182,7 +188,6 @@ function solve_hddp(prob, record_policy; kwargs...)
 
     # Merge keyword arguments / キーワード引数で既定値を上書き
     defaults = (;
-        throttle_step = "projected",
         max_minor_iter = 300, # Iteration limit / 反復上限
         tol_optimal = 1.0e-10, # Optimality tolerance / 最適性許容値
         tol_feasible = 1.0e-10, # Feasibility tolerance / 制約許容値
@@ -231,10 +236,6 @@ function solve_hddp(prob, record_policy; kwargs...)
 
     # Initialization
     trace = MVHistory() # Iteration history / 反復履歴
-    if uses_throttle(prob.model)
-        options.throttle_step in ("projected", :projected, "hddp", :hddp) ||
-            throw(ArgumentError("throttle_step must be projected or hddp"))
-    end
     new_trajectory() = Trajectory(zeros(prob.nₓ, prob.n_stage + 1), copy(prob.u_all_guess),
                                   copy(prob.λ), copy(prob.p))
     new_costs() = CostConstraints(zeros(prob.n_stage), 0., zeros(prob.n_λ))
@@ -244,9 +245,6 @@ function solve_hddp(prob, record_policy; kwargs...)
     forward_sweep_propagate(prob, traj, nothing, options.trust_region.Δ_ini, traj, costs, options)
     options.max_minor_iter == 0 && return :max_minor_iter, trace, traj
     traj_new, costs_new = new_trajectory(), new_costs()
-    if uses_throttle(prob.model) && options.throttle_step in ("projected", :projected)
-        return solve_throttle(prob, traj, traj_new, costs, costs_new, trace, options, record_policy)
-    end
 
     δx_all = zeros(prob.nₓ, prob.n_stage + 1) # State changes / 状態変化
     δλ = zeros(prob.n_λ) # Multiplier step / 乗数増分
@@ -415,9 +413,13 @@ function solve_hddp(prob, record_policy; kwargs...)
 end
 
 include("util/msjl.jl")
-include("shooting/problem.jl")
-include("shooting/rollout.jl")
-include("shooting/optimizer.jl")
-include("shooting/msjl_phases.jl")
+const LinearModel = Union{LQR, DoubleIntegrator}
+include("recursive/problem.jl")
+include("recursive/expansion.jl")
+include("recursive/twobody.jl")
+include("recursive/minimize.jl")
+include("recursive/policy.jl")
+include("recursive/solve.jl")
+include("recursive/single.jl")
 
 end # module HybridDifferentialDynamicProgramming
