@@ -19,6 +19,10 @@ The Julia package name remains `HybridDifferentialDynamicProgramming`.
  · [Marp PDF](docs/review/2026-12-15-scaling/scaling.pdf)
  · [リークなしの検算結果](docs/review/2026-12-15-scaling/results/solutions.csv)
 
+[4変数推力と最大原理の検算　全段でマスリークなし](docs/review/2026-12-15-four-control/README.md)
+ · [Marp PDF](docs/review/2026-12-15-four-control/four.pdf)
+ · [各区間の噴射と切替条件](docs/review/2026-12-15-four-control/assets/switching.svg)
+
 ## Run the package
 
 The recursive solver builds on [PR #3](https://github.com/taichi-u/modified_HDDP/pull/3).

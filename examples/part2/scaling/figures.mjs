@@ -1,30 +1,33 @@
 // Recreate the figures from saved CSVs. No transforms of the force commands.
 import { read, save, axes, text, scale, path, dot, dark, blue, green, orange } from '../plot.mjs';
 const [source, dest] = process.argv.slice(2);
-if (!dest) throw Error('node figures.mjs <results> <assets>');
-const modes = ['paper', 'relative', 'split'];
-const labels = ['元の2条件', '長半径のみ正規化', '符号付き3条件'];
-const colors = [orange, blue, green];
-const jac = read(source, 'jacobian');
-const x = scale(-8, -1, 108, 860), y = scale(0, 9, 285, 49);
-const xs = [-8,-7,-6,-5,-4,-3,-2,-1];
-const superscript = n => [...String(n)].map(c => '⁰¹²³⁴⁵⁶⁷⁸'[Number(c)]).join('');
-let graph = axes(x, y, xs, [0,2,4,6,8,9], ['1','10²','10⁴','10⁶','10⁸','10⁹'], false);
-graph += text(88,25,'終端ヤコビアンの条件数 κ₂','start',dark,21,700);
-for (const n of xs) graph += text(x(n),312,'10⁻' + superscript(-n));
-graph += text(480,348,'離心率 e');
-for (const [i, mode] of modes.entries()) {
-  const pts = jac.filter(r => r.mode === mode && r.eccentricity > 0)
-                 .map(r => [x(Math.log10(r.eccentricity)),y(Math.log10(r.condition))]);
-  const color = colors[i];
-  graph += path(pts,color,3,i===1);
-  for (const [u,v] of pts) graph += dot(u,v,color,i);
-  const [,v] = pts.at(-1);
-  const labelY = [200,240,280][i];
-  graph += path([[870,v],[895,labelY]],color,1.7);
-  graph += text(905,labelY+6,labels[i],'start',color,20,700);
+const mode = process.argv[4];
+if (!dest || (mode && mode !== '--thrust-only')) throw Error('node figures.mjs <results> <assets> [--thrust-only]');
+if (mode !== '--thrust-only') {
+  const modes = ['paper', 'relative', 'split'];
+  const labels = ['元の2条件', '長半径のみ正規化', '符号付き3条件'];
+  const colors = [orange, blue, green];
+  const jac = read(source, 'jacobian');
+  const x = scale(-8, -1, 108, 860), y = scale(0, 9, 285, 49);
+  const xs = [-8,-7,-6,-5,-4,-3,-2,-1];
+  const superscript = n => [...String(n)].map(c => '⁰¹²³⁴⁵⁶⁷⁸'[Number(c)]).join('');
+  let graph = axes(x, y, xs, [0,2,4,6,8,9], ['1','10²','10⁴','10⁶','10⁸','10⁹'], false);
+  graph += text(88,25,'終端ヤコビアンの条件数 κ₂','start',dark,21,700);
+  for (const n of xs) graph += text(x(n),312,'10⁻' + superscript(-n));
+  graph += text(480,348,'離心率 e');
+  for (const [i, mode] of modes.entries()) {
+    const pts = jac.filter(r => r.mode === mode && r.eccentricity > 0)
+                   .map(r => [x(Math.log10(r.eccentricity)),y(Math.log10(r.condition))]);
+    const color = colors[i];
+    graph += path(pts,color,3,i===1);
+    for (const [u,v] of pts) graph += dot(u,v,color,i);
+    const [,v] = pts.at(-1);
+    const labelY = [200,240,280][i];
+    graph += path([[870,v],[895,labelY]],color,1.7);
+    graph += text(905,labelY+6,labels[i],'start',color,20,700);
+  }
+  save(dest,'conditioning','固定長半径の楕円近点で比較した終端ヤコビアンの条件数。横軸と縦軸は対数目盛。',360,graph);
 }
-save(dest,'conditioning','固定長半径の楕円近点で比較した終端ヤコビアンの条件数。横軸と縦軸は対数目盛。',360,graph);
 
 // Time histories. Fz is much smaller than Fx,Fy and has its own scale.
 const stepDays = [200,400,800,1500];
