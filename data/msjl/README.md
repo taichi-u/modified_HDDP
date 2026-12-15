@@ -77,12 +77,14 @@ dm_eps = 0.0
 - 形式のタグは前進・後退に共通です。前進を4変数へ切り替える際は、後退の物理推力を変えずに `native_control_back` を補います。前進側を3変数・4変数のどちらで解く場合も、後退側の上限違反、実推力と4変数指令の不一致、必要な配列の欠落、非有限の飛行時間を拒否します。後退側の実推力と4変数指令が一致すれば、長さが1未満の方向ベクトルも維持します。他のフェーズは書き換えません。
 - 単相CLIは3変数・4変数ともHDDPです。`throttle_step` は省略または `"hddp"` のみ有効です。旧設定で別手法を指定すると `solve` がエラーを返します。
 - 4変数では `[solver.recursive]` に `u_scale`（推力率と方向の4成分）、`lambda_scale`（位置・速度の6乗数）、`sigma`、`k_sigma`、`tol_stationarity` を指定できます。例の値は1時間のランデブーに合わせたものです。全区間が無推力かつ方向もゼロの場合は一次感度が消えます。正の推力率を初期推定に与えた試験も [掲載](../../test/msjl_thrust.jl) しています。
-- 再帰版の `tol_feasible` は連結等式の2ノルムを相数で割った値と最大不等式違反に適用します。`phase_constraint` は更新後の最大絶対残差、`stationarity` と `curvature` は更新前の停留性と最小縮約曲率です。`ratio` は拡張目的の実変化と予測変化の比です。試行しない収束判定の行には `NaN` が入ります。
+- 標準の停止判定では全相の等式の最大絶対値と、不等式・上下限の最大超過を別々に調べます。相平均の `f` はフィルターとペナルティ更新用です。履歴の `phase_constraint` は更新後の等式の最大絶対値、`stationarity` と `minimum_reduced_eigenvalue` は試行前の停留性と最小縮約曲率です。`ratio` は拡張目的の実変化と予測変化の比です。試行しない判定行には `NaN` が入ります。
 - `thrust.csv` と補足TOMLの `[thrust]` に、時刻 [s]、実推力の各成分と大きさ [N]、質量流量に対応する力 [N]、状態差と指令値から別々に計算した燃料消費 [kg] が残ります。`figures/` には大きさ（`thrust-magnitude`）、各成分の単独図（`thrust-x`、`thrust-y`、`thrust-z`）、3成分を縦に並べた図（`thrust-components`）、大きさも含む4段図（`thrust-history`）をPDFとPNGの両方で保存します。後から描画する場合は `julia --project=. scripts/plot-thrust.jl native001/thrust.csv native001/figures` を実行します。
 
 ## 制御則と推力履歴の保存
 
-- `hddp001.toml` のトップレベルに [\[optimality\] の記入例](../../examples/part2/optimality.toml) を追加できます。数値のある項目すべてを満たしたときに停止し、省略または `false` は無効です。表全体を省略すれば従来の判定です。[各指標の定義と単位](../../docs/review/2026-12-15-papers/README.md#optimality)を確認してください。出力の `[diagnostics.last_test]` は試行前の値です。
+- `hddp001.toml` のトップレベルに [停止条件の例](../../examples/part2/optimality.toml) と [品質判定の例](../../examples/part2/termination/quality.toml) を個別に指定できます。`[optimality]` は数値指定した全条件の成立で停止し、省略または `false` の項目は停止に使いません。表全体の省略時は標準の5条件と予測変化を確認し、再帰版は後退計算の停留性と曲率も確認します。`[quality]` は品質判定の許容値です。省略した項目には既定値が入り、無効化はできません。
+- `hddp-result.toml` の `[diagnostics]` には `status`、`termination_reason`、`failure_reason`、`quality`、`second_order` を保存します。`[diagnostics.returned_point]` は返却点、`[diagnostics.last_test]` は最後に検査した試行前の点です。指標が得られなければ該当表はありません。[各指標の定義と判定例](../../docs/review/2026-12-16-termination/README.md)を確認してください。
+- CLI の正常終了は `optimal` と `first_order_converged` です。他の終了ステータスでは、保存できる軌道を出力し、終了コード 2 を返します。
 - 新規保存は `hddp-policy-v2` です。動的・静的・乗数の[10個の係数](../../docs/review/2026-12-15-papers/README.md#policy)を列優先で保存します。固定パラメータの単相例では静的変数の軸は空です。以下の既存例は旧形式も含みます。
 - [`result/hddp-policy.toml`](../../docs/review/2026-12-12-phases/results/result/hddp-policy.toml) に α・β・γ、基準の状態・制御・乗数、乗数増分を保存します。再計算だけなら読み込む必要はありません。既定は保存ありで、`[solver]` に `record_policy = false` と書くと省略できます。有効な反復がない場合も出力されません。
 - [`result/thrust.csv`](../../docs/review/2026-12-12-phases/results/result/thrust.csv) に各区間の両端時刻、実推力、大きさ、質量流量に対応する力、質量差と予測消費量を保存します。`--plot` で [大きさ](../../docs/review/2026-12-12-phases/results/result/figures/thrust-magnitude.pdf) と [3成分](../../docs/review/2026-12-12-phases/results/result/figures/thrust-components.pdf) などを生成します。

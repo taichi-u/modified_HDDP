@@ -27,7 +27,7 @@ function read_recursive_policy(doc)
     tables = get(doc, "phase", nothing)
     iteration = get(doc, "iteration", nothing)
     get(doc, "method", nothing) == "recursive_hddp" && get(doc, "order", nothing) == "column-major" &&
-        get(doc, "outcome", nothing) in ("accepted", "converged") && iteration isa Int && iteration > 0 &&
+        get(doc, "outcome", nothing) in ("accepted", "converged", "criteria_met") && iteration isa Int && iteration > 0 &&
         tables isa Vector && !isempty(tables) || throw(ArgumentError("invalid recursive policy metadata"))
     laws = PhaseLaw[]
     nxp = nwp = nlp = 0

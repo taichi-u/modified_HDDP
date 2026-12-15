@@ -61,7 +61,7 @@ c = load_msjl_case("data/msjl/config-native001.toml", "data/msjl/iniguess001.tom
                    "data/msjl/hddp-native001.toml")
 model = c.problem.model
 status, trace, traj = solve(c.problem; c.options...)
-@assert status == :solved
+@assert is_converged(status)
 save_thrust_history(model, traj, "thrust.csv")
 ```
 
@@ -121,7 +121,7 @@ arcs = [HDDPPhase(zeros(1, 1);
     equalities = (x, w, xn, wn) -> i == 1 ? x - xn : x .- 1) for i in 1:2]
 prob = RecursiveHDDP(arcs)
 status, trace, result = solve(prob; Δ_ini = 10.)
-@show status result.cost result.phases[2].w  # :solved, 2/3, [2/3]
+@show status result.cost result.phases[2].w  # :optimal, 2/3, [2/3]
 law = result.policy.phases[2]
 @show law.α law.β law.C law.γ
 ```
@@ -134,19 +134,41 @@ The signed two-phase [analytic test](test/recursive_pair.jl) optimizes the endpo
 
 ## Stopping tests and cyclic boundaries
 
-A supplied [optimality table](examples/part2/optimality.toml) replaces the
-compatibility stopping rule. All numeric criteria must pass. Omit a key or
-set it to `false` to disable it. Upper tolerances are inclusive. The minimum
-local reduced eigenvalue must strictly exceed its floor. A KKT residual
-combines primal, dual, stationarity and complementarity errors. Use tolerances
-appropriate for your model units. MSJL accepts the same top-level table in
-`hddp001.toml`. See [definitions and limitations](docs/review/2026-12-15-papers/README.md#optimality).
+**API change.** Replace `status == :solved` with `is_converged(status)` for
+first-order or stronger convergence. For a local second-order check require
+`status == :optimal`. No status guarantees global optimality.
+
+| Returned status | Interpretation |
+| --- | --- |
+| `:optimal` | All five KKT tests and applicable local sweep curvature checks passed |
+| `:first_order_converged` | All five KKT tests passed, second order failed or remains unverified |
+| `:feasible` | Both primal tests passed, first order unconfirmed |
+| `:criteria_met` | Selected tests passed with primal infeasibility |
+| `:max_iterations`, `:trust_region_failed`, `:numerical_failure` | Iteration cap, radius floor or numerical failure, regardless of returned-point quality |
+
+Inspect `solution.termination_reason` (criteria met or a limit/failure),
+`solution.failure_reason` (detail), `solution.quality` and `solution.second_order`.
+`solution.optimality` holds the **returned point** metrics or `nothing` if unavailable.
+A final accepted step can change the point after the last trace entry.
+
+Default stopping requires small absolute expected change and five infinity
+norm checks in model coordinates. These cover equalities, positive inequality
+violations including bounds, stationarity, complementarity and negative
+inequality multipliers. Recursive HDDP also checks sweep stationarity and curvature.
+An explicit [optimality table](examples/part2/optimality.toml) selects the
+stop tests. All numeric keys must pass. Omission or `false` disables an individual
+test. Use `quality` to set independent classification tolerances. These also
+control the default checks. Upper limits are inclusive and the reduced
+eigenvalue floor is strict. MSJL reads both top-level tables. See the
+[definitions, defaults and examples](docs/review/2026-12-16-termination/README.md)
+and [validation slides](docs/review/2026-12-16-termination/termination.pdf).
 
 ```julia
 include("examples/part2/linear_quadratic.jl")
 status, trace, solution = solve(paper_lq(); Δ_ini = 1e4, σ = 0.001,
     optimality = "examples/part2/optimality.toml", policy_file = "lq-paper.toml")
-@show status solution.criteria solution.optimality
+@show status solution.termination_reason solution.quality solution.second_order
+@show solution.criteria solution.quality_tolerances solution.optimality
 @show solution.policy.dynamic.C[2] solution.policy.static.D[2] solution.policy.multiplier.C[2]
 ```
 
@@ -171,8 +193,9 @@ u = policy_control(p.model, s, 1, p.x0)
 α, β, γ = traj.policy.α_all, traj.policy.β_all, traj.policy.γ_all
 ```
 
-`solve` keeps one snapshot by default. In HDDP it contains the final converged
-sweep or the last accepted sweep and its **pre-update** operating point.
+`solve` keeps one snapshot by default. In HDDP it contains the stopping sweep
+or the last accepted sweep and its **pre-update** operating point. A policy
+with outcome `:criteria_met` may belong to an infeasible point.
 A failed or zero-iteration run with no usable sweep returns `traj.policy === nothing`
 and writes no policy.
 

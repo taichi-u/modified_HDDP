@@ -34,7 +34,7 @@ for (const panel of [0, 1]) {
   fig += text(x(-6.5), 350, 'dm_eps');
   for (const [j, col] of [blue, orange].entries()) {
     const rows = msjl.filter(r => r.relaxed === String(Boolean(j)));
-    if (rows.length !== 4 || rows.some(r => r.status !== 'solved')) throw Error('unexpected MSJL series');
+    if (rows.length !== 4 || rows.some(r => !['optimal', 'first_order_converged', 'solved'].includes(r.status))) throw Error('unexpected MSJL series');
     const pts = rows.map(r => [x(Math.log10(r.dm_eps)), y(panel ? r.excess_g : r.checks)]);
     fig += path(pts, col, 3, j === 1);
     for (const [a,b] of pts) fig += dot(a, b, col, j);

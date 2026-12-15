@@ -36,7 +36,7 @@ end
 """Recursive HDDP with per-coordinate scales for the MSJL position/velocity rendezvous."""
 function solve_native(prob, record_policy; recursive = (;), trust_region = (;),
                       max_minor_iter = 300, tol_optimal = 1e-10, tol_feasible = 1e-10,
-                      optimality = nothing, is_silent = false, forward = (;), backward = (;))
+                      optimality = nothing, quality = (;), is_silent = false, forward = (;), backward = (;))
     recursive isa NamedTuple && trust_region isa NamedTuple && forward isa NamedTuple &&
         backward isa NamedTuple || throw(ArgumentError("expected named solver options"))
     max_minor_iter isa Integer || throw(ArgumentError("invalid max_minor_iter"))
@@ -53,15 +53,21 @@ function solve_native(prob, record_policy; recursive = (;), trust_region = (;),
     t = merge((; Δ_ini = 0.2, ϵ2 = 0.5), trust_region)
     scaling = get(recursive, :scaling, :fixed)
     scaling isa Union{Symbol, String} || throw(ArgumentError("invalid scaling"))
-    status, rows, result = solve(r; optimality, record_policy, max_minor_iter, tol_optimal, tol_feasible,
+    status, rows, result = solve(r; optimality, quality, record_policy, max_minor_iter, tol_optimal, tol_feasible,
         tol_stationarity = get(recursive, :tol_stationarity, 1e-10),
         scaling = Symbol(scaling), safeguards = get(recursive, :safeguards, false),
         η1 = get(recursive, :eta1, 10.), η2 = get(recursive, :eta2, 1000.),
         use_filter = get(recursive, :use_filter, nothing),
         σ = get(recursive, :sigma, 1e5), kσ = get(recursive, :k_sigma, 1.1),
         trust_region = t)
-    z = only(result.phases)
-    traj = Trajectory(z.x, z.u, z.λ, copy(prob.p))
+    if isempty(result.phases)
+        # No propagated state exists / 初期伝播失敗を架空の軌道にしない
+        traj = Trajectory(zeros(prob.nₓ, 0), copy(prob.u_all_guess), copy(prob.λ), copy(prob.p))
+    else
+        z = only(result.phases)
+        traj = Trajectory(z.x, z.u, z.λ, copy(prob.p))
+    end
+    set_report!(traj, result)
     isnothing(result.policy) || (traj.policy = single_policy(result.policy, prob.p))
     is_silent || @printf("HDDP %s, sweeps %d, ‖ψ‖∞ %.3e\n", status, length(rows), result.residual_inf)
     return status, single_history(rows, result), traj

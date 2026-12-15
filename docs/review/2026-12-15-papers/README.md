@@ -26,6 +26,8 @@ julia --project=. scripts/test-windows.jl
 <a id="optimality"></a>
 ## 実行前に停止条件を選ぶ
 
+> 以下は12月15日の検証時点の仕様です。12月16日からは [停止条件と返却点の品質](../2026-12-16-termination/README.md) を分け、既定の判定で等式・不等式・停留性・相補性・乗数の符号を確認します。
+
 [設定例](../../../examples/part2/optimality.toml)は無次元の線形二次問題用。MSJL では `hddp001.toml` のトップレベルに同じ表を置く。再帰版と従来の単相版に適用できる。
 
 ```toml

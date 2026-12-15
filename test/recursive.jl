@@ -10,7 +10,7 @@ const data = joinpath(@__DIR__, "..", "data")
             (DoubleIntegrator(), "doubleinteg", 17.71408084861531))
         problem = HDDP(model, load_trjdata_from_toml(joinpath(data, file * "_traj_iniguess001.toml")))
         status, trace, z = solve(RecursiveHDDP(problem))
-        @test status == :solved
+        @test status == :optimal
         @test z.cost ≈ objective atol = 1e-10
         @test z.f < 1e-10
         @test last(trace).curvature > 0
@@ -38,7 +38,7 @@ end
     nodes = [[0., 0.], [0., StaticParameter(:v1, 0.)], [0., StaticParameter(:v2, 0.)], [0., 1.]]
     ms, _, ref = solve_shooting(MultiPhaseProblem(arcs, nodes); is_silent = true)
     st, t, z = solve(chain(); Δ_ini = 20.)
-    @test ms == st == :solved
+    @test ms == :solved && st == :optimal
     @test first(t).ρ ≈ 1
     @test first(t).f ≈ 1 / 3
     @test z.f < 1e-12
@@ -72,7 +72,12 @@ end
     prob = cycle_case()
     expected = -(ForwardDiff.hessian(dense, zeros(8)) \ ForwardDiff.gradient(dense, zeros(8)))
     st, t, z = solve(prob; Δ_ini = 100., optimality = (; kkt_residual = 1e-8))
-    @test z.cyclic_boundary == :paper && st == :solved
+    @test z.cyclic_boundary == :paper && st == :criteria_met
+    @test z.quality == :infeasible && z.optimality.equality_feasibility > 1e-9
+    tight, _, checked = solve(prob; Δ_ini = 100.,
+        optimality = (; kkt_residual = 1e-8, equality_feasibility = 1e-9))
+    @test tight == :first_order_converged && checked.second_order == :unverified
+    @test checked.optimality.equality_feasibility <= 1e-9
     @test !t[1].lagged && t[1].accepted && t[2].lagged
     @test t[1].ρ ≈ 1 atol = 1e-12
     @test t[2].ρ ≈ 1 atol = 1e-12
@@ -84,7 +89,7 @@ end
     @test size(z.policy.static.B[1]) == (1, 1)
     @test !iszero(z.policy.static.D[1])
     @test size(z.policy.multiplier.C[2]) == (1, 1)
-    @test first(solve(prob; Δ_ini = 100., record_policy = false)) == :solved
+    @test first(solve(prob; Δ_ini = 100., record_policy = false)) == :first_order_converged
     mktempdir() do dir
         file = joinpath(dir, "paper-cycle.toml")
         _, _, trial = solve(prob; max_minor_iter = 2, Δ_ini = 100., policy_file = file)
@@ -100,7 +105,7 @@ end
     prob = cycle_case()
     expected = -(ForwardDiff.hessian(dense, zeros(8)) \ ForwardDiff.gradient(dense, zeros(8)))
     st, trace, sol = solve(prob; cyclic_boundary = :coupled, Δ_ini = 100.)
-    @test st == :solved
+    @test st == :optimal
     @test first(trace).ρ ≈ 1 atol = 1e-12
     a, b = sol.phases
     @test [vec(a.u); vec(b.u); a.w; b.w; a.λ; b.λ] ≈ expected atol = 1e-10
@@ -108,7 +113,7 @@ end
     mktempdir() do dir
         file = joinpath(dir, "law.toml")
         status, _, trial = solve(prob; cyclic_boundary = :coupled, max_minor_iter = 1, Δ_ini = 100., policy_file = file)
-        @test status == :max_minor_iter
+        @test status == :max_iterations
         law = load_policy_from_toml(file)
         @test law.outcome == :accepted
         @test TOML.parsefile(file)["method"] == "recursive_hddp"
@@ -175,7 +180,7 @@ end
         dynamics = (x, u, w, k) -> x, stage_cost = (x, u, w, k) -> sum(abs2, u .- 2) + (w[1] - 1)^2,
         inequalities = (x, u, w, k) -> [sum(u) + x[1] - 1.], u_scale = [2., 3.])
     st, _, z = solve(RecursiveHDDP(phase); Δ_ini = 20.)
-    @test st == :solved
+    @test st == :first_order_converged
     @test vec(only(z.phases).u) ≈ [.5, .5]
     @test only(z.phases).w ≈ [.2]
     @test sum(only(z.policy.phases).β) ≈ -1.
@@ -201,7 +206,7 @@ end
         dynamics = (x, u, w, k) -> x + u, stage_cost = (x, u, w, k) -> u[1]^2,
         equalities = (x, w, xn, wn) -> x .- 1)
     st, t, z = solve(RecursiveHDDP(p); Δ_ini = 10.)
-    @test st == :solved
+    @test st == :optimal
     @test first(t).ER ≈ 0. atol = 1e-14
     @test first(t).accepted && z.f < 1e-12
     @test only(z.phases).λ ≈ [-2.]
@@ -212,7 +217,7 @@ end
         bad = HDDPPhase([0.;;]; w, λ, initial = w -> [0.],
             dynamics = (x, u, w, k) -> x, stage_cost = cost, equalities = eq)
         status, trace, _ = solve(RecursiveHDDP(bad); max_minor_iter = 1)
-        @test status != :solved
+        @test !is_converged(status)
         @test only(trace).curvature <= 0.
     end
     # Trials outside a callback domain are rejected with the nominal law intact.
@@ -221,7 +226,7 @@ end
         dynamics = (x, u, w, k) -> u[1] > .25 ? throw(DomainError(u)) : x,
         stage_cost = (x, u, w, k) -> (u[1] - 1)^2)
     st, t, z = solve(RecursiveHDDP(restricted); max_minor_iter = 2)
-    @test st == :max_minor_iter && isnothing(z.policy)
+    @test st == :max_iterations && isnothing(z.policy)
     @test all(row -> !row.accepted, t)
     @test last(t).Δ < first(t).Δ && only(only(z.phases).u) == 0.
 end

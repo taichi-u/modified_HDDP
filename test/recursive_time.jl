@@ -31,7 +31,9 @@
             st, _, z = solve(RecursiveHDDP(phase))
             T = min(35 / 8, hi)
             x = only(z.phases).x
-            @test st == :solved
+            # A single free duration fixed by the active cap leaves no tangent direction.
+            # 上限で唯一の自由変数が消えたとき、+Inf を正の曲率とみなさない。
+            @test st == (forward && hi < 35 / 8 ? :first_order_converged : :optimal)
             @test only(z.phases).w[1] ≈ T atol = 1e-10
             @test x[7, :] ≈ range(2T, 1.5T; length = 4)
             @test x[1, 1] ≈ 1.
@@ -55,7 +57,7 @@ end
         status, trace, z = solve(prob; options..., tol_feasible = 1e-11)
         st, _, original = cartesian ? solve(p; c.options..., tol_feasible = 1e-11) :
             solve_projected(p; is_silent = true, tol_feasible = 1e-11)
-        @test status == st == :solved
+        @test is_converged(status) && (cartesian ? is_converged(st) : st == :solved)
         @test z.f < 1e-11
         @test z.violation < 1e-10
         @test last(trace).curvature > 0

@@ -3,7 +3,7 @@
     data=load_trjdata_from_toml(joinpath(@__DIR__,"..","data","lqr_traj_iniguess001.toml"))
     p=HDDP(LQR(),data)
     ref_status,_,ref=solve(p;is_silent=true,tol_feasible=1e-12,trust_region=(;Δ_ini=1e5))
-    @test ref_status==:solved
+    @test ref_status==:optimal
     # 39-step analytical solution. A, B imply Δx=0.0375 sum((39-k)u[k]).
     u=collect(19.:-1.:-19.)
     u .*= 10/(.0375*sum(abs2,u))

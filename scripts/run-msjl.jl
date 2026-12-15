@@ -9,6 +9,12 @@ function main(args)
     ispath(directory) && throw(ArgumentError("output directory already exists: $directory"))
     c = load_msjl_case(cfg, ini, sup)
     status, trace, trajectory = solve(c.problem; c.options...)
+    println("Stop=", trajectory.termination_reason, "   quality=", trajectory.quality,
+            "   detail=", trajectory.failure_reason)
+    if isempty(trajectory.x_all)
+        println("No trajectory available, status=", status)
+        return status
+    end
     files = save_msjl_result(c, status, trace, trajectory, directory)
     d = TOML.parsefile(files.supplement)["diagnostics"]
     println("Forward phase ", c.i, "   status=", status, "   residual=", d["residual_inf_scaled"])
@@ -31,5 +37,5 @@ function main(args)
 end
 
 if abspath(PROGRAM_FILE) == @__FILE__
-    main(ARGS) == :solved || exit(2)
+    is_converged(main(ARGS)) || exit(2)
 end

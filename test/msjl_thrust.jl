@@ -30,7 +30,7 @@
         end
     end
     st,t,z = solve(p;c.options...)
-    @test st == :solved
+    @test is_converged(st)
     @test z.policy.method == :hddp && z.policy.coordinates == :native
     @test !haskey(t, :stationarity_gap)
     @test last(t, :curvature)[2] > 0
@@ -46,7 +46,7 @@
     end
     @test_throws ArgumentError solve(p; recursive = (; unsupported = true))
     plain, tr, cold = solve(p; is_silent = true, tol_feasible = 1e-12)
-    @test plain == :solved && cold.policy.method == :hddp
+    @test is_converged(plain) && cold.policy.method == :hddp
     @test cold.u_all == z.u_all && cold.λ == z.λ
     @test sum(values(tr, :update)) == length(tr[:state_step]) > 0
     @test last(t,:phase_constraint)[2] < c.options.tol_feasible
@@ -95,7 +95,7 @@
         @test again.problem.u_all_guess == z.u_all
         @test again.problem.λ == z.λ
         st2,t2,z2 = solve(again.problem;again.options...)
-        @test st2 == :solved
+        @test is_converged(st2)
         @test z2.x_all ≈ z.x_all atol=1e-10
         @test !any(values(t2,:update))
         corrupt = deepcopy(z)
@@ -251,7 +251,7 @@
         # report the infeasible coast as solved.
         stq,tq,zq = solve(coast.problem;throttle_step="hddp",max_minor_iter=3,
                           forward=(is_saturated=false,), is_silent=true)
-        @test stq != :solved
+        @test !is_converged(stq)
         @test all(diff(zq.x_all[7,:]) .<= 0)
         # A positive throttle seed restores ∂F/∂d, even with d = 0.
         # ゼロ方向でも τ > 0 を初期値に与えれば方向感度が戻る。
@@ -262,11 +262,11 @@
         r = phase_constraint_func(p.model, candidate.x_all[:, end], candidate.p)
         certified = norm(r) < coast.options.tol_feasible && last(rows, :stationarity)[2] < 1e-10 &&
             last(rows, :curvature)[2] > 1e-13 && abs(last(rows, :dj_exp)[2]) < 1e-10
-        @test status != :solved || certified
+        @test !is_converged(status) || certified
         @test candidate.policy.method == :hddp
         coast.problem.u_all_guess[1, :] .= .005
         seeded, _, arc = solve(coast.problem; coast.options...)
-        @test seeded == :solved && arc.policy.method == :hddp
+        @test is_converged(seeded) && arc.policy.method == :hddp
         @test arc.x_all ≈ z.x_all atol = 1e-10
     end
 end

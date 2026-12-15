@@ -31,7 +31,7 @@ save(dest, 'directions', '多周回で推力上限だけを2倍にした場合�
 
 const checks = read(source, 'mars-check');
 for (const r of checks) {
-  if (r.status !== 'solved') continue;
+  if (!['optimal', 'first_order_converged', 'solved'].includes(r.status)) continue;
   const rows = read(source, r.tag);
   if (rows.length !== 40 || rows.some(p => p.magnitude_N > r.Tmax_N + 1e-12) ||
       Math.abs(rows.at(-1).mass_end_kg - r.replay_kg) > 1e-8) throw Error('invalid thrust history');

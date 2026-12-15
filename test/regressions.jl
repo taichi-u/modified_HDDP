@@ -16,7 +16,7 @@ using LinearAlgebra
         @test old == candidate
         @test old !== candidate
         status, t, z = solve(prob; config..., is_silent=true)
-        @test status == :solved
+        @test status == :optimal
         @test norm(z.x_all .- prob.x0) ≈ 39.82767612467692
         @test last(t, :state_step)[2] ≈ norm(z.x_all .- prob.x0)
         @test last(t, :cost)[2] ≈ 14.393071762466771 atol=1e-12
@@ -28,7 +28,7 @@ using LinearAlgebra
             data["phase"][1]["state_node"] = x0
             st, trace, z = solve(HDDP(LQR(), data); is_silent=true)
             r = phase_constraint_func(prob.model, z.x_all[:, end], z.p)
-            @test st == :solved
+            @test st == :optimal
             @test norm(r, Inf) < 1e-10
             @test last(trace, :phase_constraint)[2] == norm(r, Inf)
             @test length(trace[:cost]) >= 2
@@ -54,11 +54,11 @@ using LinearAlgebra
             st, t, _ = redirect_stdout(io) do
                 solve(prob; config..., max_minor_iter=1)
             end
-            @test st == :max_minor_iter
+            @test st == :max_iterations
             @test length(t[:cost]) == 1 && last(t, :update)[2]
             @test occursin(r"Iterations:\s+1\b", read(seekstart(io), String))
         end
-        @test first(solve(prob; max_minor_iter=0, is_silent=true)) == :max_minor_iter
+        @test first(solve(prob; max_minor_iter=0, is_silent=true)) == :max_iterations
         # Original empty-history reproducer, now also solvable by the flat QP path.
         flat = HDDP(LQR(cu=0., cxf=zeros(2)), init)
         settings = (; trust_region=(; Δ_ini=1e-8, Δ_min=1e-8), max_minor_iter=1)
@@ -193,7 +193,7 @@ using LinearAlgebra
 
     @testset "Rejection preserves the reference and reports no step" begin
         st, t, z = solve(prob; max_minor_iter=1, forward=(; safe_guard_param = .01), is_silent=true)
-        @test st == :max_minor_iter
+        @test st == :max_iterations
         @test !last(t, :update)[2] && !haskey(t, :state_step)
         @test iszero(z.u_all)
         @test iszero(z.x_all .- prob.x0)
@@ -208,7 +208,7 @@ using LinearAlgebra
             ("integrator", DoubleIntegrator(), load_trjdata_from_toml(
                 joinpath(@__DIR__, "../data/doubleinteg_traj_iniguess001.toml")), (; max_minor_iter=1000)))
             st, t, z = solve(HDDP(model, data); options..., is_silent=true)
-            @test st == :solved
+            @test st == :optimal
             @test norm(z.x_all[:,end], Inf) < get(options, :tol_feasible, 1e-10)
             @test maximum(abs, z.u_all) <= model.params.max_thrust + 1e-10
             states = dynamics_func(model, z.x_all[:,1:end-1], z.u_all, NaN, z.p)
@@ -218,7 +218,7 @@ using LinearAlgebra
             @test J ≈ last(t, :cost)[2] atol=1e-12
             if name == "integrator"
                 st2, t2, z2 = solve(HDDP(model, generate_trjdata(z)); is_silent=true)
-                @test st2 == :solved
+                @test st2 == :optimal
                 @test last(t2, :cost)[2] == J
                 @test z.x_all == z2.x_all && z.u_all == z2.u_all
             end

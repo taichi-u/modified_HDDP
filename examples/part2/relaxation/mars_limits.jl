@@ -33,7 +33,7 @@ function ramp_mars(io, series, limit, seed)
         flush(stdout)
         # A stalled run may still supply a physical initial guess. Never count it as solved.
         # 停止点は後続の初期値にのみ使い、当該段階の失敗を記録する。
-        if tight || status != :solved
+        if tight || z.termination_reason != :criteria_met
             return z
         end
         u, λ = mars_seed(arc, limit), arc.λ
@@ -43,7 +43,7 @@ end
 
 function finish_mars(dir, io, series, tag, limit, previous)
     row, z = physical_mars(dir, io, previous, :free; series, tag, limit)
-    if row.status == :solved
+    if is_converged(row.status)
         @test row.replay_f < 3e-10
         @test row.mass_kg ≈ row.replay_kg atol = 1e-8
         check_coasts(dir; tag, limit, outname = "$tag-slopes.csv", basis = "$tag-frames.toml")
@@ -64,7 +64,7 @@ function restart_mars(dir, io, physical)
         tag = "$origin-to150"
         start = ramp_mars(io, tag, 1.5, (; u, arc.λ))
         row, _ = finish_mars(dir, physical, origin, tag, 1.5, start)
-        if row.status == :solved
+        if is_converged(row.status)
             restored = ramp_mars(io, "$tag-back", 1., only(start.phases))
             finish_mars(dir, physical, origin, "$tag-back", 1., restored)
         end
@@ -83,7 +83,7 @@ function mars_limits(dir)
                     start = ramp_mars(io, tag, limit, nothing)
                     row, _ = finish_mars(dir, physical, tag, tag, limit, start)
                     if limit == 1.
-                        @test row.status == :solved
+                        @test is_converged(row.status)
                         @test row.mass_kg ≈ 598.6415587340791 atol = 1e-5
                         continue
                     end

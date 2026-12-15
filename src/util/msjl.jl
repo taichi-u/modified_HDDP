@@ -219,6 +219,10 @@ function load_msjl_case(config_file, guess_file, supplement_file)
         table isa AbstractDict || throw(ArgumentError("expected [optimality]"))
         options = merge(options, (; optimality = optimality_settings(table)))
     end
+    if haskey(extra, "quality")
+        quality = tolerance_table(extra["quality"], :quality, QUALITY_KEYS)
+        options = merge(options, (; quality))
+    end
     return (; problem = HDDP(model, data), options, guess, extra, i, et, tof, formulation, flow,
         scale, force, tmax, layout, tau_back, control_back, native_back, filename = basename(guess_file))
 end
@@ -310,8 +314,12 @@ function msjl_diagnostics(c, status, trace, traj, history = thrust_history(c.pro
     end
     # TwoBodyProblem has zero running cost. Compute from the actual returned
     # trajectory, including runs that terminate before recording a trace.
-    out["diagnostics"] = Dict(
+    out["diagnostics"] = Dict{String, Any}(
         "status" => string(status),
+        "termination_reason" => string(traj.termination_reason),
+        "failure_reason" => string(traj.failure_reason),
+        "quality" => string(traj.quality),
+        "second_order" => string(traj.second_order),
         "scope" => "selected_forward_arc",
         "msjl_control_formulation" => c.formulation,
         "msjl_massflow_model" => c.flow,
@@ -329,6 +337,13 @@ function msjl_diagnostics(c, status, trace, traj, history = thrust_history(c.pro
         "residual_rv" => r .* c.scale[1:6],
         "max_thrust_N" => maximum(magnitudes),
         "accepted_updates" => haskey(trace, :update) ? count(values(trace, :update)) : 0)
+    # Only returned_point describes this trajectory. The last test may precede an update.
+    # 返却点の検査値と、更新前に調べた最後の履歴を分けて保存する。
+    for (key, table) in (("quality_tolerances", traj.quality_tolerances),
+                         ("criteria", traj.criteria), ("returned_point", traj.optimality))
+        isnothing(table) && continue
+        out["diagnostics"][key] = Dict(string(k) => v for (k, v) in pairs(table))
+    end
     if haskey(trace, :acceptance_rule)
         out["diagnostics"]["acceptance_rule"] = last(trace, :acceptance_rule)[2]
     end
@@ -357,6 +372,8 @@ to a **new** directory.
 The status refers to the selected arc only, not to the full MSJL mission.
 """
 function save_msjl_result(c, status, trace, traj::Trajectory, directory)
+    status == traj.status || throw(ArgumentError("status does not match the returned trajectory"))
+    isempty(traj.x_all) && throw(ArgumentError("no propagated trajectory to save"))
     if haskey(trace, :stationarity_gap) || (!isnothing(traj.policy) && traj.policy.method != :hddp)
         throw(ArgumentError("use the originating solver to save comparison results"))
     end

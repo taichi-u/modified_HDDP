@@ -34,7 +34,7 @@ end
     prob = signed_pair()
     status, trace, z = solve(prob; tol_stationarity = 1e-9, tol_feasible = 1e-10)
     a, b = z.phases
-    @test status == :solved && first(trace).f > 1e-2 && z.f < 1e-11
+    @test status == :optimal && first(trace).f > 1e-2 && z.f < 1e-11
     @test z.cost < 1e-18
     @test a.w ≈ [100., 1.5, 1., 1., 10.] atol = 1e-10
     @test a.w[1] + a.w[2] + b.w[1] ≈ 103. atol = 1e-10

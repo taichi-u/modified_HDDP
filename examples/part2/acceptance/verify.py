@@ -30,7 +30,7 @@ def check(directory):
         assert len(history) == int(run["checks"])
         assert sum(r["accepted"] == "true" for r in history) == int(run["accepted"])
         for r in history:
-            if r["decision"] in ("forward_failed", "converged"):
+            if r["decision"] in ("forward_failed", "converged", "criteria_met"):
                 assert r["accepted"] == "false" and math.isnan(float(r["ratio"]))
             elif r["cancelled"] == "true":
                 assert float(r["ratio"]) == 1
@@ -38,9 +38,15 @@ def check(directory):
                 assert float(r["ratio"]) == float(r["actual"]) / float(r["ER"])
         if width == "0.5" and rule == "symmetric":
             old = previous[case, coordinates]
-            assert all(run[k] == old[k] for k in ("checks", "accepted", "status", "cost", "violation", "f"))
+            assert all(run[k] == old[k] for k in ("checks", "accepted", "cost", "violation", "f"))
+            # Historical CSV used the subproblem detail as its public status.
+            prior_status = {"max_minor_iter": "max_iterations", "max_lambda": "numerical_failure",
+                            "max_iter": "numerical_failure"}.get(old["status"], old["status"])
+            assert run["status"] == prior_status or run["status"] == old["status"]
+            if run["status"] == "numerical_failure":
+                assert run["failure_reason"] == old["status"]
             matched += 1
-        if run["status"] == "solved":
+        if run["status"] in ("optimal", "first_order_converged", "solved"):
             folder = directory / (rule + "-" + width)
             solution, = read_csv(folder / "solutions.csv")
             assert solution["case_id"] == case and solution["checks"] == run["checks"]

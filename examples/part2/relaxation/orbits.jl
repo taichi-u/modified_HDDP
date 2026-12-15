@@ -23,7 +23,7 @@ function diagnostics(i, status, trace, z)
     @test z.method == :recursive_hddp
     @test z.f ≈ norm(target_error(i, arc.x[:, end])) atol = 1e-13
     @test all(>(0.), arc.x[7, :])
-    if status == :solved
+    if z.termination_reason == :criteria_met
         @test !isnothing(z.optimality)
         if !isnothing(z.criteria)
             for (key, limit) in pairs(z.criteria)
@@ -31,7 +31,8 @@ function diagnostics(i, status, trace, z)
             end
         end
     end
-    return (; status, checks = length(trace), accepted = count(a -> a.accepted, trace),
+    return (; status, z.termination_reason, z.failure_reason, z.quality, z.second_order,
+            checks = length(trace), accepted = count(a -> a.accepted, trace),
         f = z.f, violation = z.violation, mass_kg = M * arc.x[7, end],
         expected = getmetric(:expected_reduction), primal = getmetric(:primal_feasibility),
         kkt = getmetric(:kkt_residual), curvature = getmetric(:minimum_reduced_eigenvalue),
@@ -54,7 +55,7 @@ function direct_trials(io)
             if label == :baseline
                 prev = reference[i == 0 ? "mars_zero" : "case$i"]
                 @test report.f ≈ prev["f"] rtol = 1e-6
-                @test String(status) == prev["status"]
+                @test status == :numerical_failure && string(z.failure_reason) == prev["status"]
             end
             write_row(io, (; case_id = i, label, radius = Δ, band, report...))
         end
@@ -110,7 +111,7 @@ function continuation(io)
     for ε in (1e-4, 1e-5, 1e-6, 1e-7, 1e-8, 1e-10, 1e-12, 1e-14)
         Δ = isnothing(u) ? .1 : .05
         status, z = cartesian_trial(io, 0, :continuation, ε, σ, Δ; u, λ)
-        status == :solved || error("continuation stopped at ε=$ε ($status)")
+        z.termination_reason == :criteria_met || error("continuation stopped at ε=$ε ($status)")
         arc = only(z.phases)
         u, λ = copy(arc.u), arc.λ
         # Restore feasible seeds between solves only / 次段の初期値だけ推力上限内に戻す。
@@ -120,7 +121,7 @@ function continuation(io)
         σ = min(1e5, max(σ, z.σ))
     end
     status, z = cartesian_trial(io, 0, :tight, 1e-14, σ, .05; u, λ, cap = 400, tight = true)
-    @test status == :solved
+    @test is_converged(status)
     @test z.f < 1e-9
     return z
 end
@@ -201,11 +202,11 @@ function physical_mars(dir, io, previous, mode; limit = 1., tag = "mars-$mode", 
     println((; mode, report))
     flush(stdout)
     if isnothing(series) && (mode == :free || mode == :coasts)
-        @test status == :solved
+        @test is_converged(status)
         @test norm(r) < 3e-10
         @test abs(M * x[7] - MARS_CASE[4]) < .1
     end
-    status == :solved && check_policy(dir, tag, z)
+    is_converged(status) && check_policy(dir, tag, z)
     if mode == :free
         basis = isnothing(series) ? "frames.toml" : "$tag-frames.toml"
         open(joinpath(dir, basis), "w") do file

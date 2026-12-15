@@ -6,7 +6,9 @@
     mktempdir() do dir
         f = joinpath(dir,"policy.toml")
         st,t,z = solve(p;cfg..., is_silent=true, max_minor_iter=1, policy_file=f)
-        @test st == :max_minor_iter && last(t,:update)[2]
+        @test st == :max_iterations && last(t,:update)[2]
+        @test z.status == st && z.optimality.equality_feasibility == last(t, :phase_constraint)[2]
+        @test z.optimality.equality_feasibility < last(t, :equality_feasibility)[2]
         s = load_policy_from_toml(f)
         @test s.method == :hddp && s.outcome == :accepted && s.iteration == 1
         @test size(s.α_all) == (1,39)
@@ -36,7 +38,7 @@
         @test_throws ArgumentError solve(p; record_policy=false, policy_file=f)
         @test_throws ArgumentError solve(p; policy_file=f)
         st2,t2,z2 = solve(p;cfg...,is_silent=true)
-        @test st2 == :solved && z2.policy.outcome == :converged
+        @test st2 == :optimal && z2.policy.outcome == :converged
         @test z2.policy.x_ref == z2.x_all
         @test z2.policy.iteration == 2 && z2.policy.λ_ref == z2.λ
         plain = last(solve(p;cfg...,is_silent=true,record_policy=false))

@@ -15,7 +15,7 @@ function audit_steps(io, key, t, trace)
     for row in trace
         @test row.Δ == Δ && row.acceptance_rule == rule
         ρ = row.ρ
-        if row.decision == :converged
+        if row.decision in (:converged, :criteria_met)
             @test !row.accepted && isnan(ρ) && row.Δ_next == Δ
         elseif row.decision == :forward_failed
             @test !row.accepted && isnan(row.actual) && isnan(ρ)
@@ -124,7 +124,7 @@ function replay_cases(dir)
         @testset "Replay $rule, ϵ2=$band" begin
             t = merge(SETTINGS, (; ϵ2 = band, acceptance_rule = rule))
             status, trace, z = direct_run(four_case(1, :polar), t, 300; record_policy = true)
-            @test status == :solved
+            @test status == :first_order_converged
             result = open(joinpath(folder, "recheck.csv"), "w") do io
                 verify_solution(folder, io, 1, z, previous)
             end

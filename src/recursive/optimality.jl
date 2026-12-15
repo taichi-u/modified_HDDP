@@ -1,4 +1,4 @@
-export optimality_settings
+export optimality_settings, is_converged
 
 # Inequality multipliers ν and stacked box multipliers [μ_lower; μ_upper].
 # 区間不等式と上下限の乗数。負の乗数を逆側の境界に振り替えない。
@@ -9,7 +9,8 @@ struct StageDuals
 end
 
 const OPTIMALITY_KEYS = (:expected_reduction, :primal_feasibility, :dual_feasibility,
-    :stationarity, :complementarity, :kkt_residual, :minimum_reduced_eigenvalue)
+    :stationarity, :complementarity, :kkt_residual, :minimum_reduced_eigenvalue,
+    :equality_feasibility, :inequality_feasibility)
 
 """
     optimality_settings(table_or_path)
@@ -19,26 +20,30 @@ Only supplied numeric tests are enabled. Omission or false disables a test.
 All enabled upper limits are inclusive. The eigenvalue floor is strict.
 """
 function optimality_settings(source)
+    return tolerance_table(source, :optimality, OPTIMALITY_KEYS)
+end
+
+function tolerance_table(source, table, allowed)
     if source isa AbstractString
         doc = TOML.parsefile(source)
-        haskey(doc, "optimality") || throw(ArgumentError("missing [optimality]"))
-        source = doc["optimality"]
+        haskey(doc, string(table)) || throw(ArgumentError("missing [$table]"))
+        source = doc[string(table)]
     end
-    source isa Union{NamedTuple, AbstractDict} || throw(ArgumentError("expected an optimality table"))
+    source isa Union{NamedTuple, AbstractDict} || throw(ArgumentError("expected a [$table] table"))
     settings = Dict{Symbol, Float64}()
     seen = Set{Symbol}()
     for (key, v) in pairs(source)
         key isa Union{Symbol, AbstractString} || throw(ArgumentError("invalid optimality key"))
         k = Symbol(key)
-        k in OPTIMALITY_KEYS && !(k in seen) || throw(ArgumentError("unknown or repeated criterion $k"))
+        k in allowed && !(k in seen) || throw(ArgumentError("unknown or repeated $table key $k"))
         push!(seen, k)
-        v === false && continue
+        table == :optimality && v === false && continue
         v isa Real && !(v isa Bool) && isfinite(Float64(v)) && v >= 0 ||
-            throw(ArgumentError("expected a finite nonnegative tolerance or false for $k"))
+            throw(ArgumentError("expected a finite nonnegative tolerance for $k"))
         settings[k] = Float64(v)
     end
-    isempty(settings) && throw(ArgumentError("enable at least one optimality test"))
-    return (; (k => settings[k] for k in OPTIMALITY_KEYS if haskey(settings, k))...)
+    table == :optimality && isempty(settings) && throw(ArgumentError("enable at least one optimality test"))
+    return (; (k => settings[k] for k in allowed if haskey(settings, k))...)
 end
 
 function passes_optimality(metrics, settings)
@@ -100,7 +105,7 @@ function optimality_metrics(phases, points, current, jets, sweep)
     # Independent first-order adjoint for the original Lagrangian, Eqs. (59)–(63).
     # 元のラグランジアンの離散随伴で停留性を測る。混合制約の x,w 項も戻す。
     gx, gw = boundary_gradients(phases, points)
-    errors = (max(current.residual_inf, current.violation), 0., 0., 0.)
+    errors = (current.violation, 0., 0., 0.)
     for (i, p) in enumerate(phases)
         z, dual = points[i], sweep.duals[i]
         nx, nw, nu = length(gx[i]), length(z.w), size(z.u, 1)
@@ -120,19 +125,27 @@ function optimality_metrics(phases, points, current, jets, sweep)
             errors = max.(errors, bound_errors(z.w, p.w_lower, p.w_upper, gw[i], dual.w))
         end
     end
-    primal_feasibility, dual_feasibility, stationarity, complementarity = errors
-    return (; expected_reduction = abs(sweep.ER), primal_feasibility, dual_feasibility,
-            stationarity, complementarity, kkt_residual = maximum(errors),
-            minimum_reduced_eigenvalue = sweep.curvature)
+    return kkt_metrics(sweep.ER, current.residual_inf, errors..., sweep.curvature)
+end
+
+# Original Lagrangian in model units. The mean 2-norm f is only a filter/penalty metric.
+# 元のラグランジアンをモデル単位で評価。相平均の f を等式の最大違反に混ぜない。
+function kkt_metrics(ER, equality_feasibility, inequality_feasibility, dual_feasibility,
+                     stationarity, complementarity, curvature)
+    primal_feasibility = max(equality_feasibility, inequality_feasibility)
+    kkt_residual = max(primal_feasibility, dual_feasibility, stationarity, complementarity)
+    return (; expected_reduction = abs(ER), primal_feasibility, dual_feasibility, stationarity,
+            complementarity, kkt_residual, minimum_reduced_eigenvalue = curvature,
+            equality_feasibility, inequality_feasibility)
 end
 
 # Fixed-parameter single-phase HDDP. Estimate μ on active rows using the
 # adjoint at the nominal trajectory, never the shifted trust-region Hessian.
 # 従来の単相版。基準点の随伴と有効行から不等式乗数を最小二乗で復元する。
 function legacy_metrics(prob, traj, diffs, residual, ER, observations)
-    g = stage_constraint_func(prob.model, traj.x_all, traj.u_all, NaN, traj.p)
+    g = observations.g
     v = diffs.dϕ.dx + diffs.dψ.dx' * traj.λ
-    primal_feasibility = max(residual, maximum(g; init = 0.))
+    violation = legacy_violation(prob.model, traj.u_all, g)
     dual_feasibility = stationarity = complementarity = 0.
     for k in prob.n_stage:-1:1
         ind = observations.active[:, k]
@@ -144,7 +157,6 @@ function legacy_metrics(prob, traj, diffs, residual, ER, observations)
         dual_feasibility = max(dual_feasibility, -minimum(μ; init = 0.))
         v = diffs.dl.dx[:, k] + diffs.df.dx[:, :, k]' * v + diffs.dg.dx[ind, :, k]' * μ
     end
-    kkt_residual = max(primal_feasibility, dual_feasibility, stationarity, complementarity)
-    return (; expected_reduction = abs(ER), primal_feasibility, dual_feasibility, stationarity,
-            complementarity, kkt_residual, minimum_reduced_eigenvalue = observations.curvature[])
+    return kkt_metrics(ER, residual, violation, dual_feasibility, stationarity,
+                       complementarity, observations.curvature[])
 end

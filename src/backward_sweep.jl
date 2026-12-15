@@ -104,7 +104,7 @@ function backward_sweep(prob, observations, traj, δx_all, diffs, Δ_trust_regio
     policy.γ_all .= 0.0
 
     # Calculate Constraint
-    g = stage_constraint_func(prob.model, traj.x_all, traj.u_all, NaN, traj.p)
+    g = hasproperty(observations, :g) ? observations.g : stage_residuals(prob.model, traj)
     ψ = phase_constraint_func(prob.model, traj.x_all[:, end], traj.p)
 
     # Set terminal Condition
@@ -140,7 +140,7 @@ function backward_sweep(prob, observations, traj, δx_all, diffs, Δ_trust_regio
         # Compute Trust-region Coefficient
         Quu_reg, trqp_status, step = trustregion_quadprog(Quu, Qu, Δ_trust_region, options.trust_region)
         if trqp_status != :optimal
-            return :backward_failure, expected_reduction, dv, policy, δλ
+            return trqp_status, expected_reduction, dv, policy, δλ
         end
 
         # Compute Inverse
@@ -158,7 +158,7 @@ function backward_sweep(prob, observations, traj, δx_all, diffs, Δ_trust_regio
                                      !options.backward.is_silent_quadprog)
         if qp_status != :Solved
             @warn "OSQP failed at stage $k" qp_status
-            return :backward_failure, expected_reduction, dv, policy, δλ
+            return qp_status, expected_reduction, dv, policy, δλ
         end
         singular = minimum(s2) <= options.trust_region.ϵ_svd
         if singular
@@ -237,7 +237,7 @@ function backward_sweep(prob, observations, traj, δx_all, diffs, Δ_trust_regio
     _, trqp_status, δλ = trustregion_quadprog(-Qλλ, -Qλ,
         Δ_trust_region * options.trust_region.scaling_for_λ, options.trust_region)
     if trqp_status != :optimal
-        return :backward_failure, expected_reduction, dv, policy, zeros(prob.n_λ)
+        return trqp_status, expected_reduction, dv, policy, zeros(prob.n_λ)
     end
     expected_reduction[:, end] = [Qλ' * δλ; 0.5 * δλ' * Qλλ * δλ]
     return :backward_success, expected_reduction, dv, policy, δλ

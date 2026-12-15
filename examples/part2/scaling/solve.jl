@@ -8,12 +8,13 @@ const EXPLORE = (; expected_reduction = 1e-10, primal_feasibility = 1e-8, kkt_re
 # 返却点の未評価の指標は NaN とし、前の反復の指標を流用しない。
 function summary_row(status, trace, z)
     @test z.method == :recursive_hddp
-    if status == :solved
+    if z.termination_reason == :criteria_met
         @test !isnothing(z.optimality)
         @test all(getproperty(z.optimality, k) <= v for (k, v) in pairs(z.criteria))
     end
     metric(k) = isnothing(z.optimality) ? NaN : getproperty(z.optimality, k)
-    return (; status, checks = length(trace), accepted = count(r -> r.accepted, trace),
+    return (; status, z.termination_reason, z.failure_reason, z.quality, z.second_order,
+            checks = length(trace), accepted = count(r -> r.accepted, trace),
         f = z.f, violation = z.violation, cost = z.cost, dual = z.dual, sigma_out = z.σ,
         expected = metric(:expected_reduction), primal = metric(:primal_feasibility),
         stationarity = metric(:stationarity), dual_feasibility = metric(:dual_feasibility),

@@ -56,10 +56,14 @@ function recursive_metrics(phases, points)
     M = length(points)
     for (i, p) in enumerate(phases)
         z = points[i]
+        violation = max(violation, box_violation(z.u, p.u_lower, p.u_upper),
+                        box_violation(z.w, p.w_lower, p.w_upper))
         for k in phase_order(p)
             args = (z.x[:, inlet(p, k)], z.u[:, k], z.w, k)
             cost += p.stage_cost(args...)
-            violation = max(violation, maximum(p.inequalities(args...); init = 0.))
+            g = p.inequalities(args...)
+            all(isfinite, g) || throw(DomainError(k, "nonfinite stage constraint"))
+            violation = max(violation, maximum(g; init = 0.))
         end
         j = mod1(i + 1, M)
         args = (phase_end(p, z), z.w, phase_start(phases[j], points[j]), points[j].w)
@@ -120,7 +124,9 @@ Solve a single- or multi-phase problem by Eqs. (13)–(58). Returns
 (status, trace, result). Each trace row describes the reference BEFORE the
 trial. result.phases contains chronological x, u and local w, λ. A recorded
 policy is evaluated at its own reference, including on an iteration limit.
-Use optimality = path or a named tuple to replace the compatibility stopping rule.
+Use optimality = path or a named tuple to select stop tests. The independent
+quality table controls classification of the returned point. Inspect
+result.termination_reason, result.quality and result.optimality separately.
 The paper closure lags boundary feedback. Set cyclic_boundary = :coupled to
 carry first-phase parameters. Optional variants use scaling = :hessian or
 :affine or safeguards = true. Select acceptance_rule = :symmetric (default),
@@ -131,7 +137,7 @@ function solve(prob::RecursiveHDDP; σ = 1., kσ = 1.1, trust_region = (;), acce
                Δ_ini = nothing, Δ_min = nothing, Δ_max = nothing, ϵ1 = nothing, ϵ2 = nothing,
                κ = nothing, cutoff = nothing, active_tol = 1e-12,
                tol_optimal = 1e-10, tol_feasible = 1e-9, tol_stationarity = sqrt(tol_optimal),
-               cyclic_boundary = :paper, optimality = nothing, scaling = :fixed,
+               cyclic_boundary = :paper, optimality = nothing, quality = (;), scaling = :fixed,
                safeguards::Bool = false, η1 = 10., η2 = 1000., use_filter = nothing,
                max_minor_iter::Integer = 500, record_policy::Bool = true, policy_file = nothing)
     check_policy_destination(record_policy, policy_file)
@@ -159,40 +165,59 @@ function solve(prob::RecursiveHDDP; σ = 1., kσ = 1.1, trust_region = (;), acce
         throw(ArgumentError("invalid recursive HDDP options"))
     options = (; acceptance_rule, Δ_min, Δ_max, ϵ1, ϵ2, κ, cutoff, active_tol, scaling, safeguards, η1, η2, κ_easy = 1e-10,
                max_iter = 150, λ_max = 1e25)
+    limits = quality_settings(quality, tol_feasible, tol_stationarity, cutoff)
+    trace = NamedTuple[]
     phases = prob.phases
-    points = recursive_rollout(phases)
-    current = recursive_metrics(phases, points)
+    points = PhasePoint[]
+    current = try
+        points = recursive_rollout(phases)
+        recursive_metrics(phases, points)
+    catch err
+        detail = numerical_reason(err)
+        report = termination_report(:numerical_failure, detail, criteria, limits, NaN, NaN, nothing, false)
+        return report.status, trace, (; phases = points, cost = NaN, dual = NaN, residual = Float64[],
+            residual_inf = NaN, h = NaN, f = NaN, violation = NaN, σ, policy = nothing,
+            method = :recursive_hddp, cyclic_boundary, acceptance_rule, report...)
+    end
     entries = acceptance_rule == :symmetric_filter ? [(current.h, current.f)] : nothing
     Δ = float(Δ_ini)
-    trace = NamedTuple[]
-    status = :max_minor_iter
-    policy = jets = nothing
-    for iteration in 1:max_minor_iter
-        if isnothing(jets)
-            jets = expand_trajectory(phases, points, σ, cyclic_boundary)
-        end
-        sweep = try
-            recursive_sweep(phases, points, jets, Δ, options, previous, changes)
+    reason, detail = :max_iterations, :none
+    policy = jets = metrics = nothing
+    applicable = false
+    # After a last accepted step, measure the returned point once without a trial.
+    # 最終採択後は評価のみ。反復数・制御則・半径・ペナルティを変えない。
+    for completed in 0:max_minor_iter
+        audit_only = completed == max_minor_iter
+        iteration = completed + 1
+        audit_only && (isempty(trace) || !last(trace).accepted) && break
+        local sweep
+        try
+            isnothing(jets) && (jets = expand_trajectory(phases, points, σ, cyclic_boundary))
+            sweep = recursive_sweep(phases, points, jets, Δ, options, previous, changes)
+            metrics = optimality_metrics(phases, points, current, jets, sweep)
+            finite_metrics(metrics) || throw(SweepFailure(:nonfinite_metrics))
         catch err
-            err isa SweepFailure || rethrow()
-            status = err.reason
+            detail = numerical_reason(err)
+            audit_only || (reason = :numerical_failure)
+            metrics = nothing
             break
         end
-        # Sign-cancelling ER or tiny trust radii alone must never certify a solution.
-        # ER の相殺や半径縮小だけで収束としない。停留性、実行可能性、曲率を独立に確認。
-        metrics = optimality_metrics(phases, points, current, jets, sweep)
-        is_converged = isnothing(criteria) ?
-            abs(sweep.ER) < tol_optimal && current.f < tol_feasible &&
-            current.violation < tol_feasible && sweep.curvature > cutoff &&
-            sweep.stationarity < tol_stationarity : passes_optimality(metrics, criteria)
+        applicable = first_order(metrics, limits) && local_curvature_applicable(jets, limits)
+        audit_only && break
+        # Keep the additional paper sweep guards in the default test.
+        # 既定判定では原論文の局所曲率と後退計算の停留性も検査する。
+        stop = stop_test(metrics, criteria, limits, tol_optimal) &&
+            (!isnothing(criteria) || (sweep.curvature > limits.minimum_reduced_eigenvalue &&
+                                      sweep.stationarity <= limits.stationarity))
         row = (; iteration, acceptance_rule, current.cost, current.h, current.f, current.residual_inf, current.violation, Δ, σ, sweep.ER,
                sweep.curvature, sweep_stationarity = sweep.stationarity, metrics...,
                lagged = !isnothing(previous))
-        if is_converged
-            status = :solved
-            record_policy && (policy = RecursivePolicy(sweep.laws, iteration, :converged, cyclic_boundary))
+        if stop
+            reason = :criteria_met
+            outcome = first_order(metrics, limits) ? :converged : :criteria_met
+            record_policy && (policy = RecursivePolicy(sweep.laws, iteration, outcome, cyclic_boundary))
             push!(trace, (; row..., actual = NaN, ρ = NaN, cancelled = false, accepted = false,
-                            decision = :converged, Δ_next = Δ, trial_h = NaN, trial_f = NaN, state_step = 0.))
+                            decision = outcome, Δ_next = Δ, trial_h = NaN, trial_f = NaN, state_step = 0.))
             break
         end
         step = recursive_trial(phases, sweep.laws, current, σ, sweep.ER, cyclic_boundary)
@@ -212,16 +237,14 @@ function solve(prob::RecursiveHDDP; σ = 1., kσ = 1.1, trust_region = (;), acce
             points, current = step.points, step.trial
             jets = nothing
         elseif Δ <= Δ_min
-            status = :trust_region_failed
+            reason, detail = :trust_region_failed, decision
             break
         end
         Δ = Δ_new
     end
     !isnothing(policy_file) && !isnothing(policy) && save_policy_to_toml(policy, policy_file)
-    # Never label an unchecked trial with the preceding nominal metrics.
-    # 未検査の最終採択点に更新前の残差を付けない。
-    measured = isempty(trace) || last(trace).accepted ? nothing :
-        NamedTuple{OPTIMALITY_KEYS}(last(trace))
-    return status, trace, (; phases = points, current..., σ, policy, method = :recursive_hddp,
-                            cyclic_boundary, acceptance_rule, criteria, optimality = measured)
+    report = termination_report(reason, detail, criteria, limits, current.residual_inf,
+                                current.violation, metrics, applicable)
+    return report.status, trace, (; phases = points, current..., σ, policy, method = :recursive_hddp,
+                                  cyclic_boundary, acceptance_rule, report...)
 end

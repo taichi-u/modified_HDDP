@@ -47,22 +47,22 @@ function rev_study(dir)
     mkpath(dir)
     open(file, "w") do io
         status, z = rev_trial(io, :start, .01, .03, ROUGH, 500)
-        @test status == :solved
+        @test z.termination_reason == :criteria_met
         for ε in (.007, 1e-4, 1e-5, 1e-6, 1e-8, 1e-10)
             status, z = rev_trial(io, :reduce, ε, .01, REV_LOOSE, 180, z)
-            status == :solved || error("case 1 stopped at ε=$ε ($status)")
+            z.termination_reason == :criteria_met || error("case 1 stopped at ε=$ε ($status)")
         end
         status, trial = rev_trial(io, :zero, 0., .001, REV_LOOSE, 150, z)
-        @test status == :solved
+        @test trial.termination_reason == :criteria_met
         @test trial.f < 1.5e-4
         check_policy(dir, "rev1-zero", trial)
         rev_trial(io, :zero_strict, 0., .001, REV_REFINE, 500, z)
         status, fine = rev_trial(io, :refine, 1e-10, .01, REV_REFINE, 1600, z)
         @test fine.f < trial.f
-        status == :solved && check_policy(dir, "rev1-refine", fine)
+        fine.termination_reason == :criteria_met && check_policy(dir, "rev1-refine", fine)
         for (label, criteria) in ((:recheck, REV_LOOSE), (:recheck_strict, REV_REFINE))
             status, finish = rev_trial(io, label, 0., .0003, criteria, 400, fine)
-            status == :solved && check_policy(dir, "rev1-$label", finish)
+            finish.termination_reason == :criteria_met && check_policy(dir, "rev1-$label", finish)
         end
     end
 end

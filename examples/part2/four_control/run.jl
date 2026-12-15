@@ -15,7 +15,7 @@ function controls_only(io, i)
     old = only(load_policy_from_toml(path).phases).ref
     u = reduce(hcat, ([q[1]; heading(q)] for q in eachcol(old.u)))
     status, z = four_trial(io, i, :previous, :cartesian; u, λ = old.λ)
-    @test status == :solved
+    @test is_converged(status)
     @test only(z.phases).u == u
     @test only(z.phases).x ≈ old.x atol = 1e-11
     return old.x[4, end] * M
@@ -44,7 +44,7 @@ function verify_solution(dir, io, i, z, old_mass)
     # 実際に最適化した解を方向3成分に戻し、同じ点のKKT条件を別座標で再評価。
     u = cartesian_controls(arc.u)
     status, raw = four_trial(io, i, :recheck, :cartesian; u, λ = arc.λ, cap = 1, record = true)
-    @test status == :solved
+    @test is_converged(status)
     @test only(raw.phases).u == u
     @test only(raw.phases).x ≈ arc.x atol = 1e-11
     check_policy(dir, "$tag-cartesian", raw)
@@ -65,8 +65,8 @@ function four_study(dir)
             for i in 1:4
                 @testset "Case $i, four controls from a spiral seed" begin
                     status, z = four_path(io, i)
-                    @test status == :solved
-                    status == :solved || error("final stage failed, case $i")
+                    @test is_converged(status)
+                    is_converged(status) || error("final stage failed, case $i")
                     old_mass = controls_only(io, i)
                     solution = verify_solution(dir, io, i, z, old_mass)
                     write_row(output, solution)

@@ -28,7 +28,7 @@
     end
 
     st, trace, z = solve(prob; c.options...)
-    @test st == :solved
+    @test is_converged(st)
     @test last(trace, :phase_constraint)[2] < c.options.tol_feasible
     @test last(trace, :phase_constraint)[2] < first(trace, :phase_constraint)[2]
     @test count(values(trace, :update)) > 0
@@ -56,7 +56,7 @@
         @test shared["phase"][1]["control_fwd"] ≈ vec(permutedims(z.u_all .* 100))
         result = TOML.parsefile(files.supplement)
         d = result["diagnostics"]
-        @test d["status"] == "solved"
+        @test d["status"] == string(st) && d["quality"] == string(z.quality)
         @test d["residual_inf_scaled"] == last(trace, :phase_constraint)[2]
         @test d["cost"] == last(trace, :cost)[2]
         @test d["accepted_updates"] == count(values(trace, :update))
@@ -110,7 +110,7 @@
                 @test copydata["phase"][2]["control_fwd"] isa Vector{Float64}
                 @test load_msjl_case(paths[1], f.guess, f.supplement).problem.u_all_guess ≈ v.problem.u_all_guess
                 @test isempty(TOML.parsefile(f.supplement)["history"])
-                @test TOML.parsefile(f.supplement)["diagnostics"]["status"] == "max_minor_iter"
+                @test TOML.parsefile(f.supplement)["diagnostics"]["status"] == "max_iterations"
             end
         end
 

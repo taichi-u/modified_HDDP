@@ -65,7 +65,7 @@
             F = .1 .* controls[1:1,:] .* controls[2:4,:]
             p = problem(m,x,form==native ? controls : F)
             st,t,z = solve(p; max_minor_iter=0, is_silent=true)
-            @test st == :max_minor_iter
+            @test st == :max_iterations
             @test isempty(keys(t))
             @test z.u_all == p.u_all_guess
             history = thrust_history(m,z)
@@ -232,7 +232,7 @@
         @test_throws ArgumentError solve(p;is_silent=true,trust_region=(Δ_ini=0.,))
         @test_throws ArgumentError solve(p;is_silent=true,trust_region=(Δ_ini=-1.,))
         st,t,z = solve(p;is_silent=true,max_minor_iter=1)
-        @test st == :max_minor_iter
+        @test st == :max_iterations
         @test length(t[:update]) == 1
         @test last(t,:phase_constraint)[2] > 1e-10
     end

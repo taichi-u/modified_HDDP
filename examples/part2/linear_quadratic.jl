@@ -28,5 +28,5 @@ if abspath(PROGRAM_FILE) == @__FILE__
     st, history, solution = solve(paper_lq(); Δ_ini = 1e4, σ = 0.001,
         optimality = joinpath(@__DIR__, "optimality.toml"))
     @show st count(row -> row.accepted, history) solution.cost solution.optimality
-    @assert st == :solved && abs(solution.cost - exact_lq().cost) < 1e-11
+    @assert st == :optimal && abs(solution.cost - exact_lq().cost) < 1e-11
 end

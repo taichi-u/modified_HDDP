@@ -37,6 +37,8 @@ Struct defines the variables on trajectory.
 - `λ`: Lagrange multiplier
 - `p`: Static parameters
 - `policy`: Final policy snapshot, or nothing when unavailable or disabled
+- `termination_reason`, `failure_reason`: why the run stopped and optional failure detail
+- `quality`, `second_order`, `optimality`: independent checks on the returned point
 """
 mutable struct Trajectory
     # Model units / モデル単位。N intervals / N 区間、N + 1 nodes / N + 1 節点
@@ -46,11 +48,20 @@ mutable struct Trajectory
     λ::Array{Float64, 1}
     p::Array{Float64, 1}
     policy::Union{Nothing, PolicySnapshot}
+    status::Symbol
+    termination_reason::Symbol
+    failure_reason::Symbol
+    quality::Symbol
+    second_order::Symbol
+    criteria::Union{Nothing, NamedTuple}
+    quality_tolerances::Union{Nothing, NamedTuple}
+    optimality::Union{Nothing, NamedTuple}
     """
     Constructor of Trajectory.
     """
     function Trajectory(x_all, u_all, λ, p)
-        new(x_all, u_all, λ, p, nothing)
+        new(x_all, u_all, λ, p, nothing, :not_run, :not_run, :none, :unknown, :not_checked,
+            nothing, nothing, nothing)
     end
 end
 

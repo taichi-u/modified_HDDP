@@ -61,7 +61,7 @@ function msjl_trial(dm_eps, native, relaxed; radius = nothing, band = .5, seed =
     @test x[7] * p.msf >= mf - 1e-9
     @test p.dm_eps == (native ? 0. : dm_eps)
     @test norm(r, Inf) ≈ last(t, :phase_constraint)[2] atol = 1e-14
-    if st == :solved
+    if is_converged(st)
         @test norm(r, Inf) < opts.tol_feasible
         @test abs(last(t, :dj_exp)[2]) < get(opts, :tol_optimal, 1e-10)
     end
@@ -69,7 +69,8 @@ function msjl_trial(dm_eps, native, relaxed; radius = nothing, band = .5, seed =
             radius = get(get(opts, :trust_region, (;)), :Δ_ini, .1),
             band = get(get(opts, :trust_region, (;)), :ϵ2, .1),
             tol_optimal = get(opts, :tol_optimal, 1e-10), tol_feasible = opts.tol_feasible,
-            status = st, checks = length(values(t, :update)), accepted = count(values(t, :update)),
+            status = st, z.termination_reason, z.failure_reason, z.quality, z.second_order,
+            checks = length(values(t, :update)), accepted = count(values(t, :update)),
             model_inf = norm(r, Inf), replay_inf = norm(r0, Inf), model_kg = mf,
             replay_kg = x[7] * p.msf, excess_g = (x[7] * p.msf - mf) * 1000,
             replay_position_m = 1000 * norm(r0[1:3]) * p.lsf,
@@ -93,7 +94,7 @@ function recheck_msjl(dir)
     open(file, "w") do io
         for (tag, ε, native) in (("msjl3", 1e-6, false), ("msjl4", 0., true))
             start, row = msjl_trial(ε, native, true; radius = .4, band = .5)
-            @test row.status == :solved
+            @test is_converged(row.status)
             save_msjl_trial(dir, tag * "-relaxed", start)
             # Compare warm and cold starts at identical final tolerances.
             # 仕上げ時の許容値を揃え、緩和解と元の初期推定からの計算を比べる。
@@ -106,7 +107,7 @@ function recheck_msjl(dir)
                     seed = stage in (:original, :wide_restart) ? start : nothing
                     radius = stage in (:wide_restart, :wide_cold) ? .4 : nothing
                     result, current = msjl_trial(native ? 0. : 1e-7, native, false; seed, radius)
-                    if current.status == :solved
+                    if is_converged(current.status)
                         save_msjl_trial(dir, "$tag-$stage", result)
                     end
                 end

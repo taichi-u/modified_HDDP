@@ -18,7 +18,7 @@ using ForwardDiff
         prob = HDDP(model, iniguess)
         hddp_status, trace, results = solve(prob; config...)
 
-        @test hddp_status == :solved
+        @test hddp_status == :optimal
         @test (length(trace[:cost]) - 1) == 1 # LQR must be solved by 1 iteration
         @test last(trace, :cost)[2] ≈ 14.393071762466771 atol = 1.0e-12
     end
@@ -29,7 +29,7 @@ using ForwardDiff
         prob = HDDP(model, iniguess)
         hddp_status, trace, results = solve(prob, max_minor_iter=1000, trust_region=(; Δ_ini=1.0e+5), forward=(; is_saturated=false))
 
-        @test hddp_status == :solved
+        @test hddp_status == :optimal
         # For the symmetric 39-stage problem, KKT gives u_k = clamp(c*(20-k), -T, T).
         # The first and last eight controls saturate. The terminal position fixes c.
         T = model.params.max_thrust
@@ -82,7 +82,7 @@ end
         hddp_status, trace, results = solve(prob; config...)
         iniguess_reopt = generate_trjdata(results, title="Reoptimization", comment="N/A")
 
-        @test hddp_status == :solved
+        @test hddp_status == :optimal
         # @test (length(trace[:cost]) - 1) == 229
         @test last(trace, :cost)[2] ≈ 17.714080848623343 atol = 1.0e-10
         @test last(trace, :phase_constraint)[2] ≈ 0.0 atol = 1.0e-10
@@ -91,7 +91,7 @@ end
         prob_reopt = HDDP(model, iniguess_reopt)
         hddp_status, trace, results = solve(prob_reopt)
 
-        @test hddp_status == :solved
+        @test hddp_status == :optimal
         @test (length(trace[:cost]) - 1) == 0
         @test last(trace, :cost)[2] ≈ 17.714080848623343 atol = 1.0e-10
         @test last(trace, :phase_constraint)[2] ≈ 0.0 atol = 1.0e-10
@@ -364,5 +364,6 @@ include("smooth_controls.jl")
 include("guards.jl")
 include("recursive.jl")
 include("paper_audit.jl")
+include("termination.jl")
 include("acceptance.jl")
 include("paper_orbits.jl")

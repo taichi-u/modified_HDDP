@@ -45,8 +45,8 @@ function study(dir)
                     @testset "Case $i, HDDP and Cartesian replay" begin
                         seed_terms(terms, i)
                         status, z = run_path(path, i)
-                        @test status == :solved
-                        status == :solved || error("final stage failed, case $i")
+                        @test is_converged(status)
+                        is_converged(status) || error("final stage failed, case $i")
                         tag = "case$i"
                         arc = only(z.phases)
                         score = log_terms(terms, i, :final, local_state(arc.x[:, end]), arc.λ, z.σ, false)

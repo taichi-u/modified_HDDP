@@ -11,7 +11,7 @@ function check_static_laws()
     prob = RecursiveHDDP(first, second)
     status, t, z = solve(prob; σ = 1., Δ_ini = 100., max_minor_iter = 1)
     @test !isdefined(H, :Comparison)
-    @test status == :max_minor_iter && only(t).accepted
+    @test status == :max_iterations && only(t).accepted
     law = z.policy.phases[2]
     @test all(iszero, (only(law.ref.w), only(law.ref.λ), only(law.ref.u)))
     ulaw = [only(law.α), only(law.β), law.C[1, 1, 1], only(law.γ)]
@@ -31,7 +31,7 @@ function check_static_laws()
     @test z.f < 1e-13
     @test only(t).ρ ≈ 1. atol = 1e-13
     st, trace, res = solve(prob; σ = 1., Δ_ini = 100.)
-    @test st == :solved && length(trace) == 2
+    @test st == :optimal && length(trace) == 2
     @test res.cost ≈ 17 / 88 atol = 1e-13
 end
 

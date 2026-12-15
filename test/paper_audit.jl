@@ -10,7 +10,7 @@ include("phase_laws.jl")
 @testset "Part 2 §4, one update and all ten gains" begin
     prob, exact = paper_lq(), exact_lq()
     st, trace, z = solve(prob; σ = .001, Δ_ini = 1e4, optimality = settings)
-    @test st == :solved && length(trace) == 2 && count(r -> r.accepted, trace) == 1
+    @test st == :optimal && length(trace) == 2 && count(r -> r.accepted, trace) == 1
     @test first(trace).ρ ≈ 1 atol = 1e-12
     @test z.cost ≈ exact.cost atol = 1e-11
     @test z.f < 1e-11
@@ -26,7 +26,8 @@ include("phase_laws.jl")
     mktempdir() do d
         file = joinpath(d, "policy.toml")
         _, _, trial = solve(prob; σ = .001, Δ_ini = 1e4, max_minor_iter = 1, policy_file = file)
-        @test isnothing(trial.optimality)
+        @test trial.termination_reason == :max_iterations && trial.quality == :optimal
+        @test trial.optimality == z.optimality
         stored = load_policy_from_toml(file)
         @test stored.cyclic_boundary == :paper
         @test stored.outcome == :accepted && stored.iteration == 1
@@ -56,7 +57,7 @@ include("phase_laws.jl")
     @test isempty(fixed.static.A) && fixed.multiplier.A == fixed.Δλ
 end
 
-@testset "Seven selectable tests and signed residuals" begin
+@testset "Selectable tests and signed residuals" begin
     for wrong in ((;), (; stationarity = true), (; abc = .1), (; expected_reduction = -1.),
                   (; dual_feasibility = false), (; kkt_residual = NaN), (; complementarity = Inf),
                   (; minimum_reduced_eigenvalue = -1.), (; primal_feasibility = "1e-6"))
@@ -67,7 +68,7 @@ end
     @test_throws ArgumentError solve(paper_lq(); optimality = (; typo = 1e-8))
     @test_throws ArgumentError solve(paper_lq(); optimality = joinpath(root, "Project.toml"))
     settings7 = optimality_settings(settings)
-    @test keys(settings7) == H.OPTIMALITY_KEYS
+    @test keys(settings7) == H.OPTIMALITY_KEYS[1:7]
     for key in H.OPTIMALITY_KEYS
         criterion = optimality_settings(Dict(string(key) => .2))
         @test H.passes_optimality((; key => .25), criterion) == (key == :minimum_reduced_eigenvalue)
@@ -76,8 +77,12 @@ end
     end
     # Solve with only an explicit test. Failure of other tests is still observable.
     st, t, z = solve(paper_lq(); optimality = (; dual_feasibility = 0.))
-    @test st == :solved && length(t) == 1 && z.optimality.primal_feasibility > 1.
-    @test first(solve(paper_lq(); optimality = settings7, max_minor_iter = 1)) != :solved
+    @test st == z.termination_reason == :criteria_met && !is_converged(st)
+    @test z.quality == :infeasible && z.second_order == :not_checked
+    @test length(t) == 1 && z.optimality.primal_feasibility == z.optimality.equality_feasibility == 6.
+    @test z.optimality.inequality_feasibility == z.optimality.dual_feasibility == 0.
+    @test only(t).decision == z.policy.outcome == :criteria_met
+    @test first(solve(paper_lq(); optimality = settings7, max_minor_iter = 1)) == :max_iterations
     # g = x+w+u-2, c = (u-3)² + 2w². Check adjoint, sign and product separately.
     p = HDDPPhase([.5;;]; w = [.25], initial = identity, dynamics = (x,u,w,k) -> x,
         stage_cost = (x,u,w,k) -> (u[1] - 3)^2 + 2w[1]^2,
@@ -125,7 +130,7 @@ end
     for mode in (:fixed, :hessian, :affine)
         st, t, z = solve(paper_lq(); scaling = mode, safeguards = true, use_filter = true,
                          Δ_ini = 1e4, σ = .001, optimality = settings)
-        @test st == :solved && z.cost ≈ exact_lq().cost
+        @test st == :optimal && z.cost ≈ exact_lq().cost
         @test isfinite(first(z.policy.phases).max_step)
         @test first(t).h ≈ first(t).cost / 2
     end
@@ -175,7 +180,11 @@ end
             case = load_msjl_case(config, joinpath(dir, "iniguess001.toml"), file)
             @test case.options.optimality == optimality_settings(settings)
             st, t, z = solve(case.problem; case.options...)
-            @test st == :solved
+            # A shared stop table can be looser than a particular model's quality limits.
+            # 同じ停止表でも個別の品質閾値が厳しい例がある。
+            @test z.termination_reason == :criteria_met
+            @test is_converged(st) == H.first_order(z.optimality, z.quality_tolerances)
+            @test st == (isempty(suffix) ? :first_order_converged : :criteria_met)
             @test last(t, :kkt_residual)[2] <= 1e-9
             files = save_msjl_result(case, st, t, z, joinpath(tmp, "case" * suffix))
             doc = TOML.parsefile(files.supplement)

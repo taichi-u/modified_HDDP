@@ -68,7 +68,7 @@ function validate_policy(s::PolicySnapshot)
     end
     s.iteration > 0 && s.direction in (:forward, :backward) &&
         (s.coordinates == :native || (s.coordinates == :cone && nu == 4)) &&
-        ((s.method == :hddp && s.outcome in (:accepted, :converged) &&
+        ((s.method == :hddp && s.outcome in (:accepted, :converged, :criteria_met) &&
           s.coordinates == :native && s.regularization == 0 && s.direction == :forward) ||
          (s.method == :linearized && s.outcome in (:fixed, :postsolve) &&
           0 < s.regularization < Inf)) && s.max_step >= 0 ||

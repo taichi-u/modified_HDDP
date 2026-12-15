@@ -49,7 +49,7 @@ function compare_stage(io, i, label; frame = :elements, residual = :split, seed 
     @test z.cost ≈ cost_weight * (1 - x[7])
     physical = hypot(da / R_TARGET, sqrt(e²))
     @test residual != :split || isapprox(physical, norm(z.residual ./ [wa, we, we]), atol = 1e-10)
-    common = status == :solved && physical <= 2e-8 &&
+    common = is_converged(status) && physical <= 2e-8 &&
         max(report.stationarity, report.dual_feasibility, report.complementarity) / cost_weight <= 1e-7
     write_row(io, (; case_id = i, label, frame, residual, seed, wa, we, cost_weight, sigma = σ,
         us, angle, ls, mass_kg = x[7] * M, da_km = da * L, eccentricity = sqrt(e²),

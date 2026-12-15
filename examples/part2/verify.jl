@@ -7,7 +7,9 @@ include("cycle.jl")
 include("gtoc4.jl")
 
 function report(st, t, z)
-    out = Dict{String,Any}("status" => string(st), "iterations" => length(t),
+    out = Dict{String,Any}("status" => string(st),
+        "termination_reason" => string(z.termination_reason), "failure_reason" => string(z.failure_reason),
+        "quality" => string(z.quality), "second_order" => string(z.second_order), "iterations" => length(t),
         "accepted" => count(r -> r.accepted, t), "cost" => z.cost, "f" => z.f,
         "residual" => z.residual, "lambda" => [p.λ for p in z.phases],
         "w" => [p.w for p in z.phases], "cyclic_boundary" => string(z.cyclic_boundary))
@@ -24,7 +26,7 @@ function check_lq(out)
                      optimality = joinpath(@__DIR__, "optimality.toml"))
     u = hcat(z.phases[1].u, z.phases[2].u)
     x = hcat(z.phases[1].x, z.phases[2].x[:, 2:end])
-    @test st == :solved && count(r -> r.accepted, t) == 1
+    @test st == :optimal && count(r -> r.accepted, t) == 1
     @test z.cost ≈ exact.cost atol = 1e-11
     @test replay_policy(p, load_policy_from_toml(file)).f < 1e-10
     open(joinpath(out, "lq.csv"), "w") do io
@@ -45,8 +47,9 @@ function check_cycle(out, mode)
     p = cycle_case()
     file = joinpath(out, "cycle-$(mode).toml")
     st, t, z = solve(p; cyclic_boundary = mode, Δ_ini = 100., policy_file = file,
-                     optimality = (; kkt_residual = 1e-8, minimum_reduced_eigenvalue = 0.))
-    @test st == :solved && abs(z.cost - 8.) < 2e-8
+                     optimality = (; kkt_residual = 1e-8, equality_feasibility = 1e-9,
+                                    minimum_reduced_eigenvalue = 0.))
+    @test is_converged(st) && abs(z.cost - 8.) < 2e-8
     @test vcat(z.phases[1].w, z.phases[2].w) ≈ [-1,1] / 14 atol = 1e-8
     @test !first(t).lagged && t[2].lagged == (mode == :paper)
     @test load_policy_from_toml(file).static.D == z.policy.static.D
@@ -71,7 +74,7 @@ function check_mars(out)
                        kkt_residual = 1e-9, minimum_reduced_eigenvalue = 1e-11),
         cutoff = 1e-11, policy_file = file)
     arc, p = only(z.phases), only(prob.phases)
-    @test st == :solved && z.f < 2e-10
+    @test is_converged(st) && z.f < 2e-10
     @test replay_policy(prob, load_policy_from_toml(file)).f < 1e-8
     @test all(diff(arc.x[7, :]) .<= 0)
     @test count(==(0.), p.u_upper[1,:]) == 18
