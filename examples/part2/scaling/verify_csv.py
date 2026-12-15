@@ -49,9 +49,9 @@ def read_csv(path):
         return list(csv.DictReader(stream))
 
 
-def verify(directory):
+def verify(directory, expected_cases=(1, 2, 3, 4)):
     results = read_csv(directory / "solutions.csv")
-    assert [row["case_id"] for row in results] == ["1", "2", "3", "4"]
+    assert tuple(int(row["case_id"]) for row in results) == expected_cases
     for row in results:
         i, n, days = int(row["case_id"]), int(row["intervals"]), float(row["days"])
         r, v = [-140699693., -51614428., 980.], [9.774596, -28.07828, 4.337725e-4]

@@ -209,6 +209,11 @@ function load_msjl_case(config_file, guess_file, supplement_file)
         "lagrange_multiplier" => msjl_vector(get(extra, "lagrange_multiplier", zeros(6)), 6, "lagrange_multiplier"),
         "static_param" => msjl_vector(p, length(p), "static_param"))])
     options = msjl_options(get(extra, "solver", Dict()))
+    trust = trust_table(extra)
+    if !isnothing(trust)
+        trust isa AbstractDict || throw(ArgumentError("expected [trust_region]"))
+        options = merge(options, (; trust_region = trust_region_settings(trust)))
+    end
     if haskey(extra, "optimality")
         table = extra["optimality"]
         table isa AbstractDict || throw(ArgumentError("expected [optimality]"))
@@ -324,6 +329,9 @@ function msjl_diagnostics(c, status, trace, traj, history = thrust_history(c.pro
         "residual_rv" => r .* c.scale[1:6],
         "max_thrust_N" => maximum(magnitudes),
         "accepted_updates" => haskey(trace, :update) ? count(values(trace, :update)) : 0)
+    if haskey(trace, :acceptance_rule)
+        out["diagnostics"]["acceptance_rule"] = last(trace, :acceptance_rule)[2]
+    end
     if haskey(trace, :stationarity)
         out["diagnostics"]["recursion"] = haskey(trace, :sweep_stationarity) ? "part1" : "legacy"
         out["diagnostics"]["last_stationarity"] = last(trace, :stationarity)[2]

@@ -23,6 +23,15 @@ The Julia package name remains `HybridDifferentialDynamicProgramming`.
  · [Marp PDF](docs/review/2026-12-15-four-control/four.pdf)
  · [各区間の噴射と切替条件](docs/review/2026-12-15-four-control/assets/switching.svg)
 
+[信頼領域の採択3規則と多周回48試行](docs/review/2026-12-15-acceptance/README.md)
+ · [Marp PDF](docs/review/2026-12-15-acceptance/acceptance.pdf)
+ · [TOML 設定例](examples/part2/acceptance/trust-region.toml)
+
+Both `HDDP` and `RecursiveHDDP` now default to `acceptance_rule = :symmetric`.
+Use `:one_sided` for the former legacy acceptance rule or `:symmetric_filter`
+for the Part 2 filter. The existing four-input MSJL adapter retains its
+outer tolerance of 0.5 unless overridden.
+
 ## Run the package
 
 The recursive solver builds on [PR #3](https://github.com/taichi-u/modified_HDDP/pull/3).

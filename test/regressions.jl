@@ -192,7 +192,7 @@ using LinearAlgebra
     end
 
     @testset "Rejection preserves the reference and reports no step" begin
-        st, t, z = solve(prob; max_minor_iter=1, trust_region=(; ϵ2=-100.), is_silent=true)
+        st, t, z = solve(prob; max_minor_iter=1, forward=(; safe_guard_param = .01), is_silent=true)
         @test st == :max_minor_iter
         @test !last(t, :update)[2] && !haskey(t, :state_step)
         @test iszero(z.u_all)

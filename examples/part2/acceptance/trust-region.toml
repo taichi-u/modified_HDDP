@@ -1,0 +1,7 @@
+# Part 1, Eq. (56). Try "symmetric_filter" or "one_sided" with the same thresholds.
+# 式 (56) の両側判定。規則だけを変更して比較できる。
+[trust_region]
+acceptance_rule = "symmetric"
+epsilon_1 = 0.01
+epsilon_2 = 0.1
+kappa = 0.25

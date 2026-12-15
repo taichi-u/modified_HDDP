@@ -38,7 +38,10 @@ for (const s of read(source, 'solutions')) {
   if (rows.length !== s.intervals || rows.at(-1).end_day !== s.days) throw Error('wrong duration');
   const ticks = [0,1,2,3,4,5].map(k => k*stepDays[i-1]).concat(s.days);
   const fx = scale(0,s.days,172,1058);
-  const bound = Math.round(1000*s.Tmax_N), zMax = zLimits[i-1];
+  // Keep the reference range unless the new solution needs a wider axis.
+  const zPeak = rows.reduce((peak, r) => Math.max(peak, Math.abs(r.Fz_N)*1e6), 0);
+  const zMax = zPeak <= zLimits[i-1] ? zLimits[i-1] : Math.ceil(zPeak*2)/2;
+  const bound = Math.round(1000*s.Tmax_N);
   const panels = [
     {keys:['magnitude_N'],name:'|F|, mN',top:bound,low:0,lo:104,hi:24,factor:1000,colors:[dark]},
     {keys:['Fx_N','Fy_N'],name:'Fx, Fy, mN',top:bound,low:-bound,lo:245,hi:128,factor:1000,colors:[blue,orange]},

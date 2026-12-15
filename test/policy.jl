@@ -46,7 +46,7 @@
         r = last(solve(p;max_minor_iter=0,is_silent=true,policy_file=none))
         @test isnothing(r.policy) && !ispath(none)
         @test_throws ArgumentError save_policy_to_toml(r,none)
-        r = last(solve(p;max_minor_iter=1,is_silent=true,trust_region=(;ϵ2=-100.)))
+        r = last(solve(p;max_minor_iter=1,is_silent=true,forward=(; safe_guard_param = .01)))
         @test isnothing(r.policy)
         path = joinpath(dir,"traj.toml")
         save_trjdata_to_toml(z2,path)

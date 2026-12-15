@@ -88,9 +88,9 @@ part,equation,pdf_page,coverage,description,source,test,example,evidence
 1,54h,33,等価,静的変数を消去し前相へ伝播 ・ w₋λ₋,src/recursive/expansion.jl#L37,test/paper_audit.jl#L194,二次式,../../../test/paper_audit.jl#L194
 1,54i,33,等価,静的変数を消去し前相へ伝播 ・ λ₋,src/recursive/expansion.jl#L37,test/paper_audit.jl#L194,二次式,../../../test/paper_audit.jl#L194
 1,54j,33,等価,静的変数を消去し前相へ伝播 ・ λ₋λ₋,src/recursive/expansion.jl#L37,test/paper_audit.jl#L194,二次式,../../../test/paper_audit.jl#L194
-1,55,34,差異,拡張目的の実変化と予測変化の比。丸め相殺を別扱い,src/recursive/solve.jl#L111,test/recursive.jl#L71,循環,results/cycle-paper.csv
-1,56,34,直接,比率の内帯で拡大、外帯で維持、それ以外で縮小する,src/recursive/solve.jl#L90,test/recursive.jl#L163,半径試験,../../../test/regressions.jl#L98
-1,57,35,直接,採択時に実行可能性が悪化した場合だけ σ を引き上げる,src/recursive/solve.jl#L99,test/recursive.jl#L163,罰則試験,../../../test/recursive.jl#L170
+1,55,34,差異,拡張目的の実変化と予測変化の比。丸め相殺を別扱い,src/recursive/solve.jl#L102,test/recursive.jl#L71,循環,results/cycle-paper.csv
+1,56,34,直接,比率の内帯で拡大、外帯で維持、それ以外で縮小する,src/acceptance.jl#L78,test/acceptance.jl#L7,採択3規則,../2026-12-15-acceptance/README.md
+1,57,35,直接,採択時に実行可能性が悪化した場合だけ σ を引き上げる,src/recursive/solve.jl#L90,test/recursive.jl#L163,罰則試験,../../../test/recursive.jl#L170
 1,58a,35,直接,採択判定前の値 ・ h = J / M,src/recursive/solve.jl#L75,test/paper_audit.jl#L105,LQ,results/lq.csv
 1,58b,35,直接,採択判定前の値 ・ f = ‖ψ‖₂ / M,src/recursive/solve.jl#L73,test/recursive.jl#L34,3相,../../../test/recursive.jl#L27
 1,59,38,直接,終端随伴。恒等制約なら λ + 2σψ,src/recursive/expansion.jl#L90,test/paper_audit.jl#L145,随伴,../../../test/paper_audit.jl#L145

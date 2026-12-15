@@ -25,6 +25,7 @@ include("util/util_io.jl")
 include("forward_sweep.jl")
 include("backward_sweep.jl")
 include("trustregion_quadprog.jl")
+include("acceptance.jl")
 include("model/model_lqr.jl")
 include("model/model_double_integrator.jl")
 include("model/model_twobody.jl")
@@ -132,6 +133,8 @@ Solve Hybrid Differential Dynamic Programming (HDDP) problem.
 - `tol_optimal` : Tolerance of optimality (default value is 1.0e-10)
 - `tol_feasible` : Tolerance of feasibility (default value is 1.0e-10)
 - `is_silent`: Silent mode (default value is false)
+- `trust_region.acceptance_rule`: symmetric (default), symmetric_filter, or one_sided.
+  Accepts a TOML table or path via `trust_region`. The direct keyword `acceptance_rule` also works.
 - `trust_region.Δ_ini` : Initial value of trust region radius (default value is 1.0e-1)
 - `trust_region.Δ_max` : Maximum value of trust region radius (default value is 1.0e+1)
 - `trust_region.Δ_min` : Minimum value of trust region radius (default value is 1.0e-8)
@@ -164,7 +167,7 @@ Solve Hybrid Differential Dynamic Programming (HDDP) problem.
 
 """
 function solve(prob::HDDP; record_policy::Bool = true, policy_file = nothing,
-               throttle_step = :hddp, kwargs...)
+               throttle_step = :hddp, trust_region = (;), acceptance_rule = nothing, kwargs...)
     throttle_step in (:hddp, "hddp") || throw(ArgumentError("only throttle_step = hddp is supported"))
     any(k -> k in (:method, :algorithm, :solver), keys(kwargs)) &&
         throw(ArgumentError("solve(HDDP) only runs HDDP"))
@@ -173,7 +176,11 @@ function solve(prob::HDDP; record_policy::Bool = true, policy_file = nothing,
     !native && haskey(kwargs, :recursive) &&
         throw(ArgumentError("use RecursiveHDDP(prob) to specify recursion scales for this model"))
     run = native ? solve_native : solve_hddp
-    status, trace, traj = run(prob, record_policy; kwargs...)
+    t = trust_region_settings(trust_region)
+    if !isnothing(acceptance_rule)
+        t = merge(t, (; acceptance_rule = selected_rule(t, acceptance_rule)))
+    end
+    status, trace, traj = run(prob, record_policy; trust_region = t, kwargs...)
     if !isnothing(policy_file) && !isnothing(traj.policy)
         save_policy_to_toml(traj, policy_file)
     end
@@ -200,8 +207,9 @@ function solve_hddp(prob, record_policy; optimality = nothing, kwargs...)
             Δ_max = 1.0e+1, # Maximum radius / 最大半径
             Δ_min = 1.0e-8, # Minimum radius / 最小半径
             scaling_for_λ = 1.0e+1, # Multiplier radius scale / 乗数側の半径倍率
-            ϵ1 = 1.0e-2, # Expand radius if ρ ≥ 1 − ϵ1 / 半径拡大の条件 (Eq. 56)
-            ϵ2 = 1.0e-1, # Accept step if ρ ≥ 1 − ϵ2 / 更新採択の条件 (Eq. 56)
+            acceptance_rule = :symmetric,
+            ϵ1 = 1.0e-2, # Inner band / 半径拡大の判定幅 (Eq. 56)
+            ϵ2 = 1.0e-1, # Outer band / 更新採択の判定幅 (Eq. 56)
             κ = 0.25, # Radius change factor / 半径の増減率 (Eq. 56)
             ϵ_svd = 1.0e-8, # Eigenvalue cutoff / 逆行列計算の固有値閾値 (Eq. 39)
             # For Trust Regions Quadratic Programming
@@ -226,6 +234,7 @@ function solve_hddp(prob, record_policy; optimality = nothing, kwargs...)
     options.max_minor_iter isa Integer && !(options.max_minor_iter isa Bool) && options.max_minor_iter >= 0 ||
         throw(ArgumentError("max_minor_iter must be a nonnegative integer"))
     trust = options.trust_region
+    trust.ϵ1 < trust.ϵ2 || throw(ArgumentError("expected epsilon_1 < epsilon_2"))
     all(x -> x isa Real && !(x isa Bool) && 0 < x < Inf,
         (options.tol_optimal, options.tol_feasible, trust.Δ_ini, trust.Δ_min, trust.Δ_max,
          options.forward.safe_guard_param)) || throw(ArgumentError("invalid solver tolerance, radius or step cap"))
@@ -248,6 +257,10 @@ function solve_hddp(prob, record_policy; optimality = nothing, kwargs...)
     forward_sweep_propagate(prob, traj, nothing, options.trust_region.Δ_ini, traj, costs, options)
     options.max_minor_iter == 0 && return :max_minor_iter, trace, traj
     traj_new, costs_new = new_trajectory(), new_costs()
+    # Single phase (M = 1), Eq. (13). Exclude the multiplier term from h.
+    # 単相のフィルターには乗数項を含めず、等式残差の2ノルムを使う。
+    entries = trust.acceptance_rule == :symmetric_filter ?
+        [(sum(costs.l_cost_all) + costs.ϕ_cost, norm(costs.ψ_constr))] : nothing
 
     δx_all = zeros(prob.nₓ, prob.n_stage + 1) # State changes / 状態変化
     δλ = zeros(prob.n_λ) # Multiplier step / 乗数増分
@@ -271,7 +284,10 @@ function solve_hddp(prob, record_policy; optimality = nothing, kwargs...)
     accepted = 0
     elapsed_time = @elapsed for iter = 1:options.max_minor_iter
 
-        ΔJ_actual = NaN # No actual reduction until a trial has been propagated.
+        ΔJ_actual = ρ_rate = NaN
+        Δ_before = Δ_trust_region
+        Δ_next = shrink_radius(Δ_before, trust)
+        decision = :backward_failed
 
         if !options.is_silent
             if ((iter - 1) % 10) == 0
@@ -319,7 +335,7 @@ function solve_hddp(prob, record_policy; optimality = nothing, kwargs...)
             push!(trace, :dj_exp, iter, ΔJ_expected)
             push!(trace, :dj_act, iter, NaN)
             push!(trace, :trust_region_Δ, iter, Δ_trust_region)
-
+            record_decision!(trace, iter, trust.acceptance_rule, NaN, :converged, Δ_before, Δ_before)
             break
         end
         attempts += 1
@@ -332,31 +348,25 @@ function solve_hddp(prob, record_policy; optimality = nothing, kwargs...)
             @tensor traj_new.u_all[i, k] = traj.u_all[i, k] + policy.α_all[i, k] + policy.γ_all[i, j, k] * δλ[j]
             try
                 traj_new, costs_new = forward_sweep_propagate(prob, traj, policy, Δ_trust_region, traj_new, costs_new, options)
-                ΔJ_actual = sum(costs_new.l_cost_all) + costs_new.ϕ_cost +
-                    (traj.λ + δλ)' * costs_new.ψ_constr - sum(costs.l_cost_all) -
+                h = sum(costs_new.l_cost_all) + costs_new.ϕ_cost
+                ΔJ_actual = h + (traj.λ + δλ)' * costs_new.ψ_constr - sum(costs.l_cost_all) -
                     costs.ϕ_cost - traj.λ' * costs.ψ_constr
                 ρ_rate = ΔJ_actual / ΔJ_expected
-
-                # Trust Region Update
-                if isfinite(ρ_rate) && ρ_rate >= 1.0 - options.trust_region.ϵ1
-                    Δ_trust_region = minimum([(1.0 + options.trust_region.κ) * Δ_trust_region, options.trust_region.Δ_max])
-                end
-                if isfinite(ρ_rate) && ρ_rate >= 1.0 - options.trust_region.ϵ2
-                    hddp_status = :forward_success
-                else
-                    hddp_status = :forward_failure
-                end
-
+                f = isnothing(entries) ? NaN : norm(costs_new.ψ_constr)
+                accept, Δ_next, decision = trial_decision!(ρ_rate, Δ_before, trust, entries, h, f)
+                hddp_status = accept ? :forward_success : :forward_failure
             catch err
                 # A partial integration cannot be compared to the reference.
                 err isa Dynamics.PropagationError || rethrow()
                 hddp_status = :forward_failure
-                ΔJ_actual = NaN
+                decision = :forward_failed
             end
         end
 
-        # Check the trust region radius
-        if hddp_status != :forward_success && Δ_trust_region <= options.trust_region.Δ_min
+        # A rejected forward trial at the radius floor is still a measured trial.
+        # 最小半径で棄却した場合も試行結果を残す。後退計算の失敗には比がない。
+        at_floor = hddp_status != :forward_success && Δ_before <= trust.Δ_min
+        if at_floor && decision == :backward_failed
             hddp_status = :trust_region_failed
             @warn "Trust region radius is too small (Δ_trust_region = " * string(Δ_trust_region) * ")"
             break
@@ -377,9 +387,8 @@ function solve_hddp(prob, record_policy; optimality = nothing, kwargs...)
             traj.λ .+= δλ
             is_updated = true
 
-        else
-            Δ_trust_region = max((1.0 - options.trust_region.κ) * Δ_trust_region, options.trust_region.Δ_min)
         end
+        Δ_trust_region = Δ_next
 
         updated = hddp_status == :forward_success
         cost = sum(costs.l_cost_all) + costs.ϕ_cost
@@ -395,6 +404,11 @@ function solve_hddp(prob, record_policy; optimality = nothing, kwargs...)
         push!(trace, :dj_exp, iter, ΔJ_expected)
         push!(trace, :dj_act, iter, ΔJ_actual)
         push!(trace, :trust_region_Δ, iter, Δ_trust_region)
+        record_decision!(trace, iter, trust.acceptance_rule, ρ_rate, decision, Δ_before, Δ_next)
+        if at_floor
+            hddp_status = :trust_region_failed
+            break
+        end
     end
 
     if hddp_status != :solved && hddp_status != :trust_region_failed

@@ -87,15 +87,6 @@ function replay_policy(prob::RecursiveHDDP, policy::RecursivePolicy)
     return (; phases, recursive_metrics(prob.phases, phases)...)
 end
 
-function radius_update(ρ, Δ, options)
-    # Eq. (56), Step 5 on p. 37. Both bands accept, only the inner band grows.
-    # 内帯では拡大、外帯では維持。上下いずれに外れても棄却して縮小。
-    error = abs(ρ - 1)
-    error <= options.ϵ1 && return true, min((1 + options.κ) * Δ, options.Δ_max)
-    error <= options.ϵ2 && return true, Δ
-    return false, max((1 - options.κ) * Δ, options.Δ_min)
-end
-
 function penalty_update(σ, h, f, f_new, kσ)
     # Step 6 uses the old h, f before Step 7 / 基準点の値を使い、採択後にだけ更新
     f_new > f || return σ
@@ -115,10 +106,10 @@ function recursive_trial(phases, laws, current, σ, ER, cyclic_boundary)
         noise = 32eps(Float64) * max(1., abs(current.cost), abs(current.dual))
         cancelled = abs(ER) <= noise && abs(actual - ER) <= noise &&
                     max(trial.f, trial.violation) < max(current.f, current.violation) / 2
-        return (; points, trial, actual, ρ = cancelled ? 1. : actual / ER)
+        return (; points, trial, actual, cancelled, ρ = cancelled ? 1. : actual / ER)
     catch err
         err isa Union{DomainError, Dynamics.PropagationError} || rethrow()
-        return (; points = nothing, trial = nothing, actual = NaN, ρ = NaN)
+        return (; points = nothing, trial = nothing, actual = NaN, cancelled = false, ρ = NaN)
     end
 end
 
@@ -132,15 +123,28 @@ policy is evaluated at its own reference, including on an iteration limit.
 Use optimality = path or a named tuple to replace the compatibility stopping rule.
 The paper closure lags boundary feedback. Set cyclic_boundary = :coupled to
 carry first-phase parameters. Optional variants use scaling = :hessian or
-:affine, safeguards = true, or use_filter = true.
+:affine or safeguards = true. Select acceptance_rule = :symmetric (default),
+:symmetric_filter or :one_sided. A trust_region table or TOML path also works.
+use_filter = true is the compatibility spelling for :symmetric_filter.
 """
-function solve(prob::RecursiveHDDP; σ = 1., kσ = 1.1, Δ_ini = 1., Δ_min = 1e-12, Δ_max = 1e6,
-               ϵ1 = 0.01, ϵ2 = 0.1, κ = 0.25, cutoff = 1e-13, active_tol = 1e-12,
+function solve(prob::RecursiveHDDP; σ = 1., kσ = 1.1, trust_region = (;), acceptance_rule = nothing,
+               Δ_ini = nothing, Δ_min = nothing, Δ_max = nothing, ϵ1 = nothing, ϵ2 = nothing,
+               κ = nothing, cutoff = nothing, active_tol = 1e-12,
                tol_optimal = 1e-10, tol_feasible = 1e-9, tol_stationarity = sqrt(tol_optimal),
                cyclic_boundary = :paper, optimality = nothing, scaling = :fixed,
-               safeguards::Bool = false, η1 = 10., η2 = 1000., use_filter::Bool = false,
+               safeguards::Bool = false, η1 = 10., η2 = 1000., use_filter = nothing,
                max_minor_iter::Integer = 500, record_policy::Bool = true, policy_file = nothing)
     check_policy_destination(record_policy, policy_file)
+    t = trust_region_settings(trust_region)
+    all(k -> k in TRUST_KEYS, keys(t)) || throw(ArgumentError("unsupported recursive trust_region key"))
+    acceptance_rule = selected_rule(t, acceptance_rule, use_filter)
+    Δ_ini = trust_option(t, :Δ_ini, Δ_ini, 1.)
+    Δ_min = trust_option(t, :Δ_min, Δ_min, 1e-12)
+    Δ_max = trust_option(t, :Δ_max, Δ_max, 1e6)
+    ϵ1 = trust_option(t, :ϵ1, ϵ1, 0.01)
+    ϵ2 = trust_option(t, :ϵ2, ϵ2, 0.1)
+    κ = trust_option(t, :κ, κ, 0.25)
+    cutoff = trust_option(t, :ϵ_svd, cutoff, 1e-13)
     cyclic_boundary in (:paper, "paper", :coupled, "coupled") ||
         throw(ArgumentError("cyclic_boundary must be paper or coupled"))
     cyclic_boundary = Symbol(cyclic_boundary)
@@ -149,15 +153,16 @@ function solve(prob::RecursiveHDDP; σ = 1., kσ = 1.1, Δ_ini = 1., Δ_min = 1e
     previous = changes = nothing
     all(x -> x isa Real && !(x isa Bool) && isfinite(x) && x > 0,
         (tol_optimal, tol_feasible, tol_stationarity, Δ_min, Δ_ini, Δ_max, active_tol, kσ, η1, η2)) &&
-        0 <= cutoff < Inf && 0 <= ϵ1 < ϵ2 < 1 && 0 < κ < 1 && Δ_min <= Δ_ini <= Δ_max &&
+        all(x -> x isa Real && !(x isa Bool) && isfinite(x), (ϵ1, ϵ2, κ, cutoff)) &&
+        0 <= cutoff && 0 <= ϵ1 < ϵ2 < 1 && 0 < κ < 1 && Δ_min <= Δ_ini <= Δ_max &&
         0 < σ < Inf && kσ > 1 && max_minor_iter >= 0 && !(max_minor_iter isa Bool) ||
         throw(ArgumentError("invalid recursive HDDP options"))
-    options = (; Δ_min, Δ_max, ϵ1, ϵ2, κ, cutoff, active_tol, scaling, safeguards, η1, η2, κ_easy = 1e-10,
+    options = (; acceptance_rule, Δ_min, Δ_max, ϵ1, ϵ2, κ, cutoff, active_tol, scaling, safeguards, η1, η2, κ_easy = 1e-10,
                max_iter = 150, λ_max = 1e25)
     phases = prob.phases
     points = recursive_rollout(phases)
     current = recursive_metrics(phases, points)
-    entries = [(current.h, current.f)]
+    entries = acceptance_rule == :symmetric_filter ? [(current.h, current.f)] : nothing
     Δ = float(Δ_ini)
     trace = NamedTuple[]
     status = :max_minor_iter
@@ -180,24 +185,25 @@ function solve(prob::RecursiveHDDP; σ = 1., kσ = 1.1, Δ_ini = 1., Δ_min = 1e
             abs(sweep.ER) < tol_optimal && current.f < tol_feasible &&
             current.violation < tol_feasible && sweep.curvature > cutoff &&
             sweep.stationarity < tol_stationarity : passes_optimality(metrics, criteria)
-        row = (; iteration, current.cost, current.h, current.f, current.residual_inf, current.violation, Δ, σ, sweep.ER,
+        row = (; iteration, acceptance_rule, current.cost, current.h, current.f, current.residual_inf, current.violation, Δ, σ, sweep.ER,
                sweep.curvature, sweep_stationarity = sweep.stationarity, metrics...,
                lagged = !isnothing(previous))
         if is_converged
             status = :solved
             record_policy && (policy = RecursivePolicy(sweep.laws, iteration, :converged, cyclic_boundary))
-            push!(trace, (; row..., actual = NaN, ρ = NaN, accepted = false, state_step = 0.))
+            push!(trace, (; row..., actual = NaN, ρ = NaN, cancelled = false, accepted = false,
+                            decision = :converged, Δ_next = Δ, trial_h = NaN, trial_f = NaN, state_step = 0.))
             break
         end
         step = recursive_trial(phases, sweep.laws, current, σ, sweep.ER, cyclic_boundary)
-        accepted, Δ_new = radius_update(step.ρ, Δ, options)
-        if accepted && use_filter
-            accepted = filter_accept!(entries, step.trial.h, step.trial.f; inner = abs(step.ρ - 1) <= ϵ1)
-            accepted || (Δ_new = max((1 - κ) * Δ, Δ_min))
-        end
+        trial_h, trial_f = isnothing(step.trial) ? (NaN, NaN) : (step.trial.h, step.trial.f)
+        accepted, Δ_new, decision = isnothing(step.trial) ?
+            (false, shrink_radius(Δ, options), :forward_failed) :
+            trial_decision!(step.ρ, Δ, options, entries, trial_h, trial_f)
         state_step = accepted ? sqrt(sum(sum(abs2(b.x[j] - a.x[j]) for j in eachindex(a.x))
             for (a, b) in zip(points, step.points))) : 0.
-        push!(trace, (; row..., step.actual, step.ρ, accepted, state_step))
+        push!(trace, (; row..., step.actual, step.ρ, step.cancelled, accepted, decision, Δ_next = Δ_new,
+                        trial_h, trial_f, state_step))
         if accepted
             σ = penalty_update(σ, current.h, current.f, step.trial.f, kσ)
             record_policy && (policy = RecursivePolicy(sweep.laws, iteration, :accepted, cyclic_boundary))
@@ -217,5 +223,5 @@ function solve(prob::RecursiveHDDP; σ = 1., kσ = 1.1, Δ_ini = 1., Δ_min = 1e
     measured = isempty(trace) || last(trace).accepted ? nothing :
         NamedTuple{OPTIMALITY_KEYS}(last(trace))
     return status, trace, (; phases = points, current..., σ, policy, method = :recursive_hddp,
-                            cyclic_boundary, criteria, optimality = measured)
+                            cyclic_boundary, acceptance_rule, criteria, optimality = measured)
 end

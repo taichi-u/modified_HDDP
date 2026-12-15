@@ -10,6 +10,23 @@
 | [`result/iniguess001.toml`](../../docs/review/2026-12-12-phases/results/result/iniguess001.toml) | MSJLに戻せる更新済みの初期推定。入力と同じファイル名で別のフォルダーに保存します。 |
 | [`result/hddp-result.toml`](../../docs/review/2026-12-12-phases/results/result/hddp-result.toml) | HDDP用の再開設定、対象区間の全節点状態、残差、反復履歴、静的パラメーター、最終乗数。 |
 
+### 信頼領域の採択規則
+
+補足ファイルの `[trust_region]` か既存の `[solver.trust_region]` のどちらか一方に設定します。
+4変数の付属例には後者があるため、その表を編集します。`epsilon_1`、`epsilon_2`、`kappa` と `"ϵ1"`、`"ϵ2"`、`"κ"` は同じ設定を表し、同時には指定できません。
+
+```toml
+[trust_region]
+acceptance_rule = "symmetric"
+epsilon_1 = 0.01
+epsilon_2 = 0.1
+kappa = 0.25
+```
+
+両側判定 `symmetric` が既定です。以前の3変数例を再現するときは `one_sided`、Part 2 の判定は `symmetric_filter` を選びます。4変数の既存例は外側の幅が0.5です。出力 `hddp-result.toml` の `diagnostics.acceptance_rule` と `history` に、実行した規則、比、採否の理由、判定前後の半径が残ります。[数式と数値比較](../../docs/review/2026-12-15-acceptance/README.md)
+
+### 実行と対応範囲
+
 `scripts/run-msjl.jl` は選択したフェーズの前進区間をHDDPで解きます。静的変数・逆時間・複数相のHDDPは [再帰の数値例](../../docs/review/2026-12-15-theory/README.md) にあります。[旧版の複数弧ファイル](phases/README.md) は比較用です。
 
 ## 動かし方

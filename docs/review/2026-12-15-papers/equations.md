@@ -15,7 +15,7 @@
 
 数値例欄の「LQ」は Part 2 §4。「2相解析」「循環」「順逆接続」等は独自の検算。「周回」は伝播の試験に合格しても最適化は未収束。論文の計算時間や各実験の再現性は[別表](README.md#cases)で扱う。
 
-番号外の重要箇所は [Part 1 p.33 脚注 f](../../../src/recursive/cycle.jl#L30) と[循環試験](../../../test/recursive.jl#L71)、[§5.4.3](../../../src/recursive/solve.jl#L178) と[収束試験](../../../test/paper_audit.jl#L59)、[Part 2 §3.4](../../../src/recursive/variants.jl#L26) と[フィルタ試験](../../../test/paper_audit.jl#L105)。
+番号外の重要箇所は [Part 1 p.33 脚注 f](../../../src/recursive/cycle.jl#L30) と[循環試験](../../../test/recursive.jl#L71)、[§5.4.3](../../../src/recursive/solve.jl#L184) と[収束試験](../../../test/paper_audit.jl#L59)、[Part 2 §3.4](../../../src/recursive/variants.jl#L26) と[フィルタ試験](../../../test/paper_audit.jl#L105)。
 
 ## Part 1
 
@@ -110,9 +110,9 @@
 | (54h) | 33 | 等価 | 静的変数を消去し前相へ伝播 ・ w₋λ₋ | [expansion.jl L37](../../../src/recursive/expansion.jl#L37) | [paper_audit.jl L194](../../../test/paper_audit.jl#L194) | [二次式](../../../test/paper_audit.jl#L194) |
 | (54i) | 33 | 等価 | 静的変数を消去し前相へ伝播 ・ λ₋ | [expansion.jl L37](../../../src/recursive/expansion.jl#L37) | [paper_audit.jl L194](../../../test/paper_audit.jl#L194) | [二次式](../../../test/paper_audit.jl#L194) |
 | (54j) | 33 | 等価 | 静的変数を消去し前相へ伝播 ・ λ₋λ₋ | [expansion.jl L37](../../../src/recursive/expansion.jl#L37) | [paper_audit.jl L194](../../../test/paper_audit.jl#L194) | [二次式](../../../test/paper_audit.jl#L194) |
-| (55) | 34 | 差異 | 拡張目的の実変化と予測変化の比。丸め相殺を別扱い | [solve.jl L111](../../../src/recursive/solve.jl#L111) | [recursive.jl L71](../../../test/recursive.jl#L71) | [循環](results/cycle-paper.csv) |
-| (56) | 34 | 直接 | 比率の内帯で拡大、外帯で維持、それ以外で縮小する | [solve.jl L90](../../../src/recursive/solve.jl#L90) | [recursive.jl L163](../../../test/recursive.jl#L163) | [半径試験](../../../test/regressions.jl#L98) |
-| (57) | 35 | 直接 | 採択時に実行可能性が悪化した場合だけ σ を引き上げる | [solve.jl L99](../../../src/recursive/solve.jl#L99) | [recursive.jl L163](../../../test/recursive.jl#L163) | [罰則試験](../../../test/recursive.jl#L170) |
+| (55) | 34 | 差異 | 拡張目的の実変化と予測変化の比。丸め相殺を別扱い | [solve.jl L102](../../../src/recursive/solve.jl#L102) | [recursive.jl L71](../../../test/recursive.jl#L71) | [循環](results/cycle-paper.csv) |
+| (56) | 34 | 直接 | 比率の内帯で拡大、外帯で維持、それ以外で縮小する | [acceptance.jl L78](../../../src/acceptance.jl#L78) | [acceptance.jl L7](../../../test/acceptance.jl#L7) | [採択3規則](../2026-12-15-acceptance/README.md) |
+| (57) | 35 | 直接 | 採択時に実行可能性が悪化した場合だけ σ を引き上げる | [solve.jl L90](../../../src/recursive/solve.jl#L90) | [recursive.jl L163](../../../test/recursive.jl#L163) | [罰則試験](../../../test/recursive.jl#L170) |
 | (58a) | 35 | 直接 | 採択判定前の値 ・ h = J / M | [solve.jl L75](../../../src/recursive/solve.jl#L75) | [paper_audit.jl L105](../../../test/paper_audit.jl#L105) | [LQ](results/lq.csv) |
 | (58b) | 35 | 直接 | 採択判定前の値 ・ f = ‖ψ‖₂ / M | [solve.jl L73](../../../src/recursive/solve.jl#L73) | [recursive.jl L34](../../../test/recursive.jl#L34) | [3相](../../../test/recursive.jl#L27) |
 | (59) | 38 | 直接 | 終端随伴。恒等制約なら λ + 2σψ | [expansion.jl L90](../../../src/recursive/expansion.jl#L90) | [paper_audit.jl L145](../../../test/paper_audit.jl#L145) | [随伴](../../../test/paper_audit.jl#L145) |

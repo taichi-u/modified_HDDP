@@ -13,7 +13,7 @@ function single_history(rows, result)
         push!(trace, :dj_act, i, row.actual)
         push!(trace, :trust_region_Δ, i, row.Δ)
         push!(trace, :penalty, i, row.σ)
-        push!(trace, :ratio, i, row.ρ)
+        record_decision!(trace, i, row.acceptance_rule, row.ρ, row.decision, row.Δ, row.Δ_next, row.cancelled)
         for key in OPTIMALITY_KEYS
             push!(trace, key, i, getproperty(row, key))
         end
@@ -45,25 +45,21 @@ function solve_native(prob, record_policy; recursive = (;), trust_region = (;),
     all(k -> k in (:u_scale, :lambda_scale, :sigma, :k_sigma, :tol_stationarity,
                    :safeguards, :eta1, :eta2, :use_filter, :scaling), keys(recursive)) ||
         throw(ArgumentError("unknown recursive option"))
-    all(k -> k in (:Δ_ini, :Δ_min, :Δ_max, :ϵ1, :ϵ2, :κ, :ϵ_svd), keys(trust_region)) ||
-        throw(ArgumentError("unknown recursive trust region option"))
     # u = [τ; d] (4), λ = [λr; λv] (6), model units per scaled increment.
     # 推力率・方向と終端位置・速度の乗数。無次元増分 1 に対応するモデル量。
     scales = get(recursive, :u_scale, [0.1, 1., 1., 1.])
     multipliers = get(recursive, :lambda_scale, [fill(1e4, 3); fill(10., 3)])
     r = RecursiveHDDP(prob; u_scale = scales, λ_scale = multipliers)
-    t = trust_region
+    t = merge((; Δ_ini = 0.2, ϵ2 = 0.5), trust_region)
     scaling = get(recursive, :scaling, :fixed)
     scaling isa Union{Symbol, String} || throw(ArgumentError("invalid scaling"))
     status, rows, result = solve(r; optimality, record_policy, max_minor_iter, tol_optimal, tol_feasible,
         tol_stationarity = get(recursive, :tol_stationarity, 1e-10),
         scaling = Symbol(scaling), safeguards = get(recursive, :safeguards, false),
         η1 = get(recursive, :eta1, 10.), η2 = get(recursive, :eta2, 1000.),
-        use_filter = get(recursive, :use_filter, false),
+        use_filter = get(recursive, :use_filter, nothing),
         σ = get(recursive, :sigma, 1e5), kσ = get(recursive, :k_sigma, 1.1),
-        Δ_ini = get(t, :Δ_ini, 0.2), Δ_min = get(t, :Δ_min, 1e-12), Δ_max = get(t, :Δ_max, 1e6),
-        ϵ1 = get(t, :ϵ1, 0.01), ϵ2 = get(t, :ϵ2, 0.5), κ = get(t, :κ, 0.25),
-        cutoff = get(t, :ϵ_svd, 1e-13))
+        trust_region = t)
     z = only(result.phases)
     traj = Trajectory(z.x, z.u, z.λ, copy(prob.p))
     isnothing(result.policy) || (traj.policy = single_policy(result.policy, prob.p))
