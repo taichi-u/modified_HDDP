@@ -1,5 +1,6 @@
 module PaperOrbitChecks
 using Test, ForwardDiff
+using HybridDifferentialDynamicProgramming: bracketed_anomaly
 include(joinpath(@__DIR__, "..", "examples", "part2", "orbits.jl"))
 
 @testset "Part 2 (18)–(20), impulse and coast" begin

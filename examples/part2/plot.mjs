@@ -45,7 +45,7 @@ function axes(x,y,xs,ys,labels=ys,xticks=true) {
 
 // Consecutive zero commands / 推力履歴から連続する惰行範囲を求める。
 function thrustChart(rows, { fixed = false, top = .5, ticks = [0,50,100,150,200,250,300,348.79],
-                               xlabel = '出発からの日数', unit = 'N', factor = 1 } = {}) {
+                               xlabel = '出発からの日数', unit = 'N', factor = 1, labels = ['Fx','Fy','Fz'] } = {}) {
   rows = rows.map(r => ({ ...r, start: r.start ?? r.start_day, end: r.end ?? r.end_day }));
   if (!rows.length || rows.at(-1).end !== ticks.at(-1)) throw Error('invalid thrust time range');
   const spans = [];
@@ -72,7 +72,7 @@ function thrustChart(rows, { fixed = false, top = .5, ticks = [0,50,100,150,200,
       const col = i ? colors[j] : dark;
       const steps = rows.flatMap(row=>[[days(row.start),fy(row[key] * factor)],[days(row.end),fy(row[key] * factor)]]);
       fig += path(steps,col,3.4);
-      if (i) fig += text(320+j*81,166,['Fx','Fy','Fz'][j],'start',col,23,700);
+      if (i) fig += text(320+j*81,166,labels[j],'start',col,23,700);
     });
   }
   if (fixed) fig += text(days(218),88,'惰行を固定（18〜33区間）','middle',dark,19,600);

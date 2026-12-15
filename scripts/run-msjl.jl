@@ -8,6 +8,7 @@ function main(args)
     cfg, ini, sup, directory = args[1:4]
     ispath(directory) && throw(ArgumentError("output directory already exists: $directory"))
     c = load_msjl_case(cfg, ini, sup)
+    println("Propagation   ", c.problem.model.params.propagation, "   grid=fixed_seconds")
     status, trace, trajectory = solve(c.problem; c.options...)
     println("Stop=", trajectory.termination_reason, "   quality=", trajectory.quality,
             "   detail=", trajectory.failure_reason)

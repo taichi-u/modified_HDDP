@@ -19,6 +19,7 @@ export phase_constraint_func, phase_constraint_func_diff
 abstract type HDDPModel end
 
 include("dynamics/Dynamics.jl")
+include("dynamics/propagation.jl")
 include("util/util_diff.jl")
 include("util/util_type.jl")
 include("util/util_io.jl")
@@ -172,6 +173,8 @@ Solve Hybrid Differential Dynamic Programming (HDDP) problem.
 function solve(prob::HDDP; record_policy::Bool = true, policy_file = nothing,
                throttle_step = :hddp, trust_region = (;), acceptance_rule = nothing, kwargs...)
     throttle_step in (:hddp, "hddp") || throw(ArgumentError("only throttle_step = hddp is supported"))
+    any(k -> k in (:dynamics, :propagation), keys(kwargs)) &&
+        throw(ArgumentError("set propagation on TwoBodyProblem(; dynamics_settings(path)...) before solving"))
     any(k -> k in (:method, :algorithm, :solver), keys(kwargs)) &&
         throw(ArgumentError("solve(HDDP) only runs HDDP"))
     check_policy_destination(record_policy, policy_file)

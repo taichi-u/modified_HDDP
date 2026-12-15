@@ -149,11 +149,11 @@
 | (15) | 12 | 直接 | 3成分の制御二乗和 | [linear_quadratic.jl L7](../../../examples/part2/linear_quadratic.jl#L7) | [paper_audit.jl L10](../../../test/paper_audit.jl#L10) | [LQ](results/lq.csv) |
 | (16) | 12 | 直接 | 6成分の相間連続条件 | [linear_quadratic.jl L9](../../../examples/part2/linear_quadratic.jl#L9) | [paper_audit.jl L10](../../../test/paper_audit.jl#L10) | [LQ](results/lq.csv) |
 | (17) | 12 | 直接 | 終端位置 (1, −1, 0)。本文に沿って ψ₂ で処理 | [linear_quadratic.jl L11](../../../examples/part2/linear_quadratic.jl#L11) | [paper_audit.jl L10](../../../test/paper_audit.jl#L10) | [LQ](results/lq.csv) |
-| (18) | 13 | 直接 | 地球出発の状態 r, v, m を無次元化 | [orbits.jl L11](../../../examples/part2/orbits.jl#L11) | [paper_orbits.jl L5](../../../test/paper_orbits.jl#L5) | [火星・局所](results/mars.csv) |
-| (19) | 13 | 直接 | 位置・速度の終端残差6成分 | [orbits.jl L109](../../../examples/part2/orbits.jl#L109) | [paper_orbits.jl L5](../../../test/paper_orbits.jl#L5) | [火星・局所](results/mars.csv) |
-| (20) | 13 | 差異 | 始端インパルス、楕円 f,g、指数質量則。制御の換算は仮定 | [orbits.jl L42](../../../examples/part2/orbits.jl#L42) | [paper_orbits.jl L5](../../../test/paper_orbits.jl#L5) | [火星・局所](results/mars.csv) |
-| (21) | 18 | 直接 | 長半径と離心率二乗の終端等式 | [orbits.jl L57](../../../examples/part2/orbits.jl#L57) | [paper_orbits.jl L28](../../../test/paper_orbits.jl#L28) | [周回・未収束](results/verification.toml) |
-| (22a) | 18 | 直接 | 長半径 a を計算 | [orbits.jl L55](../../../examples/part2/orbits.jl#L55) | [paper_orbits.jl L28](../../../test/paper_orbits.jl#L28) | [周回・未収束](results/verification.toml) |
-| (22b) | 18 | 等価 | 離心率ベクトルの内積から e² を計算 | [orbits.jl L56](../../../examples/part2/orbits.jl#L56) | [paper_orbits.jl L28](../../../test/paper_orbits.jl#L28) | [周回・未収束](results/verification.toml) |
-| (23) | 23 | 部分 | 入口写像 Γ。25相の時刻と質量で評価 | [orbits.jl L62](../../../examples/part2/orbits.jl#L62) | [paper_orbits.jl L44](../../../test/paper_orbits.jl#L44) | [小惑星・部分](results/gtoc4.csv) |
-| (24) | 23 | 部分 | 中間の位置・時刻・質量と最終の位置・速度 | [orbits.jl L67](../../../examples/part2/orbits.jl#L67) | [paper_orbits.jl L44](../../../test/paper_orbits.jl#L44) | [小惑星・部分](results/gtoc4.csv) |
+| (18) | 13 | 直接 | 地球出発の状態 r, v, m を無次元化 | [orbits.jl L11](../../../examples/part2/orbits.jl#L11) | [paper_orbits.jl L6](../../../test/paper_orbits.jl#L6) | [火星・局所](results/mars.csv) |
+| (19) | 13 | 直接 | 位置・速度の終端残差6成分 | [orbits.jl L87](../../../examples/part2/orbits.jl#L87) | [paper_orbits.jl L6](../../../test/paper_orbits.jl#L6) | [火星・局所](results/mars.csv) |
+| (20) | 13 | 差異 | 始端インパルス、楕円 f,g、指数質量則。制御の換算は仮定 | [orbits.jl L20](../../../examples/part2/orbits.jl#L20) | [paper_orbits.jl L6](../../../test/paper_orbits.jl#L6) | [火星・局所](results/mars.csv) |
+| (21) | 18 | 直接 | 長半径と離心率二乗の終端等式 | [orbits.jl L35](../../../examples/part2/orbits.jl#L35) | [paper_orbits.jl L29](../../../test/paper_orbits.jl#L29) | [周回・未収束](results/verification.toml) |
+| (22a) | 18 | 直接 | 長半径 a を計算 | [orbits.jl L33](../../../examples/part2/orbits.jl#L33) | [paper_orbits.jl L29](../../../test/paper_orbits.jl#L29) | [周回・未収束](results/verification.toml) |
+| (22b) | 18 | 等価 | 離心率ベクトルの内積から e² を計算 | [orbits.jl L34](../../../examples/part2/orbits.jl#L34) | [paper_orbits.jl L29](../../../test/paper_orbits.jl#L29) | [周回・未収束](results/verification.toml) |
+| (23) | 23 | 部分 | 入口写像 Γ。25相の時刻と質量で評価 | [orbits.jl L40](../../../examples/part2/orbits.jl#L40) | [paper_orbits.jl L45](../../../test/paper_orbits.jl#L45) | [小惑星・部分](results/gtoc4.csv) |
+| (24) | 23 | 部分 | 中間の位置・時刻・質量と最終の位置・速度 | [orbits.jl L45](../../../examples/part2/orbits.jl#L45) | [paper_orbits.jl L45](../../../test/paper_orbits.jl#L45) | [小惑星・部分](results/gtoc4.csv) |

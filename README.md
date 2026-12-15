@@ -5,6 +5,17 @@ The Julia package name remains `HybridDifferentialDynamicProgramming`.
 
 [Numerical notation and source guide / 数式と実装の対応表](docs/notation.md)
 
+[離散力積・連続推力・Sundman の選択と多周回4例の再最適化](docs/review/2026-12-16-propagation/README.md)
+ · [Marp PDF](docs/review/2026-12-16-propagation/propagation.pdf)
+ · [推力履歴と数値結果](docs/review/2026-12-16-propagation/results/solutions.csv)
+
+In the HDDP supplement, set `[dynamics]` with `propagation = "continuous_thrust"`
+(the default for MSJL and `TwoBodyProblem`), `"impulse_kepler"` (the default for
+the Part 2 multi-revolution reproduction), or `"sundman"` (angle integration at
+fixed time nodes). For Julia use `TwoBodyProblem(; dynamics_settings(path)...)`.
+The four-control examples keep RTN components constant. MSJL keeps inertial
+components constant. Select the model before solving and regenerate the states.
+
 [Lantoine & Russell (2012), Parts 1 and 2 / 数値例と再現範囲](docs/review/2026-12-15-papers/README.md)
  · [全131式とテスト](docs/review/2026-12-15-papers/equations.md)
  · [Marp PDF](docs/review/2026-12-15-papers/audit.pdf)
@@ -38,7 +49,7 @@ The recursive solver builds on [PR #3](https://github.com/taichi-u/modified_HDDP
 Clone the review branch and instantiate the Julia environment.
 
 ```sh
-git clone --branch codex/hddp-interphase https://github.com/taichi-u/modified_HDDP.git
+git clone --branch codex/hddp-paper-audit https://github.com/taichi-u/modified_HDDP.git
 cd modified_HDDP
 julia --project=. -e 'using Pkg; Pkg.instantiate()'
 julia --project=. -e 'using Pkg; Pkg.test()'
@@ -87,6 +98,8 @@ The [comparison programs](comparison/README.md) reproduce prior projected
 and multiple shooting results. They load separately and never extend `solve`.
 Old supplements selecting a different method are rejected by `solve`.
 For the one-hour example, use the new supplement with the original guess.
+For `impulse_kepler`, CSV forces denote equivalent impulses divided by the interval duration.
+The four-control recursive sweep also supports angle integration with fixed time nodes.
 [Results and plots](docs/review/2026-12-15-theory/README.md) include limitations
 for coasting arcs and the exact initial conditions for the two-phase example.
 

@@ -1,0 +1,27 @@
+gm_km3_s2 = 1.327124400419393e11
+phase_index = 1
+control_formulation = "magnitude_relaxed_direction"
+center_id = 10
+target_rv = [9.9999914e7, 131148.0, 0.0, -0.0478, 36.43, 0.0]
+lagrange_multiplier = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+static_param = [10.0]
+target_frame = "ECLIPJ2000"
+
+[dynamics]
+propagation = "impulse_kepler"
+
+[solver]
+tol_feasible = 1.0e-12
+is_silent = true
+max_minor_iter = 150
+throttle_step = "hddp"
+
+    [solver.recursive]
+    sigma = 10000.0
+    lambda_scale = [1000.0, 1000.0, 1000.0, 1.0, 1.0, 1.0]
+    u_scale = [0.1, 1.0, 1.0, 1.0]
+
+    [solver.trust_region]
+    "Δ_ini" = 0.05
+    "ϵ2" = 0.5
+    "Δ_max" = 1.0e6

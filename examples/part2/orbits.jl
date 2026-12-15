@@ -15,29 +15,7 @@ const MARS = [-172682023., 176959469., 7948912., -16.427384, -14.860506, .092148
 const REV_CASES = ((1165.65, 40, .2, 655.65), (2325.30, 80, .14, 655.65),
                    (4650.60, 160, .05, 654.75), (8719.88, 300, .015, 651.70))
 
-# Elliptic f and g via the eccentric anomaly increment E, Eq. (20).
-# 楕円軌道の離心近点角の増分。反復回数を固定し、円軌道でも二階微分を残す。
-function kepler(r, v, dt)
-    R = norm(r)
-    a = inv(2 / R - dot(v, v) / MU)
-    a > 0 && R > 0 || throw(DomainError(a, "elliptic arc required"))
-    n = sqrt(MU / a^3)
-    s = dot(r, v) / sqrt(MU * a)
-    c = 1 - R / a
-    E = n * dt
-    for _ in 1:12
-        sn, cs = sincos(E)
-        E -= (E - c * sn + s * (1 - cs) - n * dt) / (1 - c * cs + s * sn)
-    end
-    abs(E - c * sin(E) + s * (1 - cos(E)) - n * dt) < 2e-12 ||
-        (E = bracketed_anomaly(n * dt, c, s))
-    sn, cs = sincos(E)
-    f, g = 1 - a * (1 - cs) / R, dt + (sn - E) / n
-    rf = f * r + g * v
-    Rf = norm(rf)
-    fdot, gdot = -sqrt(MU * a) * sn / (R * Rf), 1 - a * (1 - cs) / Rf
-    return [rf; fdot * r + gdot * v]
-end
+kepler(r, v, dt) = HybridDifferentialDynamicProgramming.kepler_coast(r, v, dt, MU)
 
 function impulse(x, direction, speed, dt; isp = 2000., at_end = false)
     # speed ≥ 0 on feasible arcs. Signed extension avoids a norm cusp at zero.
@@ -133,27 +111,4 @@ function multirev_case(case; seed = 1e-5)
         equalities = (x, w, xn, wn) -> circular(x),
         u_lower = [0., -Inf, -Inf], u_upper = [1., Inf, Inf])
     return RecursiveHDDP(p)
-end
-
-# For eccentric coast arcs the first Newton guess may leave the root's basin.
-# e < 1 では残差は単調。解を M−s±e に挟み、最後に Newton 法で導関数を回復。
-function bracketed_anomaly(mean, c, s)
-    e = hypot(c, s)
-    e < 1 || throw(DomainError(e, "elliptic arc required"))
-    lo, hi = mean - s - e, mean - s + e
-    residual(E) = E - c * sin(E) + s * (1 - cos(E)) - mean
-    for _ in 1:50
-        mid = (lo + hi) / 2
-        if residual(mid) > 0
-            hi = mid
-        else
-            lo = mid
-        end
-    end
-    E = (lo + hi) / 2
-    for _ in 1:3
-        E -= residual(E) / (1 - c * cos(E) + s * sin(E))
-    end
-    abs(residual(E)) < 2e-12 || throw(DomainError(E, "Kepler iteration did not converge"))
-    return E
 end

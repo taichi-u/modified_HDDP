@@ -38,6 +38,7 @@ function (F::TwoBodyMap)(x, u, w, k)
     all(isfinite, command) && (!uses_throttle(F.model) ||
         (0 <= command[1] <= 1 && throttle_feasible(command, 8eps()))) ||
         throw(DomainError(command, "invalid two-body command"))
+    alternative_map(F.model) && return low_thrust_step(F.model, x, command, dt)
     prop = make_propagator(F.model, [x; command], false, dt)
     _, state = propagate(prop; save_everystep = false, save_start = false, reltol = 1e-12, abstol = 1e-12)
     return state[1:7, end]
@@ -47,6 +48,14 @@ function stage_transition(F::TwoBodyMap, q, ix, iw, k)
     # y = [x; native u], Φ = ∂y_end/∂y, Ψ = ∂²y_end/∂y².
     # 飛行時間の混合微分には出口の速度場 f とヤコビ行列 fx を使う。
     length(ix) == 7 || throw(DimensionMismatch("two-body state must have seven elements"))
+    if alternative_map(F.model)
+        # Differentiate the complete signed map, including the clock and time parameters.
+        # 時間の静的変数と Sundman の時計補正も含む区間写像を二階まで微分する。
+        return transition_jet(q) do v
+            u = F.command(v[8 + length(iw):end], k)
+            alternative_step(F.model, v[ix], u, signed_step(F, v[iw]))
+        end
+    end
     inputs(v) = [v[ix]; F.command(v[8 + length(iw):end], k); signed_step(F, v[iw])]
     y = inputs(q)
     prop = make_propagator(F.model, y[1:end - 1], true, y[end])

@@ -10,6 +10,27 @@
 | [`result/iniguess001.toml`](../../docs/review/2026-12-12-phases/results/result/iniguess001.toml) | MSJLに戻せる更新済みの初期推定。入力と同じファイル名で別のフォルダーに保存します。 |
 | [`result/hddp-result.toml`](../../docs/review/2026-12-12-phases/results/result/hddp-result.toml) | HDDP用の再開設定、対象区間の全節点状態、残差、反復履歴、静的パラメーター、最終乗数。 |
 
+### 伝播方式
+
+補足ファイルの次の欄で指定します。MSJL の重力モデルと座標系は共通設定のままです。
+
+```toml
+[dynamics]
+propagation = "continuous_thrust"
+```
+
+| 設定値 | 慣性系で一定の指令をどう使うか | 消費則 |
+| --- | --- | --- |
+| `continuous_thrust`（省略時） | 時間で二体運動と推力を積分 | 区間内の質量流量が一定 |
+| `impulse_kepler` | 入口質量で速度増分を求め、区間先頭で加速して楕円 Kepler 伝播 | 入口質量を使った指数則 |
+| `sundman` | 軌道角で連続推力を積分し、時計が指定時刻に達する角度幅を解く | 実時間での流量は連続推力と同じ |
+
+方式は全区間共通です。共通設定や対象フェーズの `dynamics.propagation` と指定が異なる場合はエラーになります。固定角度幅の既存モデルは `TwoBodySundman` を使います。
+
+`hddp-result.toml` の `[dynamics]` を再開時にも読みます。`diagnostics.mass_update` と `thrust.interpretation` で消費則と推力の意味を確認できます。`impulse_kepler` の CSV と更新推定に入る N 値は、区間の力積を時間で割った等価推力です。連続推力に変更するときは更新推定を読み、補足側の方式を変更して状態を再計算してください。以前のゲインは別の写像に適用できません。
+
+マスリークなしの検算には `config-native001.toml` と `hddp-native001.toml` を使います。[多周回例](../../docs/review/2026-12-16-propagation/README.md) は局所 RTN 指令を使うため、同じ数値をそのまま MSJL の慣性系成分として解釈できません。
+
 ### 信頼領域の採択規則
 
 補足ファイルの `[trust_region]` か既存の `[solver.trust_region]` のどちらか一方に設定します。

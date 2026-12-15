@@ -2,11 +2,13 @@
 # 局所の推力率と方向。全段で τ = 0 なら質量は厳密に一定。
 include(joinpath(@__DIR__, "..", "scaling", "solve.jl"))
 
-function four_case(i, coordinates; u = nothing, λ = zeros(3), weight = 0.)
+function four_case(i, coordinates; u = nothing, λ = zeros(3), weight = 0.,
+                   propagation = :impulse_kepler)
     # Cartesian controls [τ,dR,dT,dN] or polar [τ,θ,ϕ,ρ], d = ρ n(θ,ϕ).
     # ρ は方向ベクトルの長さ。推力は Tmax τ d、消費は Tmax τ に対応。
     coordinates in (:cartesian, :polar) || throw(ArgumentError("unknown coordinates"))
     isfinite(weight) && weight >= 0 || throw(ArgumentError("invalid stage weight"))
+    mode = HybridDifferentialDynamicProgramming.propagation_name(propagation)
     days, N, Tmax, _ = REV_CASES[i]
     dt = days * DAY * V / (L * N)
     τ₀ = spiral_seed(i)
@@ -20,7 +22,8 @@ function four_case(i, coordinates; u = nothing, λ = zeros(3), weight = 0.)
     end
     function dynamics(s, q, w, k)
         d = polar ? q[4] * heading(q) : q[2:4]
-        return elements(propagate_thrust(local_state(s), d, q[1], Tmax, dt; amplitude = q[1]))
+        mode == :impulse_kepler || return continuous_rtn(local_state(s), d, q[1], Tmax, dt, mode)
+        return elements(equivalent_impulse(local_state(s), d, q[1], Tmax, dt; amplitude = q[1]))
     end
     bounds = polar ?
         (; u_lower = [0., -Inf, -Inf, 0.], u_upper = [1., Inf, Inf, 1.],

@@ -34,11 +34,11 @@ end
 """
     thrust_history(model, trajectory)
 
-Return N+1 elapsed times in seconds and N physical thrust vectors in newtons.
-Each column is constant on the associated interval. The flow-equivalent
-force includes the commanded throttle or the Cartesian smoothing term.
-For Sundman arcs the epochs are reconstructed from the initial state and the
-entire control history. Measured mass changes always use the supplied nodes.
+Return N+1 elapsed times in seconds and N thrust commands in newtons.
+For impulse_kepler these are equivalent interval forces, applied as impulses at
+entry. Otherwise the inertial force is constant on each interval. The flow
+includes commanded throttle or Cartesian smoothing. Fixed-angle arcs reconstruct
+epochs from the initial state. Measured mass changes use the supplied nodes.
 """
 function thrust_history(model::LowThrustModel, traj::Trajectory)
     # F (3 × N) [N] — delivered thrust / 各区間の実推力
@@ -65,11 +65,17 @@ function thrust_history(model::LowThrustModel, traj::Trajectory)
     all(x -> isfinite(x) && x > 0, dt) || throw(ArgumentError("invalid stage duration"))
     mass = (traj.x_all[7, 1:n] .- traj.x_all[7, 2:n + 1]) .* p.msf
     predicted = dt .* h ./ (1000 * p.g0 * p.isp * p.tsf)
+    if propagation_mode(model) == :impulse_kepler
+        # Impulse propellant is exponential in the entry-mass velocity increment.
+        # 等価推力は区間先頭で力積に変換。小さな消費量には expm1 を使う。
+        m = traj.x_all[7, 1:n] .* p.msf
+        predicted .= -m .* expm1.(-predicted ./ m)
+    end
     return (; elapsed_s = [0.0; cumsum(dt)], components_N = F, magnitude_N = magnitude,
             flow_equivalent_N = h, mass_used_kg = mass, predicted_mass_used_kg = predicted)
 end
 
-"""Save one row per constant-thrust interval with the start and end times."""
+"""Save one row per command interval with the start and end times."""
 function save_thrust_history(model::LowThrustModel, traj::Trajectory, path)
     return write_thrust_history(thrust_history(model, traj), path)
 end

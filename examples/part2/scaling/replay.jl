@@ -59,7 +59,7 @@ function inertial_errors(X, F, dt, Tmax, λ)
         q = F[:, k] / Tmax
         τ = norm(q)
         y = [X[:, k]; q; τ]
-        step(y) = propagate_thrust(y[1:7], y[8:10], y[11], Tmax, dt)
+        step(y) = equivalent_impulse(y[1:7], y[8:10], y[11], Tmax, dt)
         @test step(y) ≈ X[:, k + 1] atol = 2e-13
         g = ForwardDiff.gradient(z -> dot(p, step(z)), y)
         p, a, b = g[1:7], g[8:10], g[11]

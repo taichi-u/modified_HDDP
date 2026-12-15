@@ -10,7 +10,7 @@ function comparison_case(i, frame, residual, ε, seed, weights, cost_weight, u_s
     u[1, :] .= seed
     function dynamics(x, u, w, k)
         n = frame == :inertial ? heading(u) : rtn_frame(x) * heading(u)
-        return propagate_thrust(x, n, sqrt(u[1]^2 + ε), Tmax, dt; amplitude = u[1])
+        return equivalent_impulse(x, n, sqrt(u[1]^2 + ε), Tmax, dt; amplitude = u[1])
     end
     if frame == :inertial
         x = EARTH

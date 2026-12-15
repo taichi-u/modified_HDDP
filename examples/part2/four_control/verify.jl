@@ -8,7 +8,7 @@ function direction_audit(dir, i, arc)
     rows = NamedTuple[]
     function step(y)
         x = local_state(y[1:4])
-        return elements(propagate_thrust(x, y[5:7], y[8], Tmax, dt))
+        return elements(equivalent_impulse(x, y[5:7], y[8], Tmax, dt))
     end
     for k in N:-1:1
         u = arc.u[:, k]

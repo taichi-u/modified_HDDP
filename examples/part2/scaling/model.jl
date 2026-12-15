@@ -46,7 +46,7 @@ end
 
 # amplitude * q = F/Tmax. The mass exponent uses a separate scalar for differentiation.
 # 無次元推力と質量則のスカラーを個別に指定し、惰行時の片側微分にも使う。
-function propagate_thrust(x, q, throttle, Tmax, dt; amplitude = 1.)
+function equivalent_impulse(x, q, throttle, Tmax, dt; amplitude = 1.)
     dv = delta_v(x, Tmax, dt)
     rv = kepler(x[1:3], x[4:6] + (amplitude * dv) * q, dt)
     return [rv; x[7] * exp(-V * dv * throttle / (G0 * 2000))]
@@ -57,10 +57,14 @@ function heading(u)
     return [sin(θ) * cos(ϕ), cos(θ) * cos(ϕ), sin(ϕ)]
 end
 
+include(joinpath(@__DIR__, "..", "propagation", "rtn.jl"))
+
 function reduced_case(i, ε; seed = spiral_seed(i), u = nothing, λ = zeros(3),
+                      propagation = :impulse_kepler,
                       weights = ones(3), cost_weight = 1., u_scale = ones(3), λ_scale = ones(3))
     # u = (τ,θ,ϕ) [1, rad, rad]. λ multiplies weighted terminal rows.
     # 制御は推力率と二角。乗数は重みを掛けた終端条件に対応する。
+    mode = HybridDifferentialDynamicProgramming.propagation_name(propagation)
     days, N, Tmax, _ = REV_CASES[i]
     dt = days * DAY * V / (L * N)
     isfinite(ε) && ε >= 0 || throw(ArgumentError("invalid smoothing"))
@@ -74,7 +78,8 @@ function reduced_case(i, ε; seed = spiral_seed(i), u = nothing, λ = zeros(3),
     function dynamics(s, u, w, k)
         x = local_state(s)
         τ = iszero(ε) ? u[1] : sqrt(u[1]^2 + ε)
-        return elements(propagate_thrust(x, heading(u), τ, Tmax, dt; amplitude = u[1]))
+        mode == :impulse_kepler || return continuous_rtn(x, heading(u), τ, Tmax, dt, mode; amplitude = u[1])
+        return elements(equivalent_impulse(x, heading(u), τ, Tmax, dt; amplitude = u[1]))
     end
     phase = HDDPPhase(u; initial = w -> elements(EARTH), dynamics, λ, u_scale, λ_scale,
         phase_cost = (s, w, xn, wn) -> cost_weight * (1 - s[4]),

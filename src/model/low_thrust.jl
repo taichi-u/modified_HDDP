@@ -118,7 +118,12 @@ end
 independent_step(model::TwoBodyProblem) = model.params.Δt
 independent_step(model::Union{TwoBodySundman, DestinySpiral}) = model.params.Δν
 
+propagation_mode(model::TwoBodyProblem) = model.params.propagation
+propagation_mode(::Union{TwoBodySundman, DestinySpiral}) = :sundman
+alternative_map(m) = m isa TwoBodyProblem && propagation_mode(m) != :continuous_thrust
+
 function make_propagator(model::LowThrustModel, y, need_stm, step = independent_step(model))
+    alternative_map(model) && throw(ArgumentError("use low_thrust_step for fixed-time impulse or Sundman maps"))
     p = model.params
     C = model isa TwoBodyProblem ? TwoBodyPropagator : TwoBodySundmanPropagator
     return C(y, (0.0, step); μ = p.μ, isp = p.isp, g0 = p.g0 / (p.lsf / p.tsf^2),
@@ -138,6 +143,14 @@ end
 function low_thrust_step(model, x, u, step = independent_step(model))
     # x (7) — scaled position, velocity, mass / 無次元位置・速度・質量
     # step — signed scaled time or angle [rad] / 符号付きの無次元時間または角度 [rad]
+    if alternative_map(model)
+        all(isfinite, x) && x[7] > 0 && norm(view(x, 1:3)) > 0 && all(isfinite, u) &&
+            (!uses_throttle(model) || (0 <= u[1] <= 1 && throttle_feasible(u, 8eps()))) ||
+            throw(DomainError(x, "invalid two-body state or command"))
+        y = alternative_step(model, x, u, step)
+        all(isfinite, y) && y[7] > 0 || throw(DomainError(y, "invalid propagated state"))
+        return y
+    end
     _, state = propagate(make_propagator(model, [x; u], false, step);
                          save_everystep = false, save_start = false)
     return state[1:7, end]
@@ -164,13 +177,19 @@ function dynamics_func_diff(model::LowThrustModel, x, u, t, p, df)
     controls = 8:7 + size(u, 1)
     Threads.@threads for k in axes(u, 2)
         y = [view(x, :, k); view(u, :, k)]
-        _, _, Φ, Ψ = propagate(make_propagator(model, y, true);
-                               save_everystep = false, save_start = false)
-        @views df.dx[:, :, k] .= Φ[1:7, 1:7, end]
-        @views df.du[:, :, k] .= Φ[1:7, controls, end]
-        @views df.dxx[:, :, :, k] .= Ψ[1:7, 1:7, 1:7, end]
-        @views df.dxu[:, :, :, k] .= Ψ[1:7, 1:7, controls, end]
-        @views df.duu[:, :, :, k] .= Ψ[1:7, controls, controls, end]
+        if alternative_map(model)
+            jet = transition_jet(v -> alternative_step(model, v[1:7], v[controls], independent_step(model)), y)
+            Φ, Ψ = jet.D, jet.D2
+        else
+            _, _, first_order, second_order = propagate(make_propagator(model, y, true);
+                                                       save_everystep = false, save_start = false)
+            Φ, Ψ = view(first_order, :, :, size(first_order, 3)), view(second_order, :, :, :, size(second_order, 4))
+        end
+        @views df.dx[:, :, k] .= Φ[1:7, 1:7]
+        @views df.du[:, :, k] .= Φ[1:7, controls]
+        @views df.dxx[:, :, :, k] .= Ψ[1:7, 1:7, 1:7]
+        @views df.dxu[:, :, :, k] .= Ψ[1:7, 1:7, controls]
+        @views df.duu[:, :, :, k] .= Ψ[1:7, controls, controls]
     end
     df.dp .= 0
     df.dpp .= 0

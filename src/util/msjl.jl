@@ -167,7 +167,16 @@ function msjl_model(config, cfg, extra, tof, n, target)
     scale = [fill(lsf, 3); fill(lsf / tsf, 3); msf]
     force = msjl_positive(1000 * msf * lsf / tsf^2, "force scale")
     tmax = msjl_positive(aux.engine.Tmax, "Tmax")
-    model = TwoBodyProblem(; lsf, tsf, msf, Δt = tof / n / tsf,
+    # MSJL selects the gravity model. HDDP selects its propagation independently.
+    # MSJL の重力モデルと HDDP の伝播方式を分け、指定の衝突を検出する。
+    modes = Symbol[]
+    for table in (get(config, "dynamics", Dict()), dyn)
+        haskey(table, "propagation") && push!(modes, propagation_name(table["propagation"]))
+    end
+    haskey(extra, "dynamics") && push!(modes, dynamics_settings(extra["dynamics"]).propagation)
+    length(unique(modes)) <= 1 || throw(ArgumentError("conflicting propagation settings"))
+    propagation = isempty(modes) ? :continuous_thrust : first(modes)
+    model = TwoBodyProblem(; lsf, tsf, msf, propagation, Δt = tof / n / tsf,
         μ = msjl_positive(extra["gm_km3_s2"], "gm_km3_s2") * tsf^2 / lsf^3,
         g0 = msjl_positive(aux.g0, "g0"), isp = msjl_positive(aux.engine.Isp, "Isp") / tsf,
         control_formulation, dm_eps = get(aux, :dm_eps, 1e-7),
@@ -292,6 +301,8 @@ function msjl_diagnostics(c, status, trace, traj, history = thrust_history(c.pro
     r = phase_constraint_func(model, traj.x_all[:, end], traj.p)
     native = uses_throttle(model)
     out["control_formulation"] = model.params.control_formulation
+    mode = propagation_mode(model)
+    out["dynamics"] = Dict("propagation" => string(mode))
     magnitudes = history.magnitude_N
     h = history.flow_equivalent_N
     used = history.mass_used_kg
@@ -299,7 +310,14 @@ function msjl_diagnostics(c, status, trace, traj, history = thrust_history(c.pro
     predicted = sum(history.predicted_mass_used_kg)
     coast = native ? iszero.(traj.u_all[1, :]) : iszero.(magnitudes)
     factor = (c.tof / length(h)) / (1000 * model.params.g0 * model.params.isp * model.params.tsf)
+    # Compare both flow choices at the same interval entry mass / 同じ区間入口質量で消費差を計算
+    gap = factor .* max.(0., h .- magnitudes)
+    if native && mode == :impulse_kepler
+        m = traj.x_all[7, 1:end-1] .* model.params.msf
+        gap .= -m .* exp.(-factor .* magnitudes ./ m) .* expm1.(-gap ./ m)
+    end
     out["thrust"] = Dict{String, Any}(
+        "interpretation" => mode == :impulse_kepler ? "equivalent_interval_force" : "constant_inertial_force",
         "frame" => c.extra["target_frame"],
         "center_id" => c.extra["center_id"],
         "elapsed_s" => history.elapsed_s,
@@ -321,6 +339,9 @@ function msjl_diagnostics(c, status, trace, traj, history = thrust_history(c.pro
         "quality" => string(traj.quality),
         "second_order" => string(traj.second_order),
         "scope" => "selected_forward_arc",
+        "propagation" => string(mode),
+        "mass_update" => mode == :impulse_kepler ? "exponential_entry_mass" : "integrated_flow",
+        "time_grid" => "fixed_seconds",
         "msjl_control_formulation" => c.formulation,
         "msjl_massflow_model" => c.flow,
         "hddp_dm_eps" => model.params.dm_eps,
@@ -331,7 +352,7 @@ function msjl_diagnostics(c, status, trace, traj, history = thrust_history(c.pro
         "predicted_mass_used_kg" => predicted,
         "mass_balance_error_kg" => mass - predicted,
         "coast_mass_loss_kg" => sum(used[coast]),
-        "relaxation_gap_kg" => native ? factor * sum(max.(0, h .- magnitudes)) : 0.0,
+        "relaxation_gap_kg" => native ? sum(gap) : 0.0,
         "cost" => phase_cost_func(model, traj.x_all[:, end], traj.p),
         "residual_inf_scaled" => norm(r, Inf),
         "residual_rv" => r .* c.scale[1:6],
