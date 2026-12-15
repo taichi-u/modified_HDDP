@@ -1,0 +1,14 @@
+Julia 1.12.6, BLAS threads = 1, Julia threads = 4
+Numerical experiments in examples/part2/relaxation
+Test set                                      Pass  Total
+Part 2, direct controls                        100    100
+Continuation and zero-leak replay              430    430
+Zero-leak directional derivatives              140    140
+Case 1 continuation and eccentricity           120    120
+MSJL, mass smoothing and physical replay       205    205
+Nominal thrust history                          97     97
+Total                                         1092   1092
+
+Counts are assertions, including consistency checks on unsuccessful runs.
+For solver status see direct.csv, cartesian.csv, physical.csv, multirev.csv,
+msjl.csv and msjl-recheck.csv. The package-wide suite is counted separately.

@@ -9,6 +9,9 @@ The Julia package name remains `HybridDifferentialDynamicProgramming`.
  · [全131式とテスト](docs/review/2026-12-15-papers/equations.md)
  · [Marp PDF](docs/review/2026-12-15-papers/audit.pdf)
 
+[HDDP の収束判定・信頼領域・マスリークの感度試験](docs/review/2026-12-15-relaxation/README.md)
+ · [地球・火星の推力履歴と数値結果 PDF](docs/review/2026-12-15-relaxation/relaxation.pdf)
+
 ## Run the package
 
 The recursive solver builds on [PR #3](https://github.com/taichi-u/modified_HDDP/pull/3).
