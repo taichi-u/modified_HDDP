@@ -3,6 +3,8 @@
 This is an independent development copy of [Naoya Ozaki's HDDP solver](https://github.com/naoyaozaki/HybridDifferentialDynamicProgramming.jl).
 The Julia package name remains `HybridDifferentialDynamicProgramming`.
 
+[Numerical notation and source guide / 数式と実装の対応表](docs/notation.md)
+
 ## Run the package
 
 The phase and policy branch builds on [PR #2](https://github.com/taichi-u/modified_HDDP/pull/2).
@@ -31,16 +33,16 @@ using HybridDifferentialDynamicProgramming
 model = TwoBodyProblem(control_formulation=:magnitude_relaxed_direction)
 initial = load_trjdata_from_toml("data/twobody_traj_iniguess001.toml")
 opts = load_config_from_toml("data/twobody_config001.toml")
-status, trace, z = solve(HDDP(model, initial); opts..., is_silent=true)
+status, trace, traj = solve(HDDP(model, initial); opts..., is_silent=true)
 @assert status == :solved
-save_thrust_history(model, z, "thrust.csv")
+save_thrust_history(model, traj, "thrust.csv")
 ```
 
 ```sh
 julia --project=. scripts/plot-thrust.jl thrust.csv figures
 ```
 
-The four rows of `z.u_all` store throttle τ and direction d, with 0 ≤ τ ≤ 1
+The four rows of `traj.u_all` store throttle τ and direction d, with 0 ≤ τ ≤ 1
 and ‖d‖ ≤ 1. The physical force is Tmax τ d, and mass flow is based on
 Tmax τ even if ‖d‖ < 1. The CSV reports the magnitude and three signed
 components in newtons, flow-equivalent force, and interval mass balance.
@@ -92,9 +94,9 @@ julia --project=. scripts/run-phases.jl data/msjl/phases/config.toml transfer/in
 ```julia
 using HybridDifferentialDynamicProgramming
 c = load_msjl_phases("data/msjl/phases/config.toml", "data/msjl/phases/iniguess.toml", "data/msjl/phases/hddp.toml")
-status, history, z = solve(c.problem; c.options...)
-@show status z.parameters z.epoch_s z.nodes[7,:]
-files = save_msjl_phases(c, status, history, z, "transfer-api")
+status, trace, traj = solve(c.problem; c.options...)
+@show status traj.parameters traj.epoch_s traj.nodes[7, :]
+files = save_msjl_phases(c, status, trace, traj, "transfer-api")
 ```
 
 `solve(::MultiPhaseProblem)` uses projected multiple shooting, with
@@ -116,15 +118,15 @@ and [Marp slides](docs/review/2026-12-12-phases/hddp-phases.pdf).
 ```julia
 using HybridDifferentialDynamicProgramming
 p = HDDP(LQR(), load_trjdata_from_toml("data/lqr_traj_iniguess001.toml"))
-status, trace, z = solve(p; policy_file="lqr-policy.toml")
+status, trace, traj = solve(p; policy_file="lqr-policy.toml")
 s = load_policy_from_toml("lqr-policy.toml")
 u = policy_control(p.model, s, 1, p.x0)
-α, β, γ = z.policy.α_all, z.policy.β_all, z.policy.γ_all
+α, β, γ = traj.policy.α_all, traj.policy.β_all, traj.policy.γ_all
 ```
 
 `solve` keeps one snapshot by default. In HDDP it contains the final converged
 sweep or the last accepted sweep and its **pre-update** operating point.
-A failed or zero-iteration run with no usable sweep returns `z.policy === nothing`
+A failed or zero-iteration run with no usable sweep returns `traj.policy === nothing`
 and writes no policy. A projected run instead reports `method = :linearized` for
 a separate local controller with frozen parameters and unit control regularization
 around the returned trajectory. This feedback uses first variations and a
@@ -132,7 +134,7 @@ Gauss–Newton terminal metric. It is evaluated before projection and does not
 differentiate the active set. It is not a record of the projected step.
 
 In interval k the raw increment is
-`α[:,k] + β[:,:,k] * (x - x_ref[:,i]) + γ[:,:,k] * Δλ`, with `i=k` for forward
+`α[:, k] + β[:, :, k] * (x - x_ref[:, i]) + γ[:, :, k] * Δλ`, with `i=k` for forward
 and `i=k+1` for backward propagation. Use `policy_control` with the same model
 for the stored step cap, units and projection. The cone controller updates
 (τ, τd) and returns (τ, d). Set `Δλ=zeros(length(s.λ_ref))` to suppress the

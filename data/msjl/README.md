@@ -26,8 +26,8 @@ julia --project=. --startup-file=no --compiled-modules=no --pkgimages=no scripts
 ```julia
 using HybridDifferentialDynamicProgramming
 c = load_msjl_case("data/msjl/config001.toml", "data/msjl/iniguess001.toml", "data/msjl/hddp001.toml")
-status, trace, z = solve(c.problem; c.options...)
-files = save_msjl_result(c, status, trace, z, "result-julia")
+status, trace, traj = solve(c.problem; c.options...)
+files = save_msjl_result(c, status, trace, traj, "result-julia")
 ```
 
 ### 無推力時に質量を保つ4変数形式
@@ -49,7 +49,7 @@ massflow_model = "native"
 dm_eps = 0.0
 ```
 
-| HDDPの指定 | `z.u_all[:,k]` の意味 | 質量流量の計算 |
+| HDDPの指定 | `traj.u_all[:, k]` の意味 | 質量流量の計算 |
 | --- | --- | --- |
 | `cartesian` | 無次元の直交推力3成分 | 無次元推力の二乗和に正の `dm_eps` を加えて平方根を取る。推力ゼロでもわずかな消費が残る |
 | `magnitude_relaxed_direction` | 無次元のスロットル τ と方向 d の3成分 | 実推力は `Tmax * τ * d`、燃料消費率は `Tmax * τ / (g0 * Isp)`。τ がゼロなら質量は変化しない |

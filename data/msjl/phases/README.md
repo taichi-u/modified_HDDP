@@ -43,7 +43,7 @@ julia --project=. --startup-file=no --compiled-modules=no --pkgimages=no scripts
 - 各節点の成分名は `x, y, z, vx, vy, vz, mass` です。順に km、km/s、kg を使います。`state` の配列順も同じです。MSJL側にある状態は補足に重複記載できません。
 - 弧は時刻順です。`tau_fwd`・`tau_back` はどちらも0から1の等間隔です。`tof_fwd > 0`、`tof_back < 0` です。HDDP内部では飛行時間とその範囲は正で、後退時だけ積分刻みの符号を反転します。`duration_parameter` に変数名を設定すると飛行時間が動きます。
 - 1つのMSJLフェーズの両側を使うときは、同じ `phase_index` の後退弧、前進弧の順に並べます。両方が共有する中央の節点をMSJL側の基準点にします。指定したフェーズで空でない側はすべて含めます。
-- 推力の符号はどちらの向きでも同じです。MSJLの後退側では積分順に指令が並びます。受け渡し時に列の順序を反転し、HDDPの `z.phases[i]` とCSVは常に物理時刻の昇順に保ちます。[単位と推力の表現](../README.md)も参照してください。
+- 推力の符号はどちらの向きでも同じです。MSJLの後退側では積分順に指令が並びます。受け渡し時に列の順序を反転し、HDDPの `traj.phases[i]` とCSVは常に物理時刻の昇順に保ちます。[単位と推力の表現](../README.md)も参照してください。
 - `scale` は変数の無次元変化1に対応する物理量です。省略時は `max(1, abs(初期値))` で、再開ファイルに決定値を保存します。同名の変数は初期値、範囲、スケールが等しい場合に共有できます。質量と飛行時間の変数には正の下限を設定します。時刻の等式は `(計算時刻 - et_s) / scale_s` です。
 
 ### 初期質量や端点速度も動かす場合
@@ -90,20 +90,21 @@ julia --project=. --startup-file=no --compiled-modules=no --pkgimages=no scripts
 
 ```julia
 using HybridDifferentialDynamicProgramming
-m = TwoBodyProblem(μ=0., lsf=1., tsf=1., msf=1., g0=1., isp=1.,
-    max_thrust=1., cmf=1., control_formulation=:magnitude_relaxed_direction)
-T  = StaticParameter(:T, 4.; lower=3., upper=6., scale=1.)
-mi = StaticParameter(:mi, 8.5; lower=6., upper=11., scale=2.)
-mf = StaticParameter(:mf, 6.2; lower=3., upper=10., scale=1.5)
-xf = StaticParameter(:xf, 1.6; scale=.2)
-a  = ShootingPhase(m, repeat([.5,1.,0.,0.],1,3); direction=:backward,
-                   duration_s=T, optimize_controls=false)
-nodes = [[1.,0.,0.,0.,0.,0.,mi], [xf,0.,0.,log(4/3),0.,0.,mf]]
-p = MultiPhaseProblem([a], nodes;
-    objective=b->(b.p.T-4.)^2 + ((b.p.mi-10.)/2.)^2)
-status, trace, z = solve(p; is_silent=true)
+m = TwoBodyProblem(μ = 0., lsf = 1., tsf = 1., msf = 1., g0 = 1., isp = 1.,
+    max_thrust = 1., cmf = 1., control_formulation = :magnitude_relaxed_direction)
+# T [s], mi, mf [kg], xf [km] — duration, endpoint masses and final x / 飛行時間、両端質量、終端位置
+T = StaticParameter(:T, 4.; lower = 3., upper = 6., scale = 1.)
+mi = StaticParameter(:mi, 8.5; lower = 6., upper = 11., scale = 2.)
+mf = StaticParameter(:mf, 6.2; lower = 3., upper = 10., scale = 1.5)
+xf = StaticParameter(:xf, 1.6; scale = .2)
+a = ShootingPhase(m, repeat([.5, 1., 0., 0.], 1, 3); direction = :backward,
+                  duration_s = T, optimize_controls = false)
+nodes = [[1., 0., 0., 0., 0., 0., mi], [xf, 0., 0., log(4 / 3), 0., 0., mf]]
+prob = MultiPhaseProblem([a], nodes;
+    objective = b -> (b.p.T - 4.)^2 + ((b.p.mi - 10.) / 2.)^2)
+status, trace, traj = solve(prob; is_silent = true)
 @assert status == :solved
-@show z.parameters  # T ≈ 4.375, mi ≈ 8.75, mf ≈ 6.5625
+@show traj.parameters  # T ≈ 4.375, mi ≈ 8.75, mf ≈ 6.5625
 ```
 
 Julia API の `objective` と `equalities` は、`b.states`、`b.epoch_s`、`b.durations_s`、`b.p` を受け取る微分可能な関数です。追加の独立変数は `parameters=[StaticParameter(...)]` で渡します。目的関数はスカラー、等式はベクトルを返します。二体問題では弧ごとの `cmf × (物理時刻順の始点質量 − 終点質量)` が自動で加わります。各質量は kg です。
