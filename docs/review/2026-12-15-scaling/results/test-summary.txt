@@ -1,0 +1,24 @@
+Julia 1.12.6 on Windows, 4 Julia threads, 1 BLAS thread in orbit studies
+Package images, startup file and compiled modules disabled
+
+examples/part2/scaling/run.jl                          Pass     Total
+Units, rank and rotation invariance                      47        47
+Controlled first-stage comparisons                      424       424
+Case 1, HDDP and Cartesian replay                       527       527
+Case 2, HDDP and Cartesian replay                       773       773
+Case 3, HDDP and Cartesian replay                      1287      1287
+Case 4, HDDP and Cartesian replay                      2171      2171
+examples/part2/scaling/shortcuts.jl
+Zero smoothing from the start or after one stage         62        62
+Subtotal                                               5291      5291
+
+scripts/test-windows.jl                                2041      2041
+Total                                                  7332      7332
+
+These are test assertions. They include checks on unsuccessful controls
+and intermediate stages. See path.csv, comparison.csv, direct.csv and
+jump.csv for each status. All four final zero-smoothing stages in path.csv
+passed the enabled first-order tests. The curvature test is separate.
+
+Two executions reproduced the same SHA-256 hashes for the 19 CSV and
+TOML files (17 from run.jl, 2 from shortcuts.jl).

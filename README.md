@@ -15,6 +15,10 @@ The Julia package name remains `HybridDifferentialDynamicProgramming`.
 [推力上限を一度上げてから戻す試験](docs/review/2026-12-15-thrust-limits/README.md)
  · [推力履歴と収束結果 PDF](docs/review/2026-12-15-thrust-limits/limits.pdf)
 
+[多周回4例の終端条件・スケーリングと重みの比較](docs/review/2026-12-15-scaling/README.md)
+ · [Marp PDF](docs/review/2026-12-15-scaling/scaling.pdf)
+ · [リークなしの検算結果](docs/review/2026-12-15-scaling/results/solutions.csv)
+
 ## Run the package
 
 The recursive solver builds on [PR #3](https://github.com/taichi-u/modified_HDDP/pull/3).
