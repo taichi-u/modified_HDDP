@@ -1,0 +1,15 @@
+Julia 1.12.6, 4 Julia threads, 1 BLAS thread
+
+Experiment                                          Pass    Total
+Thrust caps, Part 2 Table 4                         1036     1036
+Mars cap continuation and unregularized checks       3419     3419
+Subtotal                                            4455     4455
+
+Regression checks for the previous experiments
+Part 2, direct controls                              100      100
+Continuation and zero-leak replay                    430      430
+Total                                               4985     4985
+
+All 11 regenerated files from the previous orbits.jl run matched by SHA-256.
+Test totals include consistency checks for unsuccessful solves.
+See the status field in the CSVs for convergence by trial.

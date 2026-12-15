@@ -3,16 +3,16 @@
 include(joinpath(@__DIR__, "orbits.jl"))
 using ForwardDiff
 
-function check_coasts(dir)
-    out = joinpath(dir, "coasts.csv")
+function check_coasts(dir; tag = "mars-free", limit = 1., outname = "coasts.csv", basis = "frames.toml")
+    out = joinpath(dir, outname)
     ispath(out) && error("existing file: $out")
-    saved = load_policy_from_toml(joinpath(dir, "mars-free-policy.toml"))
+    saved = load_policy_from_toml(joinpath(dir, "$tag-policy.toml"))
     arc = only(saved.phases).ref
-    bases = TOML.parsefile(joinpath(dir, "frames.toml"))["column_major_3x3"]
+    bases = TOML.parsefile(joinpath(dir, basis))["column_major_3x3"]
     days, N, Tmax, _ = MARS_CASE
     dt = days * DAY * V / (L * N)
     forces = [parse.(Float64, split(line, ',')[4:6]) for line in
-              readlines(joinpath(dir, "mars-free.csv"))[2:end]]
+              readlines(joinpath(dir, "$tag.csv"))[2:end]]
     @test length(forces) == length(bases) == N
     # p = ∂(1 − m_f/M + λᵀψ)/∂x, q = F/Tmax, τ = ‖q‖. All are dimensionless.
     # q と τ を独立に微分し、τ = ‖q‖ の片側微分を後から合成する。
@@ -21,7 +21,7 @@ function check_coasts(dir)
     for k in N:-1:1
         u = arc.u[:, k]
         n = normalize(reshape(bases[k], 3, 3) * [1.; u[2:3]])
-        τ = u[1]
+        τ = u[1]  # F / 0.5 N, upper bound = limit / 元の力単位を維持する
         q = τ * n
         @test Tmax * q ≈ forces[k] atol = 1e-14
         function transition(y)
@@ -39,7 +39,7 @@ function check_coasts(dir)
         slope = b - norm(g)
         radial = b + dot(g, n)
         tangent = norm(g - n * dot(g, n))
-        kind = iszero(τ) ? :coast : τ >= 1 - 1e-12 ? :full : :interior
+        kind = iszero(τ) ? :coast : τ >= limit - 1e-12 ? :full : :interior
         residual = kind == :coast ? max(0., -slope) :
                 max(tangent, kind == :full ? max(0., radial) : abs(radial))
         @test residual <= TIGHT.kkt_residual

@@ -61,13 +61,16 @@ function direct_trials(io)
     end
 end
 
-# q = F/Tmax (3 × N), ε is in squared throttle units, λ is the terminal multiplier.
-# q は正規化推力、ε はその大きさの二乗に加える平滑化量。速度増分には加えない。
-function cartesian(i, ε; u = nothing, λ = nothing)
-    days, N, Tmax, _ = orbit_data(i)
+# q = F/(scale*T₀) (3 × N). Changing the physical limit alone keeps the units fixed.
+# T₀ [N] は元の推力上限。制約の倍率 limit と無次元化の倍率 scale を独立に指定する。
+function cartesian(i, ε; u = nothing, λ = nothing, limit = 1., scale = 1.)
+    all(t -> isfinite(t) && t > 0, (limit, scale)) || throw(ArgumentError("invalid thrust scaling"))
+    days, N, T₀, _ = orbit_data(i)
+    unit_force = T₀ * scale
+    bound2 = (limit / scale)^2
     dt = days * DAY * V / (L * N)
     function dynamics(x, q, w, k)
-        dv = delta_v(x, Tmax, dt)
+        dv = delta_v(x, unit_force, dt)
         rv = kepler(x[1:3], x[4:6] + dv * q, dt)
         return [rv; x[7] * exp(-V * dv * sqrt(dot(q, q) + ε) / (G0 * 2000))]
     end
@@ -75,7 +78,7 @@ function cartesian(i, ε; u = nothing, λ = nothing)
         λ = isnothing(λ) ? zeros(i == 0 ? 6 : 2) : λ,
         phase_cost = (x, w, xn, wn) -> 1 - x[7],
         equalities = (x, w, xn, wn) -> target_error(i, x),
-        inequalities = (x, q, w, k) -> [dot(q, q) - 1])
+        inequalities = (x, q, w, k) -> [dot(q, q) - bound2])
     return RecursiveHDDP(phase)
 end
 
@@ -124,7 +127,7 @@ end
 
 # Restore the original mass law. The local direction chart comes from this run alone.
 # 元の指数型の質量則に戻す。各区間の方向基底は今回の直交成分解だけから決める。
-function direction_case(previous, mode)
+function direction_case(previous, mode; limit = 1.)
     arc = only(previous.phases)
     days, N, Tmax, _ = MARS_CASE
     dt = days * DAY * V / (L * N)
@@ -135,8 +138,8 @@ function direction_case(previous, mode)
         q = arc.u[:, k]
         n = iszero(norm(q)) ? [1., 0., 0.] : normalize(q)
         push!(frames, [n nullspace(n')])
-        lo[1, k], hi[1, k] = 0., 1.
-        u[1, k] = min(1., norm(q))
+        lo[1, k], hi[1, k] = 0., limit
+        u[1, k] = min(limit, norm(q))
         if mode != :free && norm(q) <= 1e-5
             # Freeze just the direction, or the entire coast / 方向のみ固定、または惰行を固定。
             rows = mode == :directions ? (2:3) : (1:3)
@@ -162,8 +165,8 @@ function check_policy(dir, name, z)
     @test only(saved.phases).ref.x == only(z.phases).x
 end
 
-function physical_mars(dir, io, previous, mode)
-    prob, direction, frames = direction_case(previous, mode)
+function physical_mars(dir, io, previous, mode; limit = 1., tag = "mars-$mode", series = nothing)
+    prob, direction, frames = direction_case(previous, mode; limit)
     criteria = mode == :free ? TIGHT : CURVED
     status, trace, z = solve(prob; σ = 100., Δ_ini = .05, ϵ2 = .5, cutoff = 1e-11,
         safeguards = true, max_minor_iter = 350, optimality = criteria)
@@ -175,13 +178,13 @@ function physical_mars(dir, io, previous, mode)
     # Reconstruct the trajectory from F [N] alone / 出力する推力3成分だけで再構成する。
     x = copy(EARTH)
     total_dv = 0.
-    open(joinpath(dir, "mars-$mode.csv"), "w") do thrust
+    open(joinpath(dir, "$tag.csv"), "w") do thrust
         for k in 1:N
             F = forces[:, k]
             dv = delta_v(x, norm(F), dt)
             total_dv += V * dv
             x = impulse(x, iszero(dv) ? [1., 0., 0.] : normalize(F), dv, dt)
-            @test norm(F) <= Tmax + 1e-12
+            @test norm(F) <= limit * Tmax + 1e-12
             @test x ≈ arc.x[:, k + 1] atol = 1e-11
             write_row(thrust, (; k, start_day = (k - 1) * days / N, end_day = k * days / N,
                 Fx_N = F[1], Fy_N = F[2], Fz_N = F[3], magnitude_N = norm(F),
@@ -191,22 +194,25 @@ function physical_mars(dir, io, previous, mode)
     end
     r = target_error(0, x)
     @test M * x[7] ≈ M * exp(-total_dv / (G0 * 2000)) atol = 1e-9
-    write_row(io, (; mode, report..., coast = count(iszero, arc.u[1, :]),
+    row = (; mode, report..., coast = count(iszero, arc.u[1, :]),
         replay_f = norm(r), replay_kg = M * x[7], position_km = norm(r[1:3]) * L,
-        speed_m_s = norm(r[4:6]) * V * 1000, dv_km_s = total_dv))
+        speed_m_s = norm(r[4:6]) * V * 1000, dv_km_s = total_dv)
+    write_row(io, isnothing(series) ? row : (; series, tag, limit, Tmax_N = limit * Tmax, row...))
     println((; mode, report))
     flush(stdout)
-    if mode == :free || mode == :coasts
+    if isnothing(series) && (mode == :free || mode == :coasts)
         @test status == :solved
         @test norm(r) < 3e-10
         @test abs(M * x[7] - MARS_CASE[4]) < .1
     end
-    status == :solved && check_policy(dir, "mars-$mode", z)
+    status == :solved && check_policy(dir, tag, z)
     if mode == :free
-        open(joinpath(dir, "frames.toml"), "w") do file
+        basis = isnothing(series) ? "frames.toml" : "$tag-frames.toml"
+        open(joinpath(dir, basis), "w") do file
             TOML.print(file, Dict("column_major_3x3" => vec.(frames)))
         end
     end
+    return row, z
 end
 
 function run_orbits(dir)
