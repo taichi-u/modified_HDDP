@@ -3,6 +3,26 @@
 This is an independent development copy of [Naoya Ozaki's HDDP solver](https://github.com/naoyaozaki/HybridDifferentialDynamicProgramming.jl).
 The Julia package name remains `HybridDifferentialDynamicProgramming`.
 
+## HDDP Studio
+
+[公開版を開く](https://hddp-studio.taichi-uchida-offici.chatgpt.site/) · [ローカル版 ZIP](https://github.com/taichi-u/modified_HDDP/releases/download/studio-v1.0.0/HDDP-Studio.zip) · [起動方法](studio/portable/README.md) · [操作ガイド](studio/README.md)
+
+公開版は Julia で計算した 27 ケースの比較と、手元の入力のプレビューに対応します。独自条件での最適化には ZIP を展開し、Julia 1.12 以降を使ってローカル版を起動してください。
+
+The public viewer compares 27 precomputed cases. To optimize a new trajectory on your computer,
+install Julia 1.12 or later, extract the release ZIP and run `Start-HDDP.cmd` on Windows
+or `sh Start-HDDP.command` on macOS and Linux. The first run downloads the dependencies.
+
+After setting up the root project, run the following commands from this directory.
+The first command installs the separate UI dependencies once.
+
+```sh
+julia --project=studio -e 'using Pkg; Pkg.instantiate()'
+julia --project=studio --threads=2,1 --gcthreads=1 studio/start.jl
+```
+
+## Numerical guides
+
 [Numerical notation and source guide / 数式と実装の対応表](docs/notation.md)
 
 [離散力積・連続推力・Sundman の選択と多周回4例の再最適化](docs/review/2026-12-16-propagation/README.md)

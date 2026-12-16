@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>HDDP Studio | 軌道設計と結果の比較</title>
+  <meta name="description" content="二体問題の軌道と推力履歴をブラウザで確認。HDDP で計算した低推力の遷移事例を比較できます。">
+  <link rel="icon" href="/mark.svg">
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+<header>
+  <strong><img src="/mark.svg" alt="" width="27" height="27">HDDP <span>Studio</span></strong>
+  <div class="menu">
+    <button aria-expanded="false">ファイル</button>
+    <div hidden>
+      <button data-action="new">新しいケース</button>
+      <button data-action="open">ケースを開く…<kbd>Ctrl O</kbd></button>
+      <button data-action="save">設計を保存<kbd>Ctrl S</kbd></button>
+      <button data-action="run">計算結果を見る<kbd>Ctrl ↵</kbd></button>
+      <hr>
+      <button data-action="local">ローカル版を入手</button>
+    </div>
+  </div>
+  <div class="menu">
+    <button aria-expanded="false">表示</button>
+    <div hidden>
+      <button data-tab="design">設計</button>
+      <button data-tab="compare">比較</button>
+      <button data-tab="results">結果</button>
+      <hr>
+      <button data-action="xy">XY 平面</button>
+      <button data-action="3d">3D 表示</button>
+      <button data-action="reset">視点をリセット</button>
+    </div>
+  </div>
+  <button data-action="help">ヘルプ</button>
+  <button class="local" data-action="local" aria-label="ローカル版を入手"><svg width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M10 2v10m-4-4 4 4 4-4M3 12v5h14v-5"/></svg><span>ローカル版</span></button>
+  <span class="connection ok"><i></i><span>公開版</span></span>
+</header>
+<main>
+  <nav aria-label="ワークスペース">
+    <button data-tab="design" aria-current="page"><i data-icon="sliders"></i>設計</button>
+    <button data-tab="compare"><i data-icon="activity"></i>比較</button>
+    <button data-tab="results"><i data-icon="chart"></i>結果</button>
+    <button data-action="help" title="使い方"><i data-icon="help"></i>ガイド</button>
+  </nav>
+  <section class="panel" id="design">
+    <form id="form">
+      <div class="scroll">
+        <div class="panel-head"><h1>ケース設定</h1><button type="button" data-action="open" class="link"><i data-icon="folder"></i>TOML を開く</button></div>
+        <div class="fields">
+          <label>ケース名<input required id="name" maxlength="80" value="太陽周回遷移 01" autocomplete="off"></label>
+          <label>サンプル<select id="sample">
+            <option value="solar">太陽周回遷移</option>
+            <option value="native">ランデブー · 4 変数</option>
+            <option value="cartesian">ランデブー · 3 変数</option>
+            <option value="custom" hidden>読み込みデータ</option>
+          </select></label>
+        </div>
+        <details open><summary>軌道条件 <small id="phase"></small></summary>
+          <div class="fields">
+            <div class="pair">中心天体<span id="center">—</span></div>
+            <label>伝播方式<select name="propagation"><option value="continuous_thrust">連続推力</option><option value="impulse_kepler">離散力積 + Kepler</option><option value="sundman">Sundman</option></select></label>
+            <label>飛行時間<span class="unit"><input name="tof_fwd" type="number" min="0" step="any" required><small id="timeunit">日</small></span></label>
+            <label>初期質量<span class="unit"><input name="mass" type="number" min="0" step="any" required><small>kg</small></span></label>
+            <label>最大推力<span class="unit"><input name="Tmax" type="number" min="0" step="any" required><small>N</small></span></label>
+            <label>比推力<span class="unit"><input name="Isp" type="number" min="0" step="any" required><small>s</small></span></label>
+          </div>
+        </details>
+        <details><summary>初期状態と終端目標 <small id="frame"></small></summary><div id="vectors"></div></details>
+        <details open><summary>ソルバー設定 <small>HDDP</small></summary>
+          <div class="fields">
+            <div class="pair">制御変数<span id="control">—</span></div>
+            <label>最大反復回数<input name="max_minor_iter" type="number" min="0" max="100000" required></label>
+            <label>制約許容値<input name="tol_feasible" type="number" min="0" step="any" required></label>
+            <label>最適性許容値<input name="tol_optimal" type="number" min="0" step="any" required></label>
+            <label>初期信頼領域 Δ<input name="Δ_ini" type="number" min="0" step="any" required></label>
+            <label>採択規則<select name="acceptance_rule"><option value="symmetric">両側判定</option><option value="one_sided">片側判定</option><option value="symmetric_filter">両側 + フィルター</option></select></label>
+            <label class="check"><input type="checkbox" name="record_policy">制御則を保存</label>
+            <p class="note" hidden id="customstop">入力ファイルの optimality / quality に明示された条件が優先されます。</p>
+          </div>
+        </details>
+      </div>
+      <output id="error" hidden></output>
+      <p class="public-note">サンプルは Julia で計算済みです。独自の設定はこの端末で編集・保存できます。</p>
+      <div class="actions">
+        <button class="outline" data-action="save" type="button" disabled><i data-icon="save"></i>保存</button>
+        <button class="primary" type="submit" id="run" disabled><span>計算結果を見る</span> <kbd>Ctrl ↵</kbd></button>
+      </div>
+    </form>
+  </section>
+  <section id="compare" hidden>
+      <div class="panel-head"><h1>計算結果の比較</h1><button data-tab="design" class="link">設計に戻る</button></div>
+      <div class="filters"><label>サンプル<select id="compare-model"><option value="solar">太陽周回遷移</option><option value="native">ランデブー · 4 変数</option><option value="cartesian">ランデブー · 3 変数</option><option value="">すべて</option></select></label>
+      <label>並び順<select id="sort"><option value="sequence">伝播方式・採択規則</option><option value="mass">消費量が少ない順</option><option value="residual">残差が小さい順</option></select></label>
+      <label><input type="checkbox" id="converged">収束したケースのみ</label></div>
+      <p class="notice">各行の「詳細」で、Julia が計算した軌道・推力・収束履歴を確認できます。消費量を比較する際は終了判定と制約残差も確認してください。</p>
+      <div class="scroll"><table><thead><tr><th>サンプル</th><th>伝播方式</th><th>採択規則</th><th>終了判定</th><th>消費量 [kg]</th><th>制約残差</th><th></th></tr></thead><tbody></tbody></table></div>
+    </section>
+  <section class="panel" id="results" hidden>
+    <div class="panel-head"><h1>計算結果</h1><button class="link" data-tab="compare">一覧で比較</button></div>
+    <div class="fields"><input type="search" id="search" placeholder="ケース名・伝播方式で検索" aria-label="ケース名で検索"></div>
+    <div id="resultlist" class="scroll"></div>
+    <div id="downloads"></div>
+  </section>
+  <div id="workspace">
+    <section class="figure" id="mainplot">
+      <div class="plothead">
+        <h2 id="plot-title">軌道プレビュー</h2><span id="plot-info"></span>
+        <div class="tools">
+          <div class="toggle"><button data-action="xy" aria-pressed="true">XY 平面</button><button data-action="3d" aria-pressed="false">3D</button></div>
+          <button data-action="zoom-in" title="拡大" aria-label="拡大"><i data-icon="plus"></i></button>
+          <button data-action="zoom-out" title="縮小" aria-label="縮小"><i data-icon="minus"></i></button>
+          <button data-action="reset" title="視点をリセット" aria-label="視点をリセット"><i data-icon="fit"></i></button>
+          <button data-action="expand" title="表示領域を切り替え" aria-label="表示領域を切り替え"><i data-icon="expand"></i></button>
+        </div>
+      </div>
+      <div id="orbit" class="plot"><span class="empty">軌道を計算しています…</span></div>
+    </section>
+    <div id="dock">
+      <section class="figure">
+        <div class="plothead"><h2 id="chart-title">推力履歴</h2><div id="charttools" class="toggle"></div></div>
+        <div id="chart" class="plot"></div>
+      </section>
+      <section class="metrics"><div class="plothead"><h2 id="metric-title">初期推定</h2></div><div id="stats"></div></section>
+    </div>
+  </div>
+</main>
+<footer><span id="status" role="status">準備中…</span><span id="counts"></span></footer>
+<dialog id="modal"><div class="panel-head"><h1 id="modal-title"></h1><button data-action="close" aria-label="閉じる"><i data-icon="close"></i></button></div><div id="content"></div></dialog>
+</body></html>

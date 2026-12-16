@@ -1,0 +1,16 @@
+center_id = 10
+gm_km3_s2 = 1.327124400419393e11
+lagrange_multiplier = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+phase_index = 1
+static_param = [10.0]
+target_frame = "ECLIPJ2000"
+target_rv = [-2.3196654095395482e8, 4.7217127704498865e7, -760771.1164514333, -10.28732325887673, -22.18251044036947, -0.8442143848811827]
+
+[dynamics]
+propagation = "continuous_thrust"
+
+[solver]
+is_silent = true
+max_minor_iter = 150
+tol_feasible = 1.0e-8
+tol_optimal = 1.0e-9

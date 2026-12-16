@@ -8,6 +8,8 @@ Solve Hybrid Differential Dynamic Programming (HDDP) problem.
 - `throttle_step`: only `"hddp"` is accepted. Four-input TwoBodyProblem uses
   the recursive sweep. See `solve_native` for its trust region and scaling defaults.
 - `record_policy`: attach the last accepted or converged HDDP sweep (default true).
+- `on_iteration`: optional callback receiving `(; iteration, cost, residual_inf, accepted)`
+  after each recorded decision. Metrics refer to the current point after acceptance.
 - `policy_file`: optional new TOML path. Written if a policy is available.
 - `max_minor_iter`: maximum minor iterations (default value is 300)
 - `tol_optimal` : Tolerance of optimality (default value is 1.0e-10)

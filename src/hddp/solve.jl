@@ -22,6 +22,7 @@ carry first-phase parameters. Optional variants use scaling = :hessian or
 use_filter = true is the compatibility spelling for :symmetric_filter.
 Pass workspace = HDDPWorkspace(storage = :recompute) to regenerate interval
 derivatives on demand. The default :store keeps them across rejected steps.
+An optional on_iteration callback receives scalar progress after each decision.
 """
 function solve(prob::RecursiveHDDP; σ = 1., kσ = 1.1, trust_region = (;), acceptance_rule = nothing,
                Δ_ini = nothing, Δ_min = nothing, Δ_max = nothing, ϵ1 = nothing, ϵ2 = nothing,
@@ -30,7 +31,7 @@ function solve(prob::RecursiveHDDP; σ = 1., kσ = 1.1, trust_region = (;), acce
                cyclic_boundary = :paper, optimality = nothing, quality = (;), scaling = :fixed,
                safeguards::Bool = false, η1 = 10., η2 = 1000., use_filter = nothing,
                max_minor_iter::Integer = 500, record_policy::Bool = true, policy_file = nothing,
-               workspace::HDDPWorkspace = HDDPWorkspace())
+               workspace::HDDPWorkspace = HDDPWorkspace(), on_iteration = nothing)
     check_policy_destination(record_policy, policy_file)
     t = trust_region_settings(trust_region)
     all(k -> k in TRUST_KEYS, keys(t)) || throw(ArgumentError("unsupported recursive trust_region key"))
@@ -110,6 +111,7 @@ function solve(prob::RecursiveHDDP; σ = 1., kσ = 1.1, trust_region = (;), acce
             record_policy && (policy = RecursivePolicy(sweep.laws, iteration, outcome, cyclic_boundary))
             push!(trace, (; row..., actual = NaN, ρ = NaN, cancelled = false, accepted = false,
                             decision = outcome, Δ_next = Δ, trial_h = NaN, trial_f = NaN, state_step = 0.))
+            isnothing(on_iteration) || on_iteration((; iteration, current.cost, current.residual_inf, accepted = false))
             break
         end
         step = recursive_trial(phases, sweep.laws, current, σ, sweep.ER, cyclic_boundary)
@@ -121,6 +123,10 @@ function solve(prob::RecursiveHDDP; σ = 1., kσ = 1.1, trust_region = (;), acce
             for (a, b) in zip(points, step.points))) : 0.
         push!(trace, (; row..., step.actual, step.ρ, step.cancelled, accepted, decision, Δ_next = Δ_new,
                         trial_h, trial_f, state_step))
+        if !isnothing(on_iteration)
+            point = accepted ? step.trial : current
+            on_iteration((; iteration, point.cost, point.residual_inf, accepted))
+        end
         if accepted
             σ = penalty_update(σ, current.h, current.f, step.trial.f, kσ)
             record_policy && (policy = RecursivePolicy(sweep.laws, iteration, :accepted, cyclic_boundary))

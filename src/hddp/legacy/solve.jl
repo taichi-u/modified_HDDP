@@ -5,7 +5,7 @@ function accept_states!(reference, candidate, delta)
     return nothing
 end
 
-function solve_hddp(prob, record_policy; optimality = nothing, quality = (;), kwargs...)
+function solve_hddp(prob, record_policy; optimality = nothing, quality = (;), on_iteration = nothing, kwargs...)
     criteria = isnothing(optimality) ? nothing : optimality_settings(optimality)
     # N = prob.n_stage — intervals / 制御区間数。状態は N + 1 節点。
     # traj, traj_new — reference and trial in model units / モデル単位の基準軌道と試行軌道
@@ -188,6 +188,8 @@ function solve_hddp(prob, record_policy; optimality = nothing, quality = (;), kw
             push!(trace, :dj_act, iter, NaN)
             push!(trace, :trust_region_Δ, iter, Δ_trust_region)
             record_decision!(trace, iter, trust.acceptance_rule, NaN, outcome, Δ_before, Δ_before)
+            isnothing(on_iteration) || on_iteration((; iteration = iter, cost = last(trace, :cost)[2],
+                residual_inf = residual, accepted = false))
             break
         end
         attempts += 1
@@ -260,6 +262,7 @@ function solve_hddp(prob, record_policy; optimality = nothing, quality = (;), kw
         push!(trace, :dj_act, iter, ΔJ_actual)
         push!(trace, :trust_region_Δ, iter, Δ_trust_region)
         record_decision!(trace, iter, trust.acceptance_rule, ρ_rate, decision, Δ_before, Δ_next)
+        isnothing(on_iteration) || on_iteration((; iteration = iter, cost, residual_inf = residual, accepted = updated))
         if at_floor
             reason, detail = :trust_region_failed, decision
             break

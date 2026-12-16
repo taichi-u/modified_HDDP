@@ -34,7 +34,7 @@ function single_policy(policy, p)
 end
 
 """Recursive HDDP with per-coordinate scales for the MSJL position/velocity rendezvous."""
-function solve_native(prob, record_policy; recursive = (;), trust_region = (;),
+function solve_native(prob, record_policy; recursive = (;), trust_region = (;), on_iteration = nothing,
                       max_minor_iter = 300, tol_optimal = 1e-10, tol_feasible = 1e-10,
                       optimality = nothing, quality = (;), is_silent = false, forward = (;), backward = (;))
     recursive isa NamedTuple && trust_region isa NamedTuple && forward isa NamedTuple &&
@@ -59,7 +59,7 @@ function solve_native(prob, record_policy; recursive = (;), trust_region = (;),
         η1 = get(recursive, :eta1, 10.), η2 = get(recursive, :eta2, 1000.),
         use_filter = get(recursive, :use_filter, nothing),
         σ = get(recursive, :sigma, 1e5), kσ = get(recursive, :k_sigma, 1.1),
-        trust_region = t)
+        trust_region = t, on_iteration)
     if isempty(result.phases)
         # No propagated state exists / 初期伝播失敗を架空の軌道にしない
         traj = Trajectory(zeros(prob.nₓ, 0), copy(prob.u_all_guess), copy(prob.λ), copy(prob.p))
