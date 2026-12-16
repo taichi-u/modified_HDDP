@@ -1,0 +1,31 @@
+Julia 1.12.6 on Windows with 4 Julia threads and 1 BLAS thread for the orbit study
+Startup file, compiled modules and package images disabled.
+
+examples/part2/four_control/run.jl                        Pass   Total
+Four controls and zero coast flow                         151     151
+Case 1, four controls from a spiral seed                  644     644
+Case 2, four controls from a spiral seed                 1088    1088
+Case 3, four controls from a spiral seed                 2050    2050
+Case 4, four controls from a spiral seed                 3838    3838
+Subtotal                                                 7771    7771
+scripts/test-windows.jl                                  2041    2041
+Total                                                    9812    9812
+
+These counts are test assertions, including validation of unsuccessful
+trial outputs. Both direct variants stopped short of convergence in
+all four cases. Of the 74 preparation stages, 46 reached their local
+stopping criteria. All four weight-zero final runs met the configured
+first-order tests. Each full run produced 14 CSV and 8 TOML files.
+Two Julia processes produced identical SHA-256 hashes for all 22 files.
+
+Independent bisection replay from inertial force CSVs in Python 3.11.6
+Case      semimajor-axis difference (m)        eccentricity difference
+1                              -0.000174                     -8.058e-16
+2                              -0.000653                     -3.214e-15
+3                              -0.002220                      9.258e-15
+4                              -0.001858                      2.722e-15
+
+All eight policies had the expected dimensions and matched the local
+direction and throttle histories. The new chart verified 580 slots
+against the inertial force magnitudes and mass changes. Redrawing
+the five previous scaling figures kept their SHA-256 hashes unchanged.

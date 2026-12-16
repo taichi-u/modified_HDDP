@@ -22,6 +22,10 @@ struct TwoBodySundman{K} <: HDDPModel
     Constructor of TwoBodySundman
     """
     function TwoBodySundman(; kwargs...)
+        # This model uses a prescribed angular step / 角度刻みのモデルで時間刻みの設定を無視しない
+        haskey(kwargs, :dynamics) && throw(ArgumentError("use TwoBodyProblem for fixed-time propagation"))
+        propagation_name(get(kwargs, :propagation, :sundman)) == :sundman ||
+            throw(ArgumentError("fixed-angle arcs require sundman propagation"))
         # Merge keyword argments
         _lsf = 1.0e5
         _tsf = 1.0e5

@@ -5,8 +5,43 @@ The Julia package name remains `HybridDifferentialDynamicProgramming`.
 
 [Numerical notation and source guide / 数式と実装の対応表](docs/notation.md)
 
-[Lantoine & Russell (2012) Part 1, equations 1–58 / 論文の式別対応と数値検証](docs/review/2026-12-15-theory/README.md)
- · [Marp PDF](docs/review/2026-12-15-theory/theory.pdf)
+[離散力積・連続推力・Sundman の選択と多周回4例の再最適化](docs/review/2026-12-16-propagation/README.md)
+ · [Marp PDF](docs/review/2026-12-16-propagation/propagation.pdf)
+ · [推力履歴と数値結果](docs/review/2026-12-16-propagation/results/solutions.csv)
+
+In the HDDP supplement, set `[dynamics]` with `propagation = "continuous_thrust"`
+(the default for MSJL and `TwoBodyProblem`), `"impulse_kepler"` (the default for
+the Part 2 multi-revolution reproduction), or `"sundman"` (angle integration at
+fixed time nodes). For Julia use `TwoBodyProblem(; dynamics_settings(path)...)`.
+The four-control examples keep RTN components constant. MSJL keeps inertial
+components constant. Select the model before solving and regenerate the states.
+
+[Lantoine & Russell (2012), Parts 1 and 2 / 数値例と再現範囲](docs/review/2026-12-15-papers/README.md)
+ · [全131式とテスト](docs/review/2026-12-15-papers/equations.md)
+ · [Marp PDF](docs/review/2026-12-15-papers/audit.pdf)
+
+[HDDP の収束判定・信頼領域・マスリークの感度試験](docs/review/2026-12-15-relaxation/README.md)
+ · [地球・火星の推力履歴と数値結果 PDF](docs/review/2026-12-15-relaxation/relaxation.pdf)
+
+[推力上限を一度上げてから戻す試験](docs/review/2026-12-15-thrust-limits/README.md)
+ · [推力履歴と収束結果 PDF](docs/review/2026-12-15-thrust-limits/limits.pdf)
+
+[多周回4例の終端条件・スケーリングと重みの比較](docs/review/2026-12-15-scaling/README.md)
+ · [Marp PDF](docs/review/2026-12-15-scaling/scaling.pdf)
+ · [リークなしの検算結果](docs/review/2026-12-15-scaling/results/solutions.csv)
+
+[4変数推力と最大原理の検算　全段でマスリークなし](docs/review/2026-12-15-four-control/README.md)
+ · [Marp PDF](docs/review/2026-12-15-four-control/four.pdf)
+ · [各区間の噴射と切替条件](docs/review/2026-12-15-four-control/assets/switching.svg)
+
+[信頼領域の採択3規則と多周回48試行](docs/review/2026-12-15-acceptance/README.md)
+ · [Marp PDF](docs/review/2026-12-15-acceptance/acceptance.pdf)
+ · [TOML 設定例](examples/paper/acceptance/trust-region.toml)
+
+Both `HDDP` and `RecursiveHDDP` now default to `acceptance_rule = :symmetric`.
+Use `:one_sided` for the former legacy acceptance rule or `:symmetric_filter`
+for the Part 2 filter. The existing four-input MSJL adapter retains its
+outer tolerance of 0.5 unless overridden.
 
 ## Run the package
 
@@ -14,7 +49,7 @@ The recursive solver builds on [PR #3](https://github.com/taichi-u/modified_HDDP
 Clone the review branch and instantiate the Julia environment.
 
 ```sh
-git clone --branch codex/hddp-interphase https://github.com/taichi-u/modified_HDDP.git
+git clone --branch codex/hddp-paper-audit https://github.com/taichi-u/modified_HDDP.git
 cd modified_HDDP
 julia --project=. -e 'using Pkg; Pkg.instantiate()'
 julia --project=. -e 'using Pkg; Pkg.test()'
@@ -37,7 +72,7 @@ c = load_msjl_case("data/msjl/config-native001.toml", "data/msjl/iniguess001.tom
                    "data/msjl/hddp-native001.toml")
 model = c.problem.model
 status, trace, traj = solve(c.problem; c.options...)
-@assert status == :solved
+@assert is_converged(status)
 save_thrust_history(model, traj, "thrust.csv")
 ```
 
@@ -63,10 +98,21 @@ The [comparison programs](comparison/README.md) reproduce prior projected
 and multiple shooting results. They load separately and never extend `solve`.
 Old supplements selecting a different method are rejected by `solve`.
 For the one-hour example, use the new supplement with the original guess.
+For `impulse_kepler`, CSV forces denote equivalent impulses divided by the interval duration.
+The four-control recursive sweep also supports angle integration with fixed time nodes.
 [Results and plots](docs/review/2026-12-15-theory/README.md) include limitations
 for coasting arcs and the exact initial conditions for the two-phase example.
 
 ## MSJL low-thrust TOML files
+
+For recursive HDDP on two signed arcs, see the [case001 supplement](examples/missions/case001/hddp001.toml)
+and the [source guide and numerical checks](docs/review/2026-12-16-framework/README.md)
+([Marp PDF](docs/review/2026-12-16-framework/framework.pdf)). The example fixes the thrust
+history and estimates the two durations, endpoint masses and shared state.
+
+```sh
+julia --project=. scripts/run-msjl.jl examples/missions/case001/config001.toml examples/missions/case001/iniguess001.toml examples/missions/case001/hddp001.toml result-pair --plot
+```
 
 Use the [MSJL example and HDDP supplement](data/msjl/README.md) to optimize
 one fixed-time, two-body forward arc. The following command writes the
@@ -97,16 +143,70 @@ arcs = [HDDPPhase(zeros(1, 1);
     equalities = (x, w, xn, wn) -> i == 1 ? x - xn : x .- 1) for i in 1:2]
 prob = RecursiveHDDP(arcs)
 status, trace, result = solve(prob; Δ_ini = 10.)
-@show status result.cost result.phases[2].w  # :solved, 2/3, [2/3]
+@show status result.cost result.phases[2].w  # :optimal, 2/3, [2/3]
 law = result.policy.phases[2]
 @show law.α law.β law.C law.γ
 ```
 
-Use `RecursiveHDDP(p)` for an existing LQR, DoubleIntegrator or physical-time
-TwoBodyProblem `HDDP` instance. The [guide](docs/review/2026-12-15-theory/README.md)
+Use `RecursiveHDDP(p)` for an existing LQR, DoubleIntegrator, TwoBodyProblem,
+TwoBodySundman or DestinySpiral `HDDP` instance. For long arcs you can trade
+additional derivative evaluations for lower memory use with
+`solve(RecursiveHDDP(p); workspace = HDDPWorkspace(storage = :recompute))`.
+The default is `:store`. Use one workspace per concurrent solve.
+The [guide](docs/review/2026-12-15-theory/README.md)
 covers per-variable scales, signed flight time, the policy TOML format and
 the limits of the [two-phase transfer comparison](docs/review/2026-12-15-theory/compare.jl).
-The signed two-phase [analytic test](test/recursive_pair.jl) optimizes the endpoint states, masses, times and match point together.
+The signed two-phase [analytic test](test/integration/recursive_pair.jl) optimizes the endpoint states, masses, times and match point together.
+
+## Stopping tests and cyclic boundaries
+
+**API change.** Replace `status == :solved` with `is_converged(status)` for
+first-order or stronger convergence. For a local second-order check require
+`status == :optimal`. No status guarantees global optimality.
+
+| Returned status | Interpretation |
+| --- | --- |
+| `:optimal` | All five KKT tests and applicable local sweep curvature checks passed |
+| `:first_order_converged` | All five KKT tests passed, second order failed or remains unverified |
+| `:feasible` | Both primal tests passed, first order unconfirmed |
+| `:criteria_met` | Selected tests passed with primal infeasibility |
+| `:max_iterations`, `:trust_region_failed`, `:numerical_failure` | Iteration cap, radius floor or numerical failure, regardless of returned-point quality |
+
+Inspect `solution.termination_reason` (criteria met or a limit/failure),
+`solution.failure_reason` (detail), `solution.quality` and `solution.second_order`.
+`solution.optimality` holds the **returned point** metrics or `nothing` if unavailable.
+A final accepted step can change the point after the last trace entry.
+
+Default stopping requires small absolute expected change and five infinity
+norm checks in model coordinates. These cover equalities, positive inequality
+violations including bounds, stationarity, complementarity and negative
+inequality multipliers. Recursive HDDP also checks sweep stationarity and curvature.
+An explicit [optimality table](examples/paper/optimality.toml) selects the
+stop tests. All numeric keys must pass. Omission or `false` disables an individual
+test. Use `quality` to set independent classification tolerances. These also
+control the default checks. Upper limits are inclusive and the reduced
+eigenvalue floor is strict. MSJL reads both top-level tables. See the
+[definitions, defaults and examples](docs/review/2026-12-16-termination/README.md)
+and [validation slides](docs/review/2026-12-16-termination/termination.pdf).
+
+```julia
+include("examples/paper/linear_quadratic.jl")
+status, trace, solution = solve(paper_lq(); Δ_ini = 1e4, σ = 0.001,
+    optimality = "examples/paper/optimality.toml", policy_file = "lq-paper.toml")
+@show status solution.termination_reason solution.quality solution.second_order
+@show solution.criteria solution.quality_tolerances solution.optimality
+@show solution.policy.dynamic.C[2] solution.policy.static.D[2] solution.policy.multiplier.C[2]
+```
+
+For a closing link to the first phase, `cyclic_boundary = :paper` (default)
+uses the last accepted feedback in the next terminal expansion. This is an
+interpretation of footnote f, Part 1 p.33. The previous simultaneous treatment
+is available with `cyclic_boundary = :coupled`. Optional Part 2 variants are
+`safeguards = true`, `scaling = :hessian` or `:affine`, and `use_filter = true`.
+Run `julia --project=. examples/paper/verify.jl out-papers` with a new output
+directory for the numerical checks. Inspect `verification.toml` for individual
+statuses. The Earth–Mars cold start and four multi-revolution cases remain
+unconverged. The GTOC4 example checks boundary data only.
 
 ## Reusing a feedback policy
 
@@ -119,8 +219,9 @@ u = policy_control(p.model, s, 1, p.x0)
 α, β, γ = traj.policy.α_all, traj.policy.β_all, traj.policy.γ_all
 ```
 
-`solve` keeps one snapshot by default. In HDDP it contains the final converged
-sweep or the last accepted sweep and its **pre-update** operating point.
+`solve` keeps one snapshot by default. In HDDP it contains the stopping sweep
+or the last accepted sweep and its **pre-update** operating point. A policy
+with outcome `:criteria_met` may belong to an infeasible point.
 A failed or zero-iteration run with no usable sweep returns `traj.policy === nothing`
 and writes no policy.
 
@@ -133,10 +234,13 @@ stored multiplier increment. Check the status before using the trajectory.
 Use `record_policy=false` to omit the snapshot. `save_trjdata_to_toml` includes
 it by default, with `include_policy=false` for a compact restart.
 `save_msjl_result` writes a separate `hddp-policy.toml` when available.
-Single-phase `hddp-policy-v1` keys `alpha`, `beta`, `gamma` have column-major
-sizes (nu,N), (nu,nx,N), (nu,nlambda,N). For recursive problems pass
-`policy_file="law.toml"` to `solve`. This saves the fourth gain `C` and all
-boundary coefficients. Evaluate them with
+HDDP writes `hddp-policy-v2` or `hddp-recursive-policy-v2` in column-major
+order. Both readers also accept v1. The three groups are `dynamic` (A, B, C, D),
+`static` (A, B, C, D) and `multiplier` (A, C). A single phase returns arrays
+directly. Multiple phases return one array per phase under each letter.
+Legacy α, β and γ correspond to dynamic A, B and D. Fixed parameters give
+empty static dimensions. For recursive problems pass `policy_file="law.toml"`
+to `solve`. Evaluate the stored laws with
 `replay_policy(prob, load_policy_from_toml("law.toml"))` on the same model.
 
 ## Reference

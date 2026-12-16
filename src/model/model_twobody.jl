@@ -10,7 +10,8 @@ export TwoBodyProblem
 Use three Cartesian thrust components with positive `dm_eps`, or
 `"magnitude_relaxed_direction"` for four dimensionless controls and zero
 coast mass consumption. `max_thrust` is scaled force, `g0` is in km/s²,
-and `isp` is scaled time. Δt is the scaled duration.
+and `isp` is scaled time. Δt is the scaled duration. Choose propagation
+`:continuous_thrust` (default), `:impulse_kepler` or `:sundman` at fixed time nodes.
 """
 struct TwoBodyProblem{K} <: HDDPModel
     num_stage_constraints::Integer
@@ -20,8 +21,15 @@ struct TwoBodyProblem{K} <: HDDPModel
     """
     Constructor of TwoBodyProblem
     """
-    function TwoBodyProblem(; kwargs...)
-        # Merge keyword argments
+    function TwoBodyProblem(; dynamics = nothing, kwargs...)
+        # Accept the [dynamics] table from load_config_from_toml or a direct keyword.
+        # 補足ファイルの設定と個別指定が食い違う場合は伝播前に検出する。
+        mode = isnothing(dynamics) ? :continuous_thrust : dynamics_settings(dynamics).propagation
+        if haskey(kwargs, :propagation)
+            requested = propagation_name(kwargs[:propagation])
+            isnothing(dynamics) || requested == mode || throw(ArgumentError("conflicting propagation settings"))
+            mode = requested
+        end
         _lsf = 1.0e8
         _tsf = 1.0e6
         _msf = 1.0
@@ -39,8 +47,11 @@ struct TwoBodyProblem{K} <: HDDPModel
             max_thrust=0.5e-3 / (_msf * _lsf / _tsf^2), # kN
             eps=1.0e-6, g0=9.8e-3, dm_eps=1.0e-6,
             control_formulation=Dynamics.CARTESIAN,
+            propagation=mode,
         )
         params = low_thrust_parameters(merge_recursive(defaults, NamedTuple(kwargs)))
+        mode == :impulse_kepler && params.μ <= 0 && throw(ArgumentError("impulse_kepler needs positive GM"))
+        params = merge(params, (; propagation = mode))
 
         # Number of stage and phase constraints
         _num_stage_constraints = params.control_formulation == Dynamics.RELAXED ? 3 : 1

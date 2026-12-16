@@ -1,0 +1,9 @@
+# Example for the dimensionless paper LQ problem / 論文の無次元 LQ 例用
+# Set limits in your model units / 各モデルの単位と目標精度に応じて調整
+[quality]
+equality_feasibility = 1e-9
+inequality_feasibility = 1e-9
+stationarity = 1e-9
+complementarity = 1e-9
+dual_feasibility = 1e-9
+minimum_reduced_eigenvalue = 1e-13

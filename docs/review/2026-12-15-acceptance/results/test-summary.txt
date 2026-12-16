@@ -1,0 +1,45 @@
+Julia 1.12.6 on Windows, 4 Julia threads, 1 BLAS thread for the orbit study.
+Startup file, package images and compiled modules disabled.
+
+scripts/test-windows.jl                              Pass    Total
+HDDP package, including 241 acceptance checks         2282     2282
+
+examples/part2/acceptance/run.jl
+Direct HDDP, cartesian, epsilon_2=0.5               19916    19916
+Direct HDDP, polar, epsilon_2=0.5                    5268     5268
+Direct HDDP, cartesian, epsilon_2=0.1               18026    18026
+Direct HDDP, polar, epsilon_2=0.1                    5983     5983
+One-sided direct runs, 1500 checks                  19918    19918
+Replay symmetric_filter, epsilon_2=0.5                501      501
+Replay one_sided, epsilon_2=0.5                       500      500
+Replay one_sided, epsilon_2=0.1                       500      500
+Study subtotal                                      70612    70612
+
+Counts are assertions, including checks of rejected and failed trials.
+48 direct runs, 8110 trace rows, 3 solved runs (all polar, case 1).
+4 extended runs, 3313 trace rows, 0 solved runs. Every extended run
+matches all 300 original rows, then reaches the radius floor.
+
+25 CSV/TOML outputs matched across two processes by SHA-256.
+Python 3.11.6 matched the status, counts, cost, violation and terminal
+residual of the 8 previous symmetric direct runs. Bisection replay of
+the three recorded inertial thrust profiles in km, seconds and kg:
+rule,epsilon_2,semimajor_axis_difference_m,eccentricity_difference
+symmetric_filter,0.5,-0.000420,-2.322e-15
+one_sided,0.5,0.000467,-2.184e-16
+one_sided,0.1,-0.001341,9.258e-15
+
+MSJL examples compared to commit aa6bc8c. A match requires the same
+status, states, controls, multipliers, update flags, predicted and actual
+changes. Both legacy one_sided and native symmetric matched exactly.
+controls,rule,epsilon_2,status,checks,accepted,final_mass_kg,matched
+3,symmetric,0.1,solved,42,18,999.9938641802831,false
+3,symmetric_filter,0.1,solved,42,18,999.9938641802831,false
+3,one_sided,0.1,solved,41,17,999.9938643138688,true
+4,symmetric,0.5,solved,44,30,999.9972193372335,true
+4,symmetric_filter,0.5,solved,44,30,999.9972193372335,true
+4,one_sided,0.5,solved,65,34,999.9972193376969,false
+
+Regenerating 9 previous SVGs with the updated z axis preserved their hashes.
+The eight-slide HTML was tested at 1440 px and 375 px. PDF layout was
+checked for clipped figures, overlapping takeaways and math errors.

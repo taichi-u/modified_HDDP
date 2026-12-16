@@ -1,0 +1,52 @@
+center_id = 10
+target_frame = "ECLIPJ2000"
+gm_km3_s2 = 132712440041.9393
+# Recover a known transfer with fixed commands. See fuel.toml for a separate fuel objective.
+cmf = 0.0
+
+[solver]
+algorithm = "recursive_hddp"
+storage = "store"
+max_minor_iter = 100
+sigma = 1.0
+tol_feasible = 1e-10
+tol_stationarity = 1e-8
+
+[dynamics]
+propagation = "continuous_thrust"
+
+[trust_region]
+"Δ_ini" = 10.0
+epsilon_2 = 0.5
+
+[optimality]
+primal_feasibility = 1e-10
+kkt_residual = 1e-8
+expected_reduction = 1e-11
+
+[[phase]]
+direction = "forward"
+free_initial_mass = true
+free_duration = true
+duration_bounds_s = [3000.0, 4200.0]
+mass_bounds_kg = [950.0, 1050.0]
+optimize_controls = false
+target_mass_kg = 1000.0
+target_duration_s = 3600.0
+
+[[phase]]
+direction = "backward"
+free_terminal_mass = true
+free_duration = true
+duration_bounds_s = [3000.0, 4200.0]
+mass_bounds_kg = [950.0, 1050.0]
+optimize_controls = false
+
+[[link]]
+from = 1
+to = 2
+continuity = ["position", "velocity", "mass", "time"]
+position_km = 1.0e8
+velocity_km_s = 100.0
+mass_kg = 1000.0
+time_s = 1.0e6

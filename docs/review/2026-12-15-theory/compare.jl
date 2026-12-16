@@ -126,7 +126,7 @@ function run(out)
     policy_file = joinpath(out, "hddp-policy.toml")
     st, trace, z = solve(prob; σ = 1000., Δ_ini = 10., ϵ2 = .5, tol_feasible = 1e-10, policy_file)
     @show st length(trace) z.cost z.f
-    @test st == :solved
+    @test is_converged(st)
     @test z.method == :recursive_hddp
     @test first(trace).f > 1e-3
     @test z.f < 1e-10

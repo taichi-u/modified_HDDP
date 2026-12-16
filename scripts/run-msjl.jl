@@ -8,12 +8,29 @@ function main(args)
     cfg, ini, sup, directory = args[1:4]
     ispath(directory) && throw(ArgumentError("output directory already exists: $directory"))
     c = load_msjl_case(cfg, ini, sup)
+    recursive = c.problem isa RecursiveHDDP
+    if recursive
+        for a in c.arcs
+            println("Phase ", a.i, "   ", a.direction, "   ", a.model.params.propagation, "   w=", a.names)
+        end
+    else
+        println("Propagation   ", c.problem.model.params.propagation, "   grid=fixed_seconds")
+    end
     status, trace, trajectory = solve(c.problem; c.options...)
+    println("Stop=", trajectory.termination_reason, "   quality=", trajectory.quality,
+            "   detail=", trajectory.failure_reason)
+    if isempty(recursive ? trajectory.phases : trajectory.x_all)
+        println("No trajectory available, status=", status)
+        return status
+    end
     files = save_msjl_result(c, status, trace, trajectory, directory)
     d = TOML.parsefile(files.supplement)["diagnostics"]
-    println("Forward phase ", c.i, "   status=", status, "   residual=", d["residual_inf_scaled"])
-    println("Thrust law    ", d["hddp_control_formulation"], "   step=", d["step_method"])
-    println("Mass used     ", d["mass_used_kg"], " kg   coast loss=", d["coast_mass_loss_kg"], " kg")
+    println("Status        ", status, "   residual=", d["residual_inf_scaled"])
+    println("Mass used     ", d["mass_used_kg"], " kg   balance error=", d["mass_balance_error_kg"], " kg")
+    if !recursive
+        println("Forward phase ", c.i, "   ", d["hddp_control_formulation"], "   step=", d["step_method"])
+        println("Coast loss    ", d["coast_mass_loss_kg"], " kg")
+    end
     println("MSJL guess    ", files.guess)
     println("HDDP result   ", files.supplement)
     haskey(d, "policy_file") && println("Policy        ", joinpath(directory,d["policy_file"]), " (", d["policy_method"], ")")
@@ -31,5 +48,5 @@ function main(args)
 end
 
 if abspath(PROGRAM_FILE) == @__FILE__
-    main(ARGS) == :solved || exit(2)
+    is_converged(main(ARGS)) || exit(2)
 end

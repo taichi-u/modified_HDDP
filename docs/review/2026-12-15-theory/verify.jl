@@ -5,7 +5,7 @@ include("compare.jl")
 
 const H = HybridDifferentialDynamicProgramming
 const root = normpath(joinpath(@__DIR__, "..", "..", ".."))
-include(joinpath(root, "test", "recursive_pair.jl"))
+include(joinpath(root, "test", "integration", "recursive_pair.jl"))
 
 function verify(directory)
     ispath(directory) && error("choose a new output directory")

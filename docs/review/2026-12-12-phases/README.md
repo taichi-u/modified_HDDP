@@ -31,7 +31,7 @@ $$
 
 HDDPでは最後の採択前、または収束の判定時に計算した制御則と基準点を保存する。[線形二次問題の保存例](results/lqr-policy.toml) で、最初に採択した更新を全39区間で再生した。状態・制御の最大差は0だった。
 
-射影法と多点シューティング法では、返却軌道で線形化し静的変数を固定した補助制御則に `method = "linearized"` と明記する。更新は $(\tau,\tau d)$ で計算し、入力上限へ射影した後に $(\tau,d)$ に戻す。最適化中の探索方向や活性集合の変化は復元しない。基準の2弧では1ファイルあたり α が4×20、β が4×7×20、γ が4×16×20。[読込・評価の例](../../../README.md#reusing-a-feedback-policy) と [実装](../../../src/util/policy.jl) を参照。
+射影法と多点シューティング法では、返却軌道で線形化し静的変数を固定した補助制御則に `method = "linearized"` と明記する。更新は $(\tau,\tau d)$ で計算し、入力上限へ射影した後に $(\tau,d)$ に戻す。最適化中の探索方向や活性集合の変化は復元しない。基準の2弧では1ファイルあたり α が4×20、β が4×7×20、γ が4×16×20。[読込・評価の例](../../../README.md#reusing-a-feedback-policy) と [実装](../../../src/io/single_policy.jl) を参照。
 
 ## 修正点と確認方法
 
@@ -39,13 +39,13 @@ HDDPでは最後の採択前、または収束の判定時に計算した制御�
 
 | 問題の箇所 | 原因と変更 | 検証 |
 | --- | --- | --- |
-| [原版 322–323行](https://github.com/taichi-u/modified_HDDP/blob/d4c3f39b46ebbae1fe200df75eb555cbf0e2043c/src/HybridDifferentialDynamicProgramming.jl#L322-L323) | 上書き後の差は常に0になる。基準状態を更新する前に $\Delta x=x_{\rm trial}-x_{\rm ref}$ を保存する。[修正 113–117行](https://github.com/taichi-u/modified_HDDP/blob/f92a54ef00705df479b6ad86474462e5246940fc/src/HybridDifferentialDynamicProgramming.jl#L113-L117) | [更新量と後退計算](../../../test/regressions.jl) |
-| [原版 270–278行](https://github.com/taichi-u/modified_HDDP/blob/d4c3f39b46ebbae1fe200df75eb555cbf0e2043c/src/HybridDifferentialDynamicProgramming.jl#L270-L278) | HDDP本体で符号付き和を使うと $[1,-1]$ が相殺される。判定・履歴に最大絶対値を使う。[修正 289–304行](https://github.com/taichi-u/modified_HDDP/blob/f92a54ef00705df479b6ad86474462e5246940fc/src/HybridDifferentialDynamicProgramming.jl#L289-L304) | [正・負・相殺の試験](../../../test/regressions.jl) |
-| [低推力 119–134行](https://github.com/taichi-u/modified_HDDP/blob/97865e9a8ab04b26534241d85ae363943a72b5e7/src/model/low_thrust.jl#L119-L134) と [螺旋 72–75行](https://github.com/taichi-u/modified_HDDP/blob/97865e9a8ab04b26534241d85ae363943a72b5e7/src/model/model_destiny_spiral.jl#L72-L75) | 先頭列だけを処理するバッチ計算と、終点も数える区間費用を修正。N個の指令とN+1個の状態を区別する。 | [単独計算と一括計算](../../../test/physics.jl) |
-| [質量・積分の検査](../../../src/model/low_thrust.jl) | 実時間で区間末質量が0以下になる候補を積分前に除外する。感度も同じ条件で判定する。 | [質量枯渇と積分失敗](../../../test/guards.jl) |
-| [逆時間の感度](../../../comparison/shooting/rollout.jl) | 飛行時間は正値。後退では積分刻みと指令の参照順を逆転する。推力符号は保存し、燃料費を早い時刻の質量から遅い時刻の質量を引いて計算する。 | [中心差分との比較](../../../test/shooting_derivatives.jl) ・ [解析解](../../../test/reverse_time.jl) |
-| [逆伝播の旧スケーリング](https://github.com/taichi-u/modified_HDDP/blob/ba9f306f996a752d1da1449d75780e9f87b52ea0/src/shooting/optimizer.jl#L255-L267) | 楕円の端点で小さくなる行感度が積分誤差を増幅した。射影、制約回復、採択判定で同じ重みを使い、分母に下限を置く。[修正 253–271行](https://github.com/taichi-u/modified_HDDP/blob/f92a54ef00705df479b6ad86474462e5246940fc/src/shooting/optimizer.jl#L253-L271) | [小さな摂動・矛盾の試験](../../../test/static_parameters.jl) ・ [楕円軌道](check-orbit.jl) |
-| [二重積分器](../../../comparison/shooting/optimizer.jl) | $c_u\sqrt{u^2+\varepsilon}$ の曲率はゼロ付近で大きい。局所問題で単調方程式を解き、飽和を処理する。 | [独立な二分法](../../../test/smooth_controls.jl) |
+| [原版 322–323行](https://github.com/taichi-u/modified_HDDP/blob/d4c3f39b46ebbae1fe200df75eb555cbf0e2043c/src/HybridDifferentialDynamicProgramming.jl#L322-L323) | 上書き後の差は常に0になる。基準状態を更新する前に $\Delta x=x_{\rm trial}-x_{\rm ref}$ を保存する。[修正 113–117行](https://github.com/taichi-u/modified_HDDP/blob/f92a54ef00705df479b6ad86474462e5246940fc/src/HybridDifferentialDynamicProgramming.jl#L113-L117) | [更新量と後退計算](../../../test/regression/regressions.jl) |
+| [原版 270–278行](https://github.com/taichi-u/modified_HDDP/blob/d4c3f39b46ebbae1fe200df75eb555cbf0e2043c/src/HybridDifferentialDynamicProgramming.jl#L270-L278) | HDDP本体で符号付き和を使うと $[1,-1]$ が相殺される。判定・履歴に最大絶対値を使う。[修正 289–304行](https://github.com/taichi-u/modified_HDDP/blob/f92a54ef00705df479b6ad86474462e5246940fc/src/HybridDifferentialDynamicProgramming.jl#L289-L304) | [正・負・相殺の試験](../../../test/regression/regressions.jl) |
+| [低推力 119–134行](https://github.com/taichi-u/modified_HDDP/blob/97865e9a8ab04b26534241d85ae363943a72b5e7/src/model/low_thrust.jl#L119-L134) と [螺旋 72–75行](https://github.com/taichi-u/modified_HDDP/blob/97865e9a8ab04b26534241d85ae363943a72b5e7/src/model/model_destiny_spiral.jl#L72-L75) | 先頭列だけを処理するバッチ計算と、終点も数える区間費用を修正。N個の指令とN+1個の状態を区別する。 | [単独計算と一括計算](../../../test/physics/physics.jl) |
+| [質量・積分の検査](../../../src/model/low_thrust.jl) | 実時間で区間末質量が0以下になる候補を積分前に除外する。感度も同じ条件で判定する。 | [質量枯渇と積分失敗](../../../test/comparison/guards.jl) |
+| [逆時間の感度](../../../comparison/multiple_shooting/rollout.jl) | 飛行時間は正値。後退では積分刻みと指令の参照順を逆転する。推力符号は保存し、燃料費を早い時刻の質量から遅い時刻の質量を引いて計算する。 | [中心差分との比較](../../../test/comparison/shooting_derivatives.jl) ・ [解析解](../../../test/comparison/reverse_time.jl) |
+| [逆伝播の旧スケーリング](https://github.com/taichi-u/modified_HDDP/blob/ba9f306f996a752d1da1449d75780e9f87b52ea0/src/shooting/optimizer.jl#L255-L267) | 楕円の端点で小さくなる行感度が積分誤差を増幅した。射影、制約回復、採択判定で同じ重みを使い、分母に下限を置く。[修正 253–271行](https://github.com/taichi-u/modified_HDDP/blob/f92a54ef00705df479b6ad86474462e5246940fc/src/shooting/optimizer.jl#L253-L271) | [小さな摂動・矛盾の試験](../../../test/comparison/static_parameters.jl) ・ [楕円軌道](check-orbit.jl) |
+| [二重積分器](../../../comparison/multiple_shooting/optimizer.jl) | $c_u\sqrt{u^2+\varepsilon}$ の曲率はゼロ付近で大きい。局所問題で単調方程式を解き、飽和を処理する。 | [独立な二分法](../../../test/comparison/smooth_controls.jl) |
 
 ## 解をどう確かめたか
 
@@ -166,7 +166,7 @@ Juliaでウォームアップ後に3回測定した累積割り当て量の中�
 
 - 必要な区間末だけを保存し、角度刻みのモデルの感度や終端費用で重複していた計算を共通化した。出力時にTOML全文の文字列を複製しない。
 - 12,000区間の模擬感度を使う [制御則の計測](bench-policy.jl) では、隣接する段の計算領域と行列分解を再利用し、[100.13 MB](results/memory/law-before.toml) から [6.44 MB](results/memory/law-after.toml) になった。保持する基準点と係数は両方とも6,432,656 B。[長区間の保存試験](results/memory/long-policy.toml) は2反復で打ち切り、保存の有無による結果の差とファイルの再読込を検査した。
-- [OSQPを呼び出す箇所](../../../src/backward_sweep.jl) で、各回の判定結果を取り出した後に `finally` でネイティブ領域を解放する。Windows x64で24,960回実行した前後のプロセス全体のPrivate Bytes増分は [71,417,856 B](results/memory/native-before-long.toml) と [98,304 B](results/memory/native-after-long.toml)。同じ係数集計値を確認した。OSや割り当て器の状態に依存する実測値である。
+- [OSQPを呼び出す箇所](../../../src/hddp/legacy/backward_sweep.jl) で、各回の判定結果を取り出した後に `finally` でネイティブ領域を解放する。Windows x64で24,960回実行した前後のプロセス全体のPrivate Bytes増分は [71,417,856 B](results/memory/native-before-long.toml) と [98,304 B](results/memory/native-after-long.toml)。同じ係数集計値を確認した。OSや割り当て器の状態に依存する実測値である。
 
 ## 再現手順
 
@@ -226,7 +226,7 @@ MSJL参照版 `f978752` が手元にある場合は、そのルートを引数�
 
 ## 適用範囲と残る制限
 
-- [多点シューティング法](../../../comparison/shooting/optimizer.jl) は各弧の一次感度を使う。従来の単一弧 `solve(::HDDP)` も利用できる。線形離散系は固定刻み。宇宙機は共通の慣性系・中心天体の実時間二体問題で、7状態が連続する。天体暦による境界移動、摂動、多段分離による質量の跳び、フライバイの状態変換は含まない。時刻に依存する条件を与えない自律系では、出発時刻の平行移動は軌道を変えない。
+- [多点シューティング法](../../../comparison/multiple_shooting/optimizer.jl) は各弧の一次感度を使う。従来の単一弧 `solve(::HDDP)` も利用できる。線形離散系は固定刻み。宇宙機は共通の慣性系・中心天体の実時間二体問題で、7状態が連続する。天体暦による境界移動、摂動、多段分離による質量の跳び、フライバイの状態変換は含まない。時刻に依存する条件を与えない自律系では、出発時刻の平行移動は軌道を変えない。
 - [長区間の検証と図](../2026-12-12-thrust/README.md) ではSundman 103、螺旋203が保存解などから収束した。一方、全区間推力ゼロで同梱設定を使った螺旋203と短いSundman 001は `trust_region_failed`、螺旋001は初期の半径ペナルティが無限大となり `nonfinite_model` で終了する。[停止条件](../2026-12-12-thrust/results/limits.toml) に記録した。積分回数の上限に故意に達する異常系テストでは警告が表示される。
 - 比較値は同じ二体モデルと離散化のもとでの数値整合性を表す。実機の航法精度や大域的最適性は保証しない。
 

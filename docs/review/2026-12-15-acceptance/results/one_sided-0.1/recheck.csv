@@ -1,0 +1,2 @@
+case_id,label,coordinates,step,weight,radius,cap,mass_kg,peak,status,checks,accepted,f,violation,cost,dual,sigma_out,expected,primal,stationarity,dual_feasibility,complementarity,kkt,curvature
+1,recheck,cartesian,0,0.0,0.01,1,655.0554775885244,1.0,solved,1,0,1.2231995076258715e-10,2.220446049250313e-16,0.34494452241147566,2.4820572442974048e-11,1.0,3.4334415317705754e-19,7.811529201262601e-11,4.645731369046224e-11,0.0,2.4664598795887654e-18,7.811529201262601e-11,-0.0008564717608316767
