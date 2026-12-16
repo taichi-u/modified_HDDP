@@ -15,11 +15,11 @@ import HybridDifferentialDynamicProgramming: thrust_history, save_thrust_history
 export solve_projected, solve_shooting, reference_control, solve_reference, save_reference
 
 include("feedback.jl")
-include("throttle_sweep.jl")
-include("shooting/problem.jl")
-include("shooting/rollout.jl")
-include("shooting/optimizer.jl")
-include("shooting/msjl_phases.jl")
+include("projected/throttle_sweep.jl")
+include("multiple_shooting/problem.jl")
+include("multiple_shooting/rollout.jl")
+include("multiple_shooting/optimizer.jl")
+include("multiple_shooting/msjl_phases.jl")
 
 function solve_projected(prob::HDDP; max_minor_iter = 300, tol_optimal = 1e-10,
                          tol_feasible = 1e-10, is_silent = false, record_policy = true,

@@ -97,13 +97,13 @@ dm_eps = 0.0
 - 各区間で推力を一定とします。MSJL用 `control_fwd` は常に物理推力 [N]、`native_control_fwd` は区間ごとに4成分を並べた平坦配列です。両者の一致と上限を確認します。物理推力しかない場合は、無推力区間に最も近い噴射方向を割り当てます。等距離なら前、全区間ゼロなら +x です。既存の4成分があれば無推力時の方向も引き継ぎます。
 - 形式のタグは前進・後退に共通です。前進を4変数へ切り替える際は、後退の物理推力を変えずに `native_control_back` を補います。前進側を3変数・4変数のどちらで解く場合も、後退側の上限違反、実推力と4変数指令の不一致、必要な配列の欠落、非有限の飛行時間を拒否します。後退側の実推力と4変数指令が一致すれば、長さが1未満の方向ベクトルも維持します。他のフェーズは書き換えません。
 - 単相CLIは3変数・4変数ともHDDPです。`throttle_step` は省略または `"hddp"` のみ有効です。旧設定で別手法を指定すると `solve` がエラーを返します。
-- 4変数では `[solver.recursive]` に `u_scale`（推力率と方向の4成分）、`lambda_scale`（位置・速度の6乗数）、`sigma`、`k_sigma`、`tol_stationarity` を指定できます。例の値は1時間のランデブーに合わせたものです。全区間が無推力かつ方向もゼロの場合は一次感度が消えます。正の推力率を初期推定に与えた試験も [掲載](../../test/msjl_thrust.jl) しています。
+- 4変数では `[solver.recursive]` に `u_scale`（推力率と方向の4成分）、`lambda_scale`（位置・速度の6乗数）、`sigma`、`k_sigma`、`tol_stationarity` を指定できます。例の値は1時間のランデブーに合わせたものです。全区間が無推力かつ方向もゼロの場合は一次感度が消えます。正の推力率を初期推定に与えた試験も [掲載](../../test/integration/msjl_thrust.jl) しています。
 - 標準の停止判定では全相の等式の最大絶対値と、不等式・上下限の最大超過を別々に調べます。相平均の `f` はフィルターとペナルティ更新用です。履歴の `phase_constraint` は更新後の等式の最大絶対値、`stationarity` と `minimum_reduced_eigenvalue` は試行前の停留性と最小縮約曲率です。`ratio` は拡張目的の実変化と予測変化の比です。試行しない判定行には `NaN` が入ります。
 - `thrust.csv` と補足TOMLの `[thrust]` に、時刻 [s]、実推力の各成分と大きさ [N]、質量流量に対応する力 [N]、状態差と指令値から別々に計算した燃料消費 [kg] が残ります。`figures/` には大きさ（`thrust-magnitude`）、各成分の単独図（`thrust-x`、`thrust-y`、`thrust-z`）、3成分を縦に並べた図（`thrust-components`）、大きさも含む4段図（`thrust-history`）をPDFとPNGの両方で保存します。後から描画する場合は `julia --project=. scripts/plot-thrust.jl native001/thrust.csv native001/figures` を実行します。
 
 ## 制御則と推力履歴の保存
 
-- `hddp001.toml` のトップレベルに [停止条件の例](../../examples/part2/optimality.toml) と [品質判定の例](../../examples/part2/termination/quality.toml) を個別に指定できます。`[optimality]` は数値指定した全条件の成立で停止し、省略または `false` の項目は停止に使いません。表全体の省略時は標準の5条件と予測変化を確認し、再帰版は後退計算の停留性と曲率も確認します。`[quality]` は品質判定の許容値です。省略した項目には既定値が入り、無効化はできません。
+- `hddp001.toml` のトップレベルに [停止条件の例](../../examples/paper/optimality.toml) と [品質判定の例](../../examples/paper/termination/quality.toml) を個別に指定できます。`[optimality]` は数値指定した全条件の成立で停止し、省略または `false` の項目は停止に使いません。表全体の省略時は標準の5条件と予測変化を確認し、再帰版は後退計算の停留性と曲率も確認します。`[quality]` は品質判定の許容値です。省略した項目には既定値が入り、無効化はできません。
 - `hddp-result.toml` の `[diagnostics]` には `status`、`termination_reason`、`failure_reason`、`quality`、`second_order` を保存します。`[diagnostics.returned_point]` は返却点、`[diagnostics.last_test]` は最後に検査した試行前の点です。指標が得られなければ該当表はありません。[各指標の定義と判定例](../../docs/review/2026-12-16-termination/README.md)を確認してください。
 - CLI の正常終了は `optimal` と `first_order_converged` です。他の終了ステータスでは、保存できる軌道を出力し、終了コード 2 を返します。
 - 新規保存は `hddp-policy-v2` です。動的・静的・乗数の[10個の係数](../../docs/review/2026-12-15-papers/README.md#policy)を列優先で保存します。固定パラメータの単相例では静的変数の軸は空です。以下の既存例は旧形式も含みます。
@@ -129,4 +129,4 @@ MSJLの `solver` ファイルはMSJL実行時に従来どおり使用します�
 - 選択したフェーズの出力では前進・後退の物理推力を一次元配列にし、`tau_fwd` と空でない `tau_back` は浮動小数点数で保存します。MSJL参照版 `f978752` では、JuliaのTOMLで読み込んだ入れ子の配列を1区間と誤認し、整数の格子を空配列と扱うためです。既定の成分順なら `[X₁,X₂,Y₁,Y₂,Z₁,Z₂]`、`column_major` なら `[X₁,Y₁,Z₁,X₂,Y₂,Z₂]` です。後退の格子は0から1までの狭義単調増加と区間数を検査し、不等間隔も保持します。詳細は[参照版との比較](../../docs/review/2026-12-12-thrust/check-msjl-reader.jl)にあります。
 - 3変数形式のHDDPは質量流量に無次元の `sqrt(dot(u,u) + dm_eps)` を使います。微分のため正の `dm_eps` が必要です。MSJLのネイティブなスロットルによる質量流量とは、特に推力ゼロ付近で差が生じます。MSJL側での再伝播と全体の制約確認が必要です。
 - 後退区間は物理推力と時刻を維持し、他のフェーズとメタデータは値を引き継ぎます。TOMLのコメント・空白・キー順は保存しません。オフセット付き日時は文字列として保存します。未選択の区間に元からある制約違反は修正しません。
-- [4変数と推力履歴](../../docs/review/2026-12-12-thrust/README.md)、[3変数の検証スライド](../../docs/review/2026-12-12-msjl/hddp-msjl.pdf) と [テスト](../../test/msjl.jl) に境界条件と数値比較を記載しています。
+- [4変数と推力履歴](../../docs/review/2026-12-12-thrust/README.md)、[3変数の検証スライド](../../docs/review/2026-12-12-msjl/hddp-msjl.pdf) と [テスト](../../test/integration/msjl.jl) に境界条件と数値比較を記載しています。

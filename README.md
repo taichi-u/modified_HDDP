@@ -36,7 +36,7 @@ components constant. Select the model before solving and regenerate the states.
 
 [信頼領域の採択3規則と多周回48試行](docs/review/2026-12-15-acceptance/README.md)
  · [Marp PDF](docs/review/2026-12-15-acceptance/acceptance.pdf)
- · [TOML 設定例](examples/part2/acceptance/trust-region.toml)
+ · [TOML 設定例](examples/paper/acceptance/trust-region.toml)
 
 Both `HDDP` and `RecursiveHDDP` now default to `acceptance_rule = :symmetric`.
 Use `:one_sided` for the former legacy acceptance rule or `:symmetric_filter`
@@ -143,7 +143,7 @@ Use `RecursiveHDDP(p)` for an existing LQR, DoubleIntegrator or physical-time
 TwoBodyProblem `HDDP` instance. The [guide](docs/review/2026-12-15-theory/README.md)
 covers per-variable scales, signed flight time, the policy TOML format and
 the limits of the [two-phase transfer comparison](docs/review/2026-12-15-theory/compare.jl).
-The signed two-phase [analytic test](test/recursive_pair.jl) optimizes the endpoint states, masses, times and match point together.
+The signed two-phase [analytic test](test/integration/recursive_pair.jl) optimizes the endpoint states, masses, times and match point together.
 
 ## Stopping tests and cyclic boundaries
 
@@ -168,7 +168,7 @@ Default stopping requires small absolute expected change and five infinity
 norm checks in model coordinates. These cover equalities, positive inequality
 violations including bounds, stationarity, complementarity and negative
 inequality multipliers. Recursive HDDP also checks sweep stationarity and curvature.
-An explicit [optimality table](examples/part2/optimality.toml) selects the
+An explicit [optimality table](examples/paper/optimality.toml) selects the
 stop tests. All numeric keys must pass. Omission or `false` disables an individual
 test. Use `quality` to set independent classification tolerances. These also
 control the default checks. Upper limits are inclusive and the reduced
@@ -177,9 +177,9 @@ eigenvalue floor is strict. MSJL reads both top-level tables. See the
 and [validation slides](docs/review/2026-12-16-termination/termination.pdf).
 
 ```julia
-include("examples/part2/linear_quadratic.jl")
+include("examples/paper/linear_quadratic.jl")
 status, trace, solution = solve(paper_lq(); Δ_ini = 1e4, σ = 0.001,
-    optimality = "examples/part2/optimality.toml", policy_file = "lq-paper.toml")
+    optimality = "examples/paper/optimality.toml", policy_file = "lq-paper.toml")
 @show status solution.termination_reason solution.quality solution.second_order
 @show solution.criteria solution.quality_tolerances solution.optimality
 @show solution.policy.dynamic.C[2] solution.policy.static.D[2] solution.policy.multiplier.C[2]
@@ -190,7 +190,7 @@ uses the last accepted feedback in the next terminal expansion. This is an
 interpretation of footnote f, Part 1 p.33. The previous simultaneous treatment
 is available with `cyclic_boundary = :coupled`. Optional Part 2 variants are
 `safeguards = true`, `scaling = :hessian` or `:affine`, and `use_filter = true`.
-Run `julia --project=. examples/part2/verify.jl out-papers` with a new output
+Run `julia --project=. examples/paper/verify.jl out-papers` with a new output
 directory for the numerical checks. Inspect `verification.toml` for individual
 statuses. The Earth–Mars cold start and four multi-revolution cases remain
 unconverged. The GTOC4 example checks boundary data only.

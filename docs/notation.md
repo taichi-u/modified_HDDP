@@ -6,7 +6,7 @@
 
 [解説スライド PDF](review/2026-12-15-notation/notation.pdf) ・ [ブラウザー版](review/2026-12-15-notation/notation.html) ・ [Marp 原稿](review/2026-12-15-notation/notation.md)
 
-[HDDP 本体](../src/HybridDifferentialDynamicProgramming.jl) の単相版は `solve_hddp`、4入力の実時間二体問題は `solve_native` を経由します。多相版は [solve](../src/recursive/solve.jl) → [recursive_sweep](../src/recursive/minimize.jl) → [boundary_jet](../src/recursive/expansion.jl) の順に追えます。
+[HDDP 本体](../src/HybridDifferentialDynamicProgramming.jl) の単相版は `solve_hddp`、4入力の実時間二体問題は `solve_native` を経由します。多相版は [solve](../src/hddp/solve.jl) → [recursive_sweep](../src/hddp/backward_sweep.jl) → [boundary_jet](../src/hddp/interphase.jl) の順に追えます。
 
 ## 1. 制御則 / Feedback law
 
@@ -27,9 +27,9 @@ $$
 
 `N` は区間数。`nc` は単一弧では終端等式数、複数弧では全弧の接続条件と追加等式の総数。各ゲインの最後の軸は物理時刻順の区間番号で、後退弧でも順番を変えません。
 
-- [後退計算 / Backward sweep](../src/backward_sweep.jl) で各区間の `α_k`、`β_k`、`γ_k` を求めます。`Quu` は制御で2回微分した局所費用です。
-- [前進計算 / Forward sweep](../src/forward_sweep.jl) では、呼び出し元が用意した `u + α + γ * δλ` に、新しい状態が得られた時点で `β * δx` を加えます。
-- [保存した制御則 / Saved policy](../src/util/policy.jl) の `policy_delta` は制限前の増分、`policy_control` は制限を反映した指令を返します。`method = "linearized"` は静的変数を固定し、返却軌道で別途求めた局所制御則です。
+- [後退計算 / Backward sweep](../src/hddp/legacy/backward_sweep.jl) で各区間の `α_k`、`β_k`、`γ_k` を求めます。`Quu` は制御で2回微分した局所費用です。
+- [前進計算 / Forward sweep](../src/hddp/legacy/forward_sweep.jl) では、呼び出し元が用意した `u + α + γ * δλ` に、新しい状態が得られた時点で `β * δx` を加えます。
+- [保存した制御則 / Saved policy](../src/io/single_policy.jl) の `policy_delta` は制限前の増分、`policy_control` は制限を反映した指令を返します。`method = "linearized"` は静的変数を固定し、返却軌道で別途求めた局所制御則です。
 
 ## 2. 微分の添字 / Derivative indices
 
@@ -40,11 +40,11 @@ $$
 | `Vx`, `Vxx`, `Vxλ` | `dv.dx`, `dv.dxx`, `dv.dxλ` | nx, nx × nx, nx × nc | 価値関数の微分 / value derivatives |
 | `Qx`, `Qu`, `Quu` | 後退計算の局所変数 | nx, nu, nu × nu | 局所費用の微分 / local cost derivatives |
 
-論文が `fux` 順で書かれている場合、`fxu[i, j, l]` が `fux[i, l, j]` に対応します。既存配列の軸順を保持しています。[微分の型](../src/util/util_diff.jl) と [低推力モデルへの格納](../src/model/low_thrust.jl) で確認できます。
+論文が `fux` 順で書かれている場合、`fxu[i, j, l]` が `fux[i, l, j]` に対応します。既存配列の軸順を保持しています。[微分の型](../src/core/differentials.jl) と [低推力モデルへの格納](../src/dynamics/continuous_thrust.jl) で確認できます。
 
 ## 3. 比較専用の多点シューティング / Multiple shooting
 
-[変数の配置](../comparison/shooting/problem.jl) → [伝播と微分](../comparison/shooting/rollout.jl) → [探索方向と採択](../comparison/shooting/optimizer.jl)
+[変数の配置](../comparison/multiple_shooting/problem.jl) → [伝播と微分](../comparison/multiple_shooting/rollout.jl) → [探索方向と採択](../comparison/multiple_shooting/optimizer.jl)
 
 ```julia
 δy, μ = shoot_step(
@@ -70,8 +70,8 @@ $$
 ## 4. 単位と順序 / Units and order
 
 - [MSJL 入出力](../data/msjl/README.md) の位置・速度・質量・時刻・推力は km、km/s、kg、s、N です。二体モデル内の状態は位置を `lsf`、速度を `lsf / tsf`、質量を `msf` で割ります。
-- [比較用の射影法](../comparison/throttle_sweep.jl) では `(τ, τd)` で探索し、伝播と保存では `(τ, d)` を使います。スロットル `τ` と方向 `d` は無次元です。[推力履歴](../src/util/thrust_history.jl) の `F` は実推力、`h` は流量換算推力で、どちらも N です。
-- [複数弧の入出力](../comparison/shooting/msjl_phases.jl) では `traj.nodes` が物理単位の境界、`traj.phases[i].x_all` が各弧でスケール済みの状態です。後退弧はMSJLとの受け渡し時だけ指令列を反転します。
+- [比較用の射影法](../comparison/projected/throttle_sweep.jl) では `(τ, τd)` で探索し、伝播と保存では `(τ, d)` を使います。スロットル `τ` と方向 `d` は無次元です。[推力履歴](../src/io/history.jl) の `F` は実推力、`h` は流量換算推力で、どちらも N です。
+- [複数弧の入出力](../comparison/multiple_shooting/msjl_phases.jl) では `traj.nodes` が物理単位の境界、`traj.phases[i].x_all` が各弧でスケール済みの状態です。後退弧はMSJLとの受け渡し時だけ指令列を反転します。
 - `traj` は基準軌道、`traj_new` は試行軌道、`options` は設定、`workspace` は再利用する作業領域です。`is_converged` の条件は手法ごとに異なります。
 
 新しい関数でも、式の記号には短い名前、管理用の値には役割が分かる名前を使います。関数の先頭に、読者が推測しにくい次元・単位・添字順を英語と日本語で併記します。

@@ -130,4 +130,4 @@ Julia API の `objective` と `equalities` は、`b.states`、`b.epoch_s`、`b.d
 
 `MultiPhaseProblem` は一次感度を用いる射影型の多点シューティング法です。従来の単一弧のHDDPとは別の解法です。慣性系・中心天体が共通の二体問題で、境界の7成分を連続にします。時刻は数値例用で、天体暦による目標の移動、フライバイの状態変換、投棄による質量ジャンプには対応していません。Julia API では線形離散系も使えますが、その時間は固定ステップ数です。
 
-[テスト](../../../test/msjl_phases.jl)・[独立した一階条件の検証](../../../docs/review/2026-12-12-phases/check-stationarity.jl)・[検証報告](../../../docs/review/2026-12-12-phases/README.md)も参照してください。
+[テスト](../../../test/comparison/msjl_phases.jl)・[独立した一階条件の検証](../../../docs/review/2026-12-12-phases/check-stationarity.jl)・[検証報告](../../../docs/review/2026-12-12-phases/README.md)も参照してください。
