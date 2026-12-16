@@ -1,132 +1,132 @@
 part,equation,pdf_page,coverage,description,source,test,example,evidence
-1,1,6,直接,全相の区間費用と境界費用を合計する,src/recursive/solve.jl#L51,test/paper_audit.jl#L10,LQ,results/lq.csv
-1,2,6,直接,入口状態を Γ(w) で生成する,src/recursive/solve.jl#L17,test/recursive_pair.jl#L33,順逆接続,../../../test/recursive_pair.jl#L10
-1,3,6,直接,離散写像 F で次の節点を求める,src/recursive/solve.jl#L29,test/paper_audit.jl#L10,LQ,results/lq.csv
-1,4,6,直接,区間不等式 g とそのヤコビアンを評価する,src/recursive/expansion.jl#L77,test/recursive.jl#L163,有効制約,../../../test/recursive.jl#L175
-1,5,6,直接,境界等式と最終相から初相への実残差,src/recursive/solve.jl#L64,test/recursive.jl#L71,循環,results/cycle-paper.csv
-1,6,6,直接,制御・静的変数の上下限と初期値,src/recursive/problem.jl#L57,test/recursive_time.jl#L1,時間上限,../../../test/recursive_time.jl#L29
-1,7,7,直接,二体運動を区間積分して離散写像を作る,src/recursive/twobody.jl#L31,test/recursive_time.jl#L1,順逆積分,../../../test/recursive_time.jl#L1
-1,8,9,間接,残り費用の局所展開を終端から初期化,src/recursive/minimize.jl#L113,test/recursive.jl#L7,単相,../../../test/recursive.jl#L7
-1,9,9,間接,制御を消去し最小化後の局所価値を得る,src/recursive/minimize.jl#L141,test/recursive.jl#L7,単相,../../../test/recursive.jl#L7
-1,10,9,間接,区間を逆順に処理して次の価値を引き継ぐ,src/recursive/minimize.jl#L126,test/paper_audit.jl#L10,LQ,results/lq.csv
-1,11,9,間接,区間費用と写像を介した次の価値を合成する,src/recursive/minimize.jl#L128,test/paper_audit.jl#L10,LQ,results/lq.csv
-1,12,10,間接,Bellman 最小化を局所二次問題として計算,src/recursive/minimize.jl#L129,test/recursive.jl#L34,3相,../../../test/recursive.jl#L27
-1,13,16,直接,境界に λᵀψ と σ‖ψ‖² を加える,src/recursive/expansion.jl#L83,test/recursive.jl#L138,非線形境界,../../../test/recursive.jl#L138
-1,14,16,等価,乗数の最大化と静的変数・制御の最小化を組み合わせる,src/recursive/minimize.jl#L150,test/phase_laws.jl#L38,2相解析,../../../test/phase_laws.jl#L1
-1,15,17,直接,基準点からの状態・制御・静的変数・乗数の増分を使う,src/recursive/solve.jl#L8,test/recursive.jl#L99,循環,results/cycle-paper.csv
-1,16,18,等価,"局所変数 x, w, λ, u を配置。coupled のみ w₁ を追加",src/recursive/expansion.jl#L59,test/recursive.jl#L138,非線形境界,../../../test/recursive.jl#L138
-1,17,18,直接,区間費用の勾配・ヘッセ行列を自動微分する,src/recursive/expansion.jl#L80,test/recursive.jl#L138,非線形境界,../../../test/recursive.jl#L138
-1,18,18,等価,次の価値を定数・勾配・ヘッセ行列で保持する,src/recursive/expansion.jl#L3,test/paper_audit.jl#L194,二次式,../../../test/paper_audit.jl#L194
-1,19,18,直接,F の一次・二次微分を求める,src/recursive/expansion.jl#L54,test/recursive_time.jl#L1,順逆積分,../../../test/recursive_time.jl#L1
-1,20,19,等価,非線形部分と恒等写像から拡大遷移を構成する,src/recursive/expansion.jl#L72,test/recursive_time.jl#L1,順逆積分,../../../test/recursive_time.jl#L1
-1,21a,19,直接,二体運動の変分方程式 ・ 一次 Φ,src/dynamics/TwoBodyPropagator.jl#L165,test/recursive_time.jl#L1,順逆積分,../../../test/recursive_time.jl#L1
-1,21b,19,直接,二体運動の変分方程式 ・ 二次 Ψ,src/dynamics/TwoBodyPropagator.jl#L166,test/recursive_time.jl#L1,順逆積分,../../../test/recursive_time.jl#L1
-1,22a,20,等価,一次項と曲率項を含めて次の価値を現在の変数へ戻す ・ 勾配,src/recursive/expansion.jl#L34,test/paper_audit.jl#L145,随伴,../../../test/paper_audit.jl#L145
-1,22b,20,等価,一次項と曲率項を含めて次の価値を現在の変数へ戻す ・ ヘッセ行列と遷移曲率,src/recursive/expansion.jl#L30,test/paper_audit.jl#L145,随伴,../../../test/paper_audit.jl#L145
-1,23,20,間接,"乗数を恒等写像で渡し λ, λλ の項を維持する",src/recursive/expansion.jl#L75,test/phase_laws.jl#L38,2相解析,../../../test/phase_laws.jl#L1
-1,24,20,間接,λ との交差項は拡大写像のヤコビアンで伝播する,src/recursive/expansion.jl#L34,test/recursive.jl#L99,循環,results/cycle-paper.csv
-1,25,21,等価,前相出口と次相入口を含む境界の二次形式を作る,src/recursive/expansion.jl#L106,test/recursive.jl#L138,非線形境界,../../../test/recursive.jl#L138
-1,26a,22,間接,境界の偏微分を合成 ・ x₊ 行,src/recursive/expansion.jl#L128,test/recursive.jl#L138,非線形境界,../../../test/recursive.jl#L138
-1,26b,22,間接,境界の偏微分を合成 ・ w₊ 行,src/recursive/expansion.jl#L128,test/recursive.jl#L138,非線形境界,../../../test/recursive.jl#L138
-1,26c,22,間接,境界の偏微分を合成 ・ λ₊ 行,src/recursive/expansion.jl#L128,test/recursive.jl#L138,非線形境界,../../../test/recursive.jl#L138
-1,26d,22,間接,境界の偏微分を合成 ・ x₋ 行,src/recursive/expansion.jl#L128,test/recursive.jl#L138,非線形境界,../../../test/recursive.jl#L138
-1,26e,22,間接,境界の偏微分を合成 ・ w₋ 行,src/recursive/expansion.jl#L128,test/recursive.jl#L138,非線形境界,../../../test/recursive.jl#L138
-1,26f,22,間接,境界の偏微分を合成 ・ λ₋ 行,src/recursive/expansion.jl#L128,test/recursive.jl#L138,非線形境界,../../../test/recursive.jl#L138
-1,27,22,直接,Γ(w) を二次まで微分する,src/recursive/expansion.jl#L114,test/recursive.jl#L138,非線形境界,../../../test/recursive.jl#L138
-1,28,22,等価,次相の入口状態を消去した二次形式に変換する,src/recursive/minimize.jl#L150,test/recursive.jl#L138,非線形境界,../../../test/recursive.jl#L138
-1,29a,23,等価,Γ 代入後の偏微分 ・ w₊,src/recursive/expansion.jl#L26,test/recursive.jl#L138,非線形境界,../../../test/recursive.jl#L138
-1,29b,23,等価,Γ 代入後の偏微分 ・ w₊w₊ と Γww,src/recursive/expansion.jl#L26,test/recursive.jl#L138,非線形境界,../../../test/recursive.jl#L138
-1,29c,23,間接,Γ 代入後の偏微分 ・ w₊λ₊,src/recursive/expansion.jl#L26,test/phase_laws.jl#L38,2相解析,../../../test/phase_laws.jl#L1
-1,29d,23,等価,Γ 代入後の偏微分 ・ w₊x₋,src/recursive/expansion.jl#L26,test/recursive.jl#L138,非線形境界,../../../test/recursive.jl#L138
-1,29e,23,等価,Γ 代入後の偏微分 ・ w₊w₋,src/recursive/expansion.jl#L26,test/recursive.jl#L138,非線形境界,../../../test/recursive.jl#L138
-1,29f,23,等価,Γ 代入後の偏微分 ・ w₊λ₋,src/recursive/expansion.jl#L26,test/recursive.jl#L138,非線形境界,../../../test/recursive.jl#L138
-1,30,23,等価,非正則化の自由ステップは正定値・半径内の場合,src/trustregion_quadprog.jl#L49,test/phase_laws.jl#L38,2相解析,../../../test/phase_laws.jl#L1
-1,31,24,直接,対角スケール S で変数を変換し半径 Δ を課す,src/recursive/minimize.jl#L68,test/paper_audit.jl#L105,LQ,results/lq.csv
-1,32,24,等価,シフトした系を解く。簡単な場合は Cholesky,src/trustregion_quadprog.jl#L29,test/regressions.jl#L98,半径試験,../../../test/regressions.jl#L98
-1,33,25,等価,シフト後の行列を使い全感度を計算,src/recursive/minimize.jl#L76,test/phase_laws.jl#L38,2相解析,../../../test/phase_laws.jl#L1
-1,34,25,直接,"α, β, C, γ の4項を適用する",src/recursive/problem.jl#L144,test/phase_laws.jl#L38,2相解析,../../../test/phase_laws.jl#L1
-1,35,25,直接,"A, B, C, D の区分",src/recursive/minimize.jl#L132,test/phase_laws.jl#L38,2相解析,../../../test/phase_laws.jl#L1
-1,36,25,等価,スケーリング後の固有分解。正定値では別経路,src/trustregion_quadprog.jl#L76,test/regressions.jl#L98,半径試験,../../../test/regressions.jl#L98
-1,37,25,等価,半径に応じた対角シフト,src/trustregion_quadprog.jl#L79,test/regressions.jl#L98,半径試験,../../../test/regressions.jl#L98
-1,38,25,等価,固有基底での逆演算。制約時は零空間に制限,src/recursive/minimize.jl#L34,test/recursive.jl#L163,有効制約,../../../test/recursive.jl#L175
-1,39,26,差異,切り捨て逆行列を感度に適用。自由ステップは TR 解を保持,src/recursive/minimize.jl#L38,test/recursive.jl#L163,有効制約,../../../test/recursive.jl#L175
-1,40,27,直接,線形化不等式と上下限を同じ行形式にそろえる,src/recursive/minimize.jl#L7,test/recursive.jl#L163,有効制約,../../../test/recursive.jl#L175
-1,41,27,等価,有効制約に対して区間乗数 ν を導入する,src/recursive/minimize.jl#L17,test/recursive.jl#L163,有効制約,../../../test/recursive.jl#L175
-1,42,27,等価,有効行の KKT 系を零空間で解く。従属行では停止,src/recursive/minimize.jl#L20,test/recursive.jl#L163,有効制約,../../../test/recursive.jl#L175
-1,43,28,等価,接空間成分と法線成分を足して制御則を決める,src/recursive/minimize.jl#L28,test/recursive.jl#L163,有効制約,../../../test/recursive.jl#L175
-1,44,28,間接,区間乗数の定数と感度を計算。診断用に定数だけ保持,src/recursive/minimize.jl#L30,test/paper_audit.jl#L59,乗数符号,../../../test/paper_audit.jl#L59
-1,45,28,等価,接線・法線への分解を擬似逆行列で計算,src/recursive/minimize.jl#L24,test/recursive.jl#L163,有効制約,../../../test/recursive.jl#L175
-1,46,29,間接,法線補正の長さを Δ で制限,src/recursive/minimize.jl#L27,test/recursive.jl#L163,有効制約,../../../test/recursive.jl#L175
-1,47a,30,等価,制御則を代入 ・ ER,src/recursive/expansion.jl#L37,test/paper_audit.jl#L194,二次式,../../../test/paper_audit.jl#L194
-1,47b,30,等価,制御則を代入 ・ x,src/recursive/expansion.jl#L37,test/paper_audit.jl#L194,二次式,../../../test/paper_audit.jl#L194
-1,47c,30,等価,制御則を代入 ・ xx,src/recursive/expansion.jl#L37,test/paper_audit.jl#L194,二次式,../../../test/paper_audit.jl#L194
-1,47d,30,等価,制御則を代入 ・ xw,src/recursive/expansion.jl#L37,test/paper_audit.jl#L194,二次式,../../../test/paper_audit.jl#L194
-1,47e,30,等価,制御則を代入 ・ xλ,src/recursive/expansion.jl#L37,test/paper_audit.jl#L194,二次式,../../../test/paper_audit.jl#L194
-1,47f,30,等価,制御則を代入 ・ w,src/recursive/expansion.jl#L37,test/paper_audit.jl#L194,二次式,../../../test/paper_audit.jl#L194
-1,47g,30,等価,制御則を代入 ・ ww,src/recursive/expansion.jl#L37,test/paper_audit.jl#L194,二次式,../../../test/paper_audit.jl#L194
-1,47h,30,等価,制御則を代入 ・ wλ,src/recursive/expansion.jl#L37,test/paper_audit.jl#L194,二次式,../../../test/paper_audit.jl#L194
-1,47i,30,等価,制御則を代入 ・ λ,src/recursive/expansion.jl#L37,test/paper_audit.jl#L194,二次式,../../../test/paper_audit.jl#L194
-1,47j,30,等価,制御則を代入 ・ λλ,src/recursive/expansion.jl#L37,test/paper_audit.jl#L194,二次式,../../../test/paper_audit.jl#L194
-1,48,31,直接,乗数の更新則を静的増分から評価する,src/recursive/solve.jl#L13,test/phase_laws.jl#L38,2相解析,../../../test/phase_laws.jl#L1
-1,49,31,等価,"符号を反転し Aλ, Cλ を求める",src/recursive/minimize.jl#L151,test/phase_laws.jl#L38,2相解析,../../../test/phase_laws.jl#L1
-1,50,32,等価,乗数消去後の二次形式を静的最小化に渡す,src/recursive/minimize.jl#L156,test/phase_laws.jl#L38,2相解析,../../../test/phase_laws.jl#L1
-1,51a,32,等価,乗数則を代入 ・ ER,src/recursive/expansion.jl#L37,test/paper_audit.jl#L194,二次式,../../../test/paper_audit.jl#L194
-1,51b,32,等価,乗数則を代入 ・ w₊,src/recursive/expansion.jl#L37,test/paper_audit.jl#L194,二次式,../../../test/paper_audit.jl#L194
-1,51c,32,等価,乗数則を代入 ・ w₊w₊,src/recursive/expansion.jl#L37,test/paper_audit.jl#L194,二次式,../../../test/paper_audit.jl#L194
-1,51d,32,等価,乗数則を代入 ・ w₊x₋,src/recursive/expansion.jl#L37,test/paper_audit.jl#L194,二次式,../../../test/paper_audit.jl#L194
-1,51e,32,等価,乗数則を代入 ・ w₊w₋,src/recursive/expansion.jl#L37,test/paper_audit.jl#L194,二次式,../../../test/paper_audit.jl#L194
-1,51f,32,等価,乗数則を代入 ・ w₊λ₋,src/recursive/expansion.jl#L37,test/paper_audit.jl#L194,二次式,../../../test/paper_audit.jl#L194
-1,52,32,直接,前相の出口変動から次相の静的増分を決める,src/recursive/solve.jl#L9,test/phase_laws.jl#L38,2相解析,../../../test/phase_laws.jl#L1
-1,53,33,直接,"静的変数の係数 Aw, Bw, Cw, Dw を分割",src/recursive/minimize.jl#L178,test/phase_laws.jl#L38,2相解析,../../../test/phase_laws.jl#L1
-1,54a,33,等価,静的変数を消去し前相へ伝播 ・ ER,src/recursive/expansion.jl#L37,test/paper_audit.jl#L194,二次式,../../../test/paper_audit.jl#L194
-1,54b,33,等価,静的変数を消去し前相へ伝播 ・ x₋,src/recursive/expansion.jl#L37,test/paper_audit.jl#L194,二次式,../../../test/paper_audit.jl#L194
-1,54c,33,等価,静的変数を消去し前相へ伝播 ・ x₋x₋,src/recursive/expansion.jl#L37,test/paper_audit.jl#L194,二次式,../../../test/paper_audit.jl#L194
-1,54d,33,等価,静的変数を消去し前相へ伝播 ・ x₋w₋,src/recursive/expansion.jl#L37,test/paper_audit.jl#L194,二次式,../../../test/paper_audit.jl#L194
-1,54e,33,等価,静的変数を消去し前相へ伝播 ・ x₋λ₋,src/recursive/expansion.jl#L37,test/paper_audit.jl#L194,二次式,../../../test/paper_audit.jl#L194
-1,54f,33,等価,静的変数を消去し前相へ伝播 ・ w₋,src/recursive/expansion.jl#L37,test/paper_audit.jl#L194,二次式,../../../test/paper_audit.jl#L194
-1,54g,33,等価,静的変数を消去し前相へ伝播 ・ w₋w₋,src/recursive/expansion.jl#L37,test/paper_audit.jl#L194,二次式,../../../test/paper_audit.jl#L194
-1,54h,33,等価,静的変数を消去し前相へ伝播 ・ w₋λ₋,src/recursive/expansion.jl#L37,test/paper_audit.jl#L194,二次式,../../../test/paper_audit.jl#L194
-1,54i,33,等価,静的変数を消去し前相へ伝播 ・ λ₋,src/recursive/expansion.jl#L37,test/paper_audit.jl#L194,二次式,../../../test/paper_audit.jl#L194
-1,54j,33,等価,静的変数を消去し前相へ伝播 ・ λ₋λ₋,src/recursive/expansion.jl#L37,test/paper_audit.jl#L194,二次式,../../../test/paper_audit.jl#L194
-1,55,34,差異,拡張目的の実変化と予測変化の比。丸め相殺を別扱い,src/recursive/solve.jl#L102,test/recursive.jl#L71,循環,results/cycle-paper.csv
-1,56,34,直接,比率の内帯で拡大、外帯で維持、それ以外で縮小する,src/acceptance.jl#L78,test/acceptance.jl#L7,採択3規則,../2026-12-15-acceptance/README.md
-1,57,35,直接,採択時に実行可能性が悪化した場合だけ σ を引き上げる,src/recursive/solve.jl#L90,test/recursive.jl#L163,罰則試験,../../../test/recursive.jl#L170
-1,58a,35,直接,採択判定前の値 ・ h = J / M,src/recursive/solve.jl#L75,test/paper_audit.jl#L105,LQ,results/lq.csv
-1,58b,35,直接,採択判定前の値 ・ f = ‖ψ‖₂ / M,src/recursive/solve.jl#L73,test/recursive.jl#L34,3相,../../../test/recursive.jl#L27
-1,59,38,直接,終端随伴。恒等制約なら λ + 2σψ,src/recursive/expansion.jl#L90,test/paper_audit.jl#L145,随伴,../../../test/paper_audit.jl#L145
-1,60,38,直接,ψ = 0 の恒等制約で λ に一致,src/recursive/expansion.jl#L90,test/paper_audit.jl#L145,随伴,../../../test/paper_audit.jl#L145
-1,61,38,等価,Hamiltonian の微分を価値合成で評価。H の独立 API はない,src/recursive/expansion.jl#L26,test/paper_audit.jl#L145,随伴,../../../test/paper_audit.jl#L145
-1,62,38,等価,"Φ の x, u 列を抽出。恒等行を直接配置",src/recursive/expansion.jl#L74,test/paper_audit.jl#L145,随伴,../../../test/paper_audit.jl#L145
-1,63a,39,等価,Hamiltonian と価値曲率から得る微分 ・ Qx,src/recursive/expansion.jl#L26,test/paper_audit.jl#L145,随伴,../../../test/paper_audit.jl#L145
-1,63b,39,等価,Hamiltonian と価値曲率から得る微分 ・ Qu,src/recursive/expansion.jl#L26,test/paper_audit.jl#L145,随伴,../../../test/paper_audit.jl#L145
-1,63c,39,等価,Hamiltonian と価値曲率から得る微分 ・ Qxx,src/recursive/expansion.jl#L26,test/paper_audit.jl#L145,随伴,../../../test/paper_audit.jl#L145
-1,63d,39,等価,Hamiltonian と価値曲率から得る微分 ・ Quu,src/recursive/expansion.jl#L26,test/paper_audit.jl#L145,随伴,../../../test/paper_audit.jl#L145
-1,63e,39,等価,Hamiltonian と価値曲率から得る微分 ・ Qux,src/recursive/expansion.jl#L26,test/paper_audit.jl#L145,随伴,../../../test/paper_audit.jl#L145
-2,1,3,直接,全相の区間費用と境界費用を合計する,src/recursive/solve.jl#L51,test/paper_audit.jl#L10,LQ,results/lq.csv
-2,2,3,直接,入口状態を Γ(w) で生成する,src/recursive/solve.jl#L17,test/recursive_pair.jl#L33,順逆接続,../../../test/recursive_pair.jl#L10
-2,3,3,直接,離散写像 F で次の節点を求める,src/recursive/solve.jl#L29,test/paper_audit.jl#L10,LQ,results/lq.csv
-2,4,3,直接,区間不等式 g とそのヤコビアンを評価する,src/recursive/expansion.jl#L77,test/recursive.jl#L163,有効制約,../../../test/recursive.jl#L175
-2,5,3,直接,境界等式と最終相から初相への実残差,src/recursive/solve.jl#L64,test/recursive.jl#L71,循環,results/cycle-paper.csv
-2,6,3,直接,制御・静的変数の上下限と初期値,src/recursive/problem.jl#L57,test/recursive_time.jl#L1,時間上限,../../../test/recursive_time.jl#L29
-2,7a,5,直接,"制御則 A, B, C, D",src/recursive/problem.jl#L144,test/phase_laws.jl#L38,2相解析,../../../test/phase_laws.jl#L1
-2,7b,5,直接,"乗数則 Aλ, Cλ",src/recursive/solve.jl#L13,test/phase_laws.jl#L38,2相解析,../../../test/phase_laws.jl#L1
-2,7c,5,直接,"静的変数則 Aw, Bw, Cw, Dw",src/recursive/solve.jl#L9,test/phase_laws.jl#L38,2相解析,../../../test/phase_laws.jl#L1
-2,8,6,選択,前回の状態変化に対して B の寄与を制限,src/recursive/variants.jl#L15,test/paper_audit.jl#L105,LQ・B 制限,../../../test/paper_audit.jl#L106
-2,9,6,選択,前進時に ‖δu‖₂ を η₂Δ 以下に制限,src/recursive/solve.jl#L25,test/paper_audit.jl#L105,1変数・上限,../../../test/paper_audit.jl#L130
-2,10,6,等価,Dδu の信頼領域。S = D⁻¹ を使用,src/recursive/minimize.jl#L68,test/paper_audit.jl#L105,LQ,results/lq.csv
-2,11,7,選択,対角曲率から D を更新。ゼロに下限を設定,src/recursive/variants.jl#L5,test/paper_audit.jl#L105,LQ,results/lq.csv
-2,12,9,差異,勾配方向の境界距離でスケール。内点法全体は未実装,src/recursive/variants.jl#L7,test/paper_audit.jl#L105,LQ,results/lq.csv
-2,13a,9,選択,費用 h を計算し、外帯でフィルタに使用,src/recursive/solve.jl#L75,test/paper_audit.jl#L105,LQ,results/lq.csv
-2,13b,9,選択,実行可能性 f を計算し、外帯でフィルタに使用,src/recursive/solve.jl#L73,test/paper_audit.jl#L105,LQ,results/lq.csv
-2,14,11,直接,位置・速度の単位時間遷移,examples/part2/linear_quadratic.jl#L6,test/paper_audit.jl#L10,LQ,results/lq.csv
-2,15,12,直接,3成分の制御二乗和,examples/part2/linear_quadratic.jl#L7,test/paper_audit.jl#L10,LQ,results/lq.csv
-2,16,12,直接,6成分の相間連続条件,examples/part2/linear_quadratic.jl#L9,test/paper_audit.jl#L10,LQ,results/lq.csv
-2,17,12,直接,"終端位置 (1, −1, 0)。本文に沿って ψ₂ で処理",examples/part2/linear_quadratic.jl#L11,test/paper_audit.jl#L10,LQ,results/lq.csv
-2,18,13,直接,"地球出発の状態 r, v, m を無次元化",examples/part2/orbits.jl#L11,test/paper_orbits.jl#L5,火星・局所,results/mars.csv
-2,19,13,直接,位置・速度の終端残差6成分,examples/part2/orbits.jl#L109,test/paper_orbits.jl#L5,火星・局所,results/mars.csv
-2,20,13,差異,"始端インパルス、楕円 f,g、指数質量則。制御の換算は仮定",examples/part2/orbits.jl#L42,test/paper_orbits.jl#L5,火星・局所,results/mars.csv
-2,21,18,直接,長半径と離心率二乗の終端等式,examples/part2/orbits.jl#L57,test/paper_orbits.jl#L28,周回・未収束,results/verification.toml
-2,22a,18,直接,長半径 a を計算,examples/part2/orbits.jl#L55,test/paper_orbits.jl#L28,周回・未収束,results/verification.toml
-2,22b,18,等価,離心率ベクトルの内積から e² を計算,examples/part2/orbits.jl#L56,test/paper_orbits.jl#L28,周回・未収束,results/verification.toml
-2,23,23,部分,入口写像 Γ。25相の時刻と質量で評価,examples/part2/orbits.jl#L62,test/paper_orbits.jl#L44,小惑星・部分,results/gtoc4.csv
-2,24,23,部分,中間の位置・時刻・質量と最終の位置・速度,examples/part2/orbits.jl#L67,test/paper_orbits.jl#L44,小惑星・部分,results/gtoc4.csv
+1,1,6,直接,全相の区間費用と境界費用を合計する,src/diagnostics/feasibility.jl#L15,test/unit/paper_audit.jl#L10,LQ,results/lq.csv
+1,2,6,直接,入口状態を Γ(w) で生成する,src/hddp/forward_sweep.jl#L17,test/integration/recursive_pair.jl#L33,順逆接続,../../../test/integration/recursive_pair.jl#L10
+1,3,6,直接,離散写像 F で次の節点を求める,src/hddp/forward_sweep.jl#L29,test/unit/paper_audit.jl#L10,LQ,results/lq.csv
+1,4,6,直接,区間不等式 g とそのヤコビアンを評価する,src/hddp/expansion.jl#L93,test/integration/recursive.jl#L166,有効制約,../../../test/integration/recursive.jl#L178
+1,5,6,直接,境界等式と最終相から初相への実残差,src/diagnostics/feasibility.jl#L36,test/integration/recursive.jl#L71,循環,results/cycle-paper.csv
+1,6,6,直接,制御・静的変数の上下限と初期値,src/core/phase.jl#L57,test/integration/recursive_time.jl#L1,時間上限,../../../test/integration/recursive_time.jl#L29
+1,7,7,直接,二体運動を区間積分して離散写像を作る,src/dynamics/two_body.jl#L31,test/integration/recursive_time.jl#L1,順逆積分,../../../test/integration/recursive_time.jl#L1
+1,8,9,間接,残り費用の局所展開を終端から初期化,src/hddp/backward_sweep.jl#L3,test/integration/recursive.jl#L7,単相,../../../test/integration/recursive.jl#L7
+1,9,9,間接,制御を消去し最小化後の局所価値を得る,src/hddp/backward_sweep.jl#L32,test/integration/recursive.jl#L7,単相,../../../test/integration/recursive.jl#L7
+1,10,9,間接,区間を逆順に処理して次の価値を引き継ぐ,src/hddp/backward_sweep.jl#L16,test/unit/paper_audit.jl#L10,LQ,results/lq.csv
+1,11,9,間接,区間費用と写像を介した次の価値を合成する,src/hddp/backward_sweep.jl#L18,test/unit/paper_audit.jl#L10,LQ,results/lq.csv
+1,12,10,間接,Bellman 最小化を局所二次問題として計算,src/hddp/backward_sweep.jl#L19,test/integration/recursive.jl#L34,3相,../../../test/integration/recursive.jl#L27
+1,13,16,直接,境界に λᵀψ と σ‖ψ‖² を加える,src/hddp/interphase.jl#L1,test/integration/recursive.jl#L138,非線形境界,../../../test/integration/recursive.jl#L138
+1,14,16,等価,乗数の最大化と静的変数・制御の最小化を組み合わせる,src/hddp/backward_sweep.jl#L41,test/unit/phase_laws.jl#L38,2相解析,../../../test/unit/phase_laws.jl#L1
+1,15,17,直接,基準点からの状態・制御・静的変数・乗数の増分を使う,src/hddp/forward_sweep.jl#L8,test/integration/recursive.jl#L99,循環,results/cycle-paper.csv
+1,16,18,等価,"局所変数 x, w, λ, u を配置。coupled のみ w₁ を追加",src/hddp/expansion.jl#L75,test/integration/recursive.jl#L138,非線形境界,../../../test/integration/recursive.jl#L138
+1,17,18,直接,区間費用の勾配・ヘッセ行列を自動微分する,src/hddp/expansion.jl#L96,test/integration/recursive.jl#L138,非線形境界,../../../test/integration/recursive.jl#L138
+1,18,18,等価,次の価値を定数・勾配・ヘッセ行列で保持する,src/hddp/expansion.jl#L3,test/unit/paper_audit.jl#L194,二次式,../../../test/unit/paper_audit.jl#L194
+1,19,18,直接,F の一次・二次微分を求める,src/hddp/expansion.jl#L70,test/integration/recursive_time.jl#L1,順逆積分,../../../test/integration/recursive_time.jl#L1
+1,20,19,等価,非線形部分と恒等写像から拡大遷移を構成する,src/hddp/expansion.jl#L87,test/integration/recursive_time.jl#L1,順逆積分,../../../test/integration/recursive_time.jl#L1
+1,21a,19,直接,二体運動の変分方程式 ・ 一次 Φ,src/dynamics/TwoBodyPropagator.jl#L165,test/integration/recursive_time.jl#L1,順逆積分,../../../test/integration/recursive_time.jl#L1
+1,21b,19,直接,二体運動の変分方程式 ・ 二次 Ψ,src/dynamics/TwoBodyPropagator.jl#L166,test/integration/recursive_time.jl#L1,順逆積分,../../../test/integration/recursive_time.jl#L1
+1,22a,20,等価,一次項と曲率項を含めて次の価値を現在の変数へ戻す ・ 勾配,src/hddp/expansion.jl#L50,test/unit/paper_audit.jl#L145,随伴,../../../test/unit/paper_audit.jl#L145
+1,22b,20,等価,一次項と曲率項を含めて次の価値を現在の変数へ戻す ・ ヘッセ行列と遷移曲率,src/hddp/expansion.jl#L46,test/unit/paper_audit.jl#L145,随伴,../../../test/unit/paper_audit.jl#L145
+1,23,20,間接,"乗数を恒等写像で渡し λ, λλ の項を維持する",src/hddp/expansion.jl#L90,test/unit/phase_laws.jl#L38,2相解析,../../../test/unit/phase_laws.jl#L1
+1,24,20,間接,λ との交差項は拡大写像のヤコビアンで伝播する,src/hddp/expansion.jl#L50,test/integration/recursive.jl#L99,循環,results/cycle-paper.csv
+1,25,21,等価,前相出口と次相入口を含む境界の二次形式を作る,src/hddp/interphase.jl#L24,test/integration/recursive.jl#L138,非線形境界,../../../test/integration/recursive.jl#L138
+1,26a,22,間接,境界の偏微分を合成 ・ x₊ 行,src/hddp/interphase.jl#L46,test/integration/recursive.jl#L138,非線形境界,../../../test/integration/recursive.jl#L138
+1,26b,22,間接,境界の偏微分を合成 ・ w₊ 行,src/hddp/interphase.jl#L46,test/integration/recursive.jl#L138,非線形境界,../../../test/integration/recursive.jl#L138
+1,26c,22,間接,境界の偏微分を合成 ・ λ₊ 行,src/hddp/interphase.jl#L46,test/integration/recursive.jl#L138,非線形境界,../../../test/integration/recursive.jl#L138
+1,26d,22,間接,境界の偏微分を合成 ・ x₋ 行,src/hddp/interphase.jl#L46,test/integration/recursive.jl#L138,非線形境界,../../../test/integration/recursive.jl#L138
+1,26e,22,間接,境界の偏微分を合成 ・ w₋ 行,src/hddp/interphase.jl#L46,test/integration/recursive.jl#L138,非線形境界,../../../test/integration/recursive.jl#L138
+1,26f,22,間接,境界の偏微分を合成 ・ λ₋ 行,src/hddp/interphase.jl#L46,test/integration/recursive.jl#L138,非線形境界,../../../test/integration/recursive.jl#L138
+1,27,22,直接,Γ(w) を二次まで微分する,src/hddp/interphase.jl#L32,test/integration/recursive.jl#L138,非線形境界,../../../test/integration/recursive.jl#L138
+1,28,22,等価,次相の入口状態を消去した二次形式に変換する,src/hddp/backward_sweep.jl#L41,test/integration/recursive.jl#L138,非線形境界,../../../test/integration/recursive.jl#L138
+1,29a,23,等価,Γ 代入後の偏微分 ・ w₊,src/hddp/expansion.jl#L42,test/integration/recursive.jl#L138,非線形境界,../../../test/integration/recursive.jl#L138
+1,29b,23,等価,Γ 代入後の偏微分 ・ w₊w₊ と Γww,src/hddp/expansion.jl#L42,test/integration/recursive.jl#L138,非線形境界,../../../test/integration/recursive.jl#L138
+1,29c,23,間接,Γ 代入後の偏微分 ・ w₊λ₊,src/hddp/expansion.jl#L42,test/unit/phase_laws.jl#L38,2相解析,../../../test/unit/phase_laws.jl#L1
+1,29d,23,等価,Γ 代入後の偏微分 ・ w₊x₋,src/hddp/expansion.jl#L42,test/integration/recursive.jl#L138,非線形境界,../../../test/integration/recursive.jl#L138
+1,29e,23,等価,Γ 代入後の偏微分 ・ w₊w₋,src/hddp/expansion.jl#L42,test/integration/recursive.jl#L138,非線形境界,../../../test/integration/recursive.jl#L138
+1,29f,23,等価,Γ 代入後の偏微分 ・ w₊λ₋,src/hddp/expansion.jl#L42,test/integration/recursive.jl#L138,非線形境界,../../../test/integration/recursive.jl#L138
+1,30,23,等価,非正則化の自由ステップは正定値・半径内の場合,src/hddp/trust_region.jl#L49,test/unit/phase_laws.jl#L38,2相解析,../../../test/unit/phase_laws.jl#L1
+1,31,24,直接,対角スケール S で変数を変換し半径 Δ を課す,src/hddp/active_set.jl#L68,test/unit/paper_audit.jl#L105,LQ,results/lq.csv
+1,32,24,等価,シフトした系を解く。簡単な場合は Cholesky,src/hddp/trust_region.jl#L29,test/regression/regressions.jl#L98,半径試験,../../../test/regression/regressions.jl#L98
+1,33,25,等価,シフト後の行列を使い全感度を計算,src/hddp/active_set.jl#L76,test/unit/phase_laws.jl#L38,2相解析,../../../test/unit/phase_laws.jl#L1
+1,34,25,直接,"α, β, C, γ の4項を適用する",src/core/policy.jl#L28,test/unit/phase_laws.jl#L38,2相解析,../../../test/unit/phase_laws.jl#L1
+1,35,25,直接,"A, B, C, D の区分",src/hddp/backward_sweep.jl#L23,test/unit/phase_laws.jl#L38,2相解析,../../../test/unit/phase_laws.jl#L1
+1,36,25,等価,スケーリング後の固有分解。正定値では別経路,src/hddp/trust_region.jl#L76,test/regression/regressions.jl#L98,半径試験,../../../test/regression/regressions.jl#L98
+1,37,25,等価,半径に応じた対角シフト,src/hddp/trust_region.jl#L79,test/regression/regressions.jl#L98,半径試験,../../../test/regression/regressions.jl#L98
+1,38,25,等価,固有基底での逆演算。制約時は零空間に制限,src/hddp/active_set.jl#L34,test/integration/recursive.jl#L166,有効制約,../../../test/integration/recursive.jl#L178
+1,39,26,差異,切り捨て逆行列を感度に適用。自由ステップは TR 解を保持,src/hddp/active_set.jl#L38,test/integration/recursive.jl#L166,有効制約,../../../test/integration/recursive.jl#L178
+1,40,27,直接,線形化不等式と上下限を同じ行形式にそろえる,src/hddp/active_set.jl#L7,test/integration/recursive.jl#L166,有効制約,../../../test/integration/recursive.jl#L178
+1,41,27,等価,有効制約に対して区間乗数 ν を導入する,src/hddp/active_set.jl#L17,test/integration/recursive.jl#L166,有効制約,../../../test/integration/recursive.jl#L178
+1,42,27,等価,有効行の KKT 系を零空間で解く。従属行では停止,src/hddp/active_set.jl#L20,test/integration/recursive.jl#L166,有効制約,../../../test/integration/recursive.jl#L178
+1,43,28,等価,接空間成分と法線成分を足して制御則を決める,src/hddp/active_set.jl#L28,test/integration/recursive.jl#L166,有効制約,../../../test/integration/recursive.jl#L178
+1,44,28,間接,区間乗数の定数と感度を計算。診断用に定数だけ保持,src/hddp/active_set.jl#L30,test/unit/paper_audit.jl#L59,乗数符号,../../../test/unit/paper_audit.jl#L59
+1,45,28,等価,接線・法線への分解を擬似逆行列で計算,src/hddp/active_set.jl#L24,test/integration/recursive.jl#L166,有効制約,../../../test/integration/recursive.jl#L178
+1,46,29,間接,法線補正の長さを Δ で制限,src/hddp/active_set.jl#L27,test/integration/recursive.jl#L166,有効制約,../../../test/integration/recursive.jl#L178
+1,47a,30,等価,制御則を代入 ・ ER,src/hddp/expansion.jl#L53,test/unit/paper_audit.jl#L194,二次式,../../../test/unit/paper_audit.jl#L194
+1,47b,30,等価,制御則を代入 ・ x,src/hddp/expansion.jl#L53,test/unit/paper_audit.jl#L194,二次式,../../../test/unit/paper_audit.jl#L194
+1,47c,30,等価,制御則を代入 ・ xx,src/hddp/expansion.jl#L53,test/unit/paper_audit.jl#L194,二次式,../../../test/unit/paper_audit.jl#L194
+1,47d,30,等価,制御則を代入 ・ xw,src/hddp/expansion.jl#L53,test/unit/paper_audit.jl#L194,二次式,../../../test/unit/paper_audit.jl#L194
+1,47e,30,等価,制御則を代入 ・ xλ,src/hddp/expansion.jl#L53,test/unit/paper_audit.jl#L194,二次式,../../../test/unit/paper_audit.jl#L194
+1,47f,30,等価,制御則を代入 ・ w,src/hddp/expansion.jl#L53,test/unit/paper_audit.jl#L194,二次式,../../../test/unit/paper_audit.jl#L194
+1,47g,30,等価,制御則を代入 ・ ww,src/hddp/expansion.jl#L53,test/unit/paper_audit.jl#L194,二次式,../../../test/unit/paper_audit.jl#L194
+1,47h,30,等価,制御則を代入 ・ wλ,src/hddp/expansion.jl#L53,test/unit/paper_audit.jl#L194,二次式,../../../test/unit/paper_audit.jl#L194
+1,47i,30,等価,制御則を代入 ・ λ,src/hddp/expansion.jl#L53,test/unit/paper_audit.jl#L194,二次式,../../../test/unit/paper_audit.jl#L194
+1,47j,30,等価,制御則を代入 ・ λλ,src/hddp/expansion.jl#L53,test/unit/paper_audit.jl#L194,二次式,../../../test/unit/paper_audit.jl#L194
+1,48,31,直接,乗数の更新則を静的増分から評価する,src/hddp/forward_sweep.jl#L13,test/unit/phase_laws.jl#L38,2相解析,../../../test/unit/phase_laws.jl#L1
+1,49,31,等価,"符号を反転し Aλ, Cλ を求める",src/hddp/backward_sweep.jl#L42,test/unit/phase_laws.jl#L38,2相解析,../../../test/unit/phase_laws.jl#L1
+1,50,32,等価,乗数消去後の二次形式を静的最小化に渡す,src/hddp/backward_sweep.jl#L47,test/unit/phase_laws.jl#L38,2相解析,../../../test/unit/phase_laws.jl#L1
+1,51a,32,等価,乗数則を代入 ・ ER,src/hddp/expansion.jl#L53,test/unit/paper_audit.jl#L194,二次式,../../../test/unit/paper_audit.jl#L194
+1,51b,32,等価,乗数則を代入 ・ w₊,src/hddp/expansion.jl#L53,test/unit/paper_audit.jl#L194,二次式,../../../test/unit/paper_audit.jl#L194
+1,51c,32,等価,乗数則を代入 ・ w₊w₊,src/hddp/expansion.jl#L53,test/unit/paper_audit.jl#L194,二次式,../../../test/unit/paper_audit.jl#L194
+1,51d,32,等価,乗数則を代入 ・ w₊x₋,src/hddp/expansion.jl#L53,test/unit/paper_audit.jl#L194,二次式,../../../test/unit/paper_audit.jl#L194
+1,51e,32,等価,乗数則を代入 ・ w₊w₋,src/hddp/expansion.jl#L53,test/unit/paper_audit.jl#L194,二次式,../../../test/unit/paper_audit.jl#L194
+1,51f,32,等価,乗数則を代入 ・ w₊λ₋,src/hddp/expansion.jl#L53,test/unit/paper_audit.jl#L194,二次式,../../../test/unit/paper_audit.jl#L194
+1,52,32,直接,前相の出口変動から次相の静的増分を決める,src/hddp/forward_sweep.jl#L9,test/unit/phase_laws.jl#L38,2相解析,../../../test/unit/phase_laws.jl#L1
+1,53,33,直接,"静的変数の係数 Aw, Bw, Cw, Dw を分割",src/hddp/backward_sweep.jl#L69,test/unit/phase_laws.jl#L38,2相解析,../../../test/unit/phase_laws.jl#L1
+1,54a,33,等価,静的変数を消去し前相へ伝播 ・ ER,src/hddp/expansion.jl#L53,test/unit/paper_audit.jl#L194,二次式,../../../test/unit/paper_audit.jl#L194
+1,54b,33,等価,静的変数を消去し前相へ伝播 ・ x₋,src/hddp/expansion.jl#L53,test/unit/paper_audit.jl#L194,二次式,../../../test/unit/paper_audit.jl#L194
+1,54c,33,等価,静的変数を消去し前相へ伝播 ・ x₋x₋,src/hddp/expansion.jl#L53,test/unit/paper_audit.jl#L194,二次式,../../../test/unit/paper_audit.jl#L194
+1,54d,33,等価,静的変数を消去し前相へ伝播 ・ x₋w₋,src/hddp/expansion.jl#L53,test/unit/paper_audit.jl#L194,二次式,../../../test/unit/paper_audit.jl#L194
+1,54e,33,等価,静的変数を消去し前相へ伝播 ・ x₋λ₋,src/hddp/expansion.jl#L53,test/unit/paper_audit.jl#L194,二次式,../../../test/unit/paper_audit.jl#L194
+1,54f,33,等価,静的変数を消去し前相へ伝播 ・ w₋,src/hddp/expansion.jl#L53,test/unit/paper_audit.jl#L194,二次式,../../../test/unit/paper_audit.jl#L194
+1,54g,33,等価,静的変数を消去し前相へ伝播 ・ w₋w₋,src/hddp/expansion.jl#L53,test/unit/paper_audit.jl#L194,二次式,../../../test/unit/paper_audit.jl#L194
+1,54h,33,等価,静的変数を消去し前相へ伝播 ・ w₋λ₋,src/hddp/expansion.jl#L53,test/unit/paper_audit.jl#L194,二次式,../../../test/unit/paper_audit.jl#L194
+1,54i,33,等価,静的変数を消去し前相へ伝播 ・ λ₋,src/hddp/expansion.jl#L53,test/unit/paper_audit.jl#L194,二次式,../../../test/unit/paper_audit.jl#L194
+1,54j,33,等価,静的変数を消去し前相へ伝播 ・ λ₋λ₋,src/hddp/expansion.jl#L53,test/unit/paper_audit.jl#L194,二次式,../../../test/unit/paper_audit.jl#L194
+1,55,34,差異,拡張目的の実変化と予測変化の比。丸め相殺を別扱い,src/hddp/forward_sweep.jl#L68,test/integration/recursive.jl#L71,循環,results/cycle-paper.csv
+1,56,34,直接,比率の内帯で拡大、外帯で維持、それ以外で縮小する,src/hddp/acceptance.jl#L4,test/unit/acceptance.jl#L7,採択3規則,../2026-12-15-acceptance/README.md
+1,57,35,直接,採択時に実行可能性が悪化した場合だけ σ を引き上げる,src/hddp/solve.jl#L1,test/integration/recursive.jl#L166,罰則試験,../../../test/integration/recursive.jl#L173
+1,58a,35,直接,採択判定前の値 ・ h = J / M,src/diagnostics/feasibility.jl#L45,test/unit/paper_audit.jl#L105,LQ,results/lq.csv
+1,58b,35,直接,採択判定前の値 ・ f = ‖ψ‖₂ / M,src/diagnostics/feasibility.jl#L43,test/integration/recursive.jl#L34,3相,../../../test/integration/recursive.jl#L27
+1,59,38,直接,終端随伴。恒等制約なら λ + 2σψ,src/hddp/interphase.jl#L8,test/unit/paper_audit.jl#L145,随伴,../../../test/unit/paper_audit.jl#L145
+1,60,38,直接,ψ = 0 の恒等制約で λ に一致,src/hddp/interphase.jl#L8,test/unit/paper_audit.jl#L145,随伴,../../../test/unit/paper_audit.jl#L145
+1,61,38,等価,Hamiltonian の微分を価値合成で評価。H の独立 API はない,src/hddp/expansion.jl#L42,test/unit/paper_audit.jl#L145,随伴,../../../test/unit/paper_audit.jl#L145
+1,62,38,等価,"Φ の x, u 列を抽出。恒等行を直接配置",src/hddp/expansion.jl#L89,test/unit/paper_audit.jl#L145,随伴,../../../test/unit/paper_audit.jl#L145
+1,63a,39,等価,Hamiltonian と価値曲率から得る微分 ・ Qx,src/hddp/expansion.jl#L42,test/unit/paper_audit.jl#L145,随伴,../../../test/unit/paper_audit.jl#L145
+1,63b,39,等価,Hamiltonian と価値曲率から得る微分 ・ Qu,src/hddp/expansion.jl#L42,test/unit/paper_audit.jl#L145,随伴,../../../test/unit/paper_audit.jl#L145
+1,63c,39,等価,Hamiltonian と価値曲率から得る微分 ・ Qxx,src/hddp/expansion.jl#L42,test/unit/paper_audit.jl#L145,随伴,../../../test/unit/paper_audit.jl#L145
+1,63d,39,等価,Hamiltonian と価値曲率から得る微分 ・ Quu,src/hddp/expansion.jl#L42,test/unit/paper_audit.jl#L145,随伴,../../../test/unit/paper_audit.jl#L145
+1,63e,39,等価,Hamiltonian と価値曲率から得る微分 ・ Qux,src/hddp/expansion.jl#L42,test/unit/paper_audit.jl#L145,随伴,../../../test/unit/paper_audit.jl#L145
+2,1,3,直接,全相の区間費用と境界費用を合計する,src/diagnostics/feasibility.jl#L15,test/unit/paper_audit.jl#L10,LQ,results/lq.csv
+2,2,3,直接,入口状態を Γ(w) で生成する,src/hddp/forward_sweep.jl#L17,test/integration/recursive_pair.jl#L33,順逆接続,../../../test/integration/recursive_pair.jl#L10
+2,3,3,直接,離散写像 F で次の節点を求める,src/hddp/forward_sweep.jl#L29,test/unit/paper_audit.jl#L10,LQ,results/lq.csv
+2,4,3,直接,区間不等式 g とそのヤコビアンを評価する,src/hddp/expansion.jl#L93,test/integration/recursive.jl#L166,有効制約,../../../test/integration/recursive.jl#L178
+2,5,3,直接,境界等式と最終相から初相への実残差,src/diagnostics/feasibility.jl#L36,test/integration/recursive.jl#L71,循環,results/cycle-paper.csv
+2,6,3,直接,制御・静的変数の上下限と初期値,src/core/phase.jl#L57,test/integration/recursive_time.jl#L1,時間上限,../../../test/integration/recursive_time.jl#L29
+2,7a,5,直接,"制御則 A, B, C, D",src/core/policy.jl#L28,test/unit/phase_laws.jl#L38,2相解析,../../../test/unit/phase_laws.jl#L1
+2,7b,5,直接,"乗数則 Aλ, Cλ",src/hddp/forward_sweep.jl#L13,test/unit/phase_laws.jl#L38,2相解析,../../../test/unit/phase_laws.jl#L1
+2,7c,5,直接,"静的変数則 Aw, Bw, Cw, Dw",src/hddp/forward_sweep.jl#L9,test/unit/phase_laws.jl#L38,2相解析,../../../test/unit/phase_laws.jl#L1
+2,8,6,選択,前回の状態変化に対して B の寄与を制限,src/hddp/variants.jl#L15,test/unit/paper_audit.jl#L105,LQ・B 制限,../../../test/unit/paper_audit.jl#L106
+2,9,6,選択,前進時に ‖δu‖₂ を η₂Δ 以下に制限,src/hddp/forward_sweep.jl#L25,test/unit/paper_audit.jl#L105,1変数・上限,../../../test/unit/paper_audit.jl#L130
+2,10,6,等価,Dδu の信頼領域。S = D⁻¹ を使用,src/hddp/active_set.jl#L68,test/unit/paper_audit.jl#L105,LQ,results/lq.csv
+2,11,7,選択,対角曲率から D を更新。ゼロに下限を設定,src/hddp/variants.jl#L5,test/unit/paper_audit.jl#L105,LQ,results/lq.csv
+2,12,9,差異,勾配方向の境界距離でスケール。内点法全体は未実装,src/hddp/variants.jl#L7,test/unit/paper_audit.jl#L105,LQ,results/lq.csv
+2,13a,9,選択,費用 h を計算し、外帯でフィルタに使用,src/diagnostics/feasibility.jl#L45,test/unit/paper_audit.jl#L105,LQ,results/lq.csv
+2,13b,9,選択,実行可能性 f を計算し、外帯でフィルタに使用,src/diagnostics/feasibility.jl#L43,test/unit/paper_audit.jl#L105,LQ,results/lq.csv
+2,14,11,直接,位置・速度の単位時間遷移,examples/paper/linear_quadratic.jl#L6,test/unit/paper_audit.jl#L10,LQ,results/lq.csv
+2,15,12,直接,3成分の制御二乗和,examples/paper/linear_quadratic.jl#L7,test/unit/paper_audit.jl#L10,LQ,results/lq.csv
+2,16,12,直接,6成分の相間連続条件,examples/paper/linear_quadratic.jl#L9,test/unit/paper_audit.jl#L10,LQ,results/lq.csv
+2,17,12,直接,"終端位置 (1, −1, 0)。本文に沿って ψ₂ で処理",examples/paper/linear_quadratic.jl#L11,test/unit/paper_audit.jl#L10,LQ,results/lq.csv
+2,18,13,直接,"地球出発の状態 r, v, m を無次元化",examples/paper/orbits.jl#L11,test/regression/paper_orbits.jl#L6,火星・局所,results/mars.csv
+2,19,13,直接,位置・速度の終端残差6成分,examples/paper/orbits.jl#L87,test/regression/paper_orbits.jl#L6,火星・局所,results/mars.csv
+2,20,13,差異,"始端インパルス、楕円 f,g、指数質量則。制御の換算は仮定",examples/paper/orbits.jl#L20,test/regression/paper_orbits.jl#L6,火星・局所,results/mars.csv
+2,21,18,直接,長半径と離心率二乗の終端等式,examples/paper/orbits.jl#L35,test/regression/paper_orbits.jl#L29,周回・未収束,results/verification.toml
+2,22a,18,直接,長半径 a を計算,examples/paper/orbits.jl#L33,test/regression/paper_orbits.jl#L29,周回・未収束,results/verification.toml
+2,22b,18,等価,離心率ベクトルの内積から e² を計算,examples/paper/orbits.jl#L34,test/regression/paper_orbits.jl#L29,周回・未収束,results/verification.toml
+2,23,23,部分,入口写像 Γ。25相の時刻と質量で評価,examples/paper/orbits.jl#L40,test/regression/paper_orbits.jl#L45,小惑星・部分,results/gtoc4.csv
+2,24,23,部分,中間の位置・時刻・質量と最終の位置・速度,examples/paper/orbits.jl#L45,test/regression/paper_orbits.jl#L45,小惑星・部分,results/gtoc4.csv

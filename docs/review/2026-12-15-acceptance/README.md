@@ -1,6 +1,6 @@
 # 信頼領域の採択規則と多周回4例の直接計算
 
-[Marp PDF・全8ページ](acceptance.pdf) ・ [HTML](acceptance.html) ・ [原稿](acceptance.md) ・ [設定例](../../../examples/part2/acceptance/trust-region.toml) ・ [48試行の集計](results/summary.csv) ・ [全8,110回の履歴](results/iterations.csv) ・ [テスト結果](results/test-summary.txt)
+[Marp PDF・全8ページ](acceptance.pdf) ・ [HTML](acceptance.html) ・ [原稿](acceptance.md) ・ [設定例](../../../examples/paper/acceptance/trust-region.toml) ・ [48試行の集計](results/summary.csv) ・ [全8,110回の履歴](results/iterations.csv) ・ [テスト結果](results/test-summary.txt)
 
 **前回条件の方向3成分で、改善した試行が比の上限で大量に棄却された形跡はなかった。** 4例の両側判定は1,059回中854回を採択し、205回を下限側で棄却した。上限側は0回。片側判定で最初に変わったのは、採択した後の半径だった。方向を角度と長さで表すと、ケース1で片側判定とFilter付き判定が直接収束した。
 
@@ -18,7 +18,7 @@ kappa = 0.25
 using HybridDifferentialDynamicProgramming
 
 # prob は HDDP または RecursiveHDDP
-file = "examples/part2/acceptance/trust-region.toml"
+file = "examples/paper/acceptance/trust-region.toml"
 status, trace, result = solve(prob; trust_region = file)
 status, trace, result = solve(prob; acceptance_rule = :one_sided)
 status, trace, result = solve(prob; trust_region = (
@@ -26,7 +26,7 @@ status, trace, result = solve(prob; trust_region = (
 ```
 
 - `HDDP` と `RecursiveHDDP` の既定は `symmetric`。**変更前の従来版の判定を再現するには `one_sided` を指定する。** 4変数の `TwoBodyProblem` を `HDDP` 経由で解くアダプターの外側の幅は従来どおり0.5、他は0.1。設定表で変更できる。
-- [設定読込](../../../src/acceptance.jl#L20-L73) は表、辞書、TOMLパスに対応。旧表記 `ϵ1`、`ϵ2`、`κ` も有効。$0\le\epsilon_1<\epsilon_2<1,\ 0<\kappa<1$。未知の規則、同じ項目を別名で二重指定した表、異なる値の直接指定と表の併用はエラー。既存の再帰版 `use_filter=true` は `symmetric_filter` と同じ意味を持つ。
+- [設定読込](../../../src/core/options.jl#L20-L73) は表、辞書、TOMLパスに対応。旧表記 `ϵ1`、`ϵ2`、`κ` も有効。$0\le\epsilon_1<\epsilon_2<1,\ 0<\kappa<1$。未知の規則、同じ項目を別名で二重指定した表、異なる値の直接指定と表の併用はエラー。既存の再帰版 `use_filter=true` は `symmetric_filter` と同じ意味を持つ。
 - [MSJL補足設定](../../../data/msjl/README.md) は `[trust_region]` と既存の `[solver.trust_region]` のどちらか一方を使う。既存の `hddp-native001.toml` の幅0.5を維持するときは、後者に `acceptance_rule` だけを追記すればよい。
 - MSJLの `hddp-result.toml` には `diagnostics.acceptance_rule` と、`history` 以下に `ratio`、`decision`、`update`、`dj_exp`、`dj_act`、`trust_radius_before`、`trust_radius_after`、`ratio_cancelled` が残る。履歴のない0反復では実行規則の記録もない。設定をコマンドから一時的に上書きした場合、再開時の入力表は元の補足設定を引き継ぐ。
 
@@ -46,11 +46,11 @@ $$
 | `symmetric_filter` | 上と同じ | 同じ外帯でFilterに通る場合 | 範囲外か外帯で支配された場合 |
 | `one_sided` | $\rho\ge1-\epsilon_1$ | $1-\epsilon_2\le\rho<1-\epsilon_1$ | $\rho<1-\epsilon_2$ |
 
-[共通の採否と半径更新](../../../src/acceptance.jl#L75-L109) は境界を含む上下限で比較する。例えば $\epsilon_2=0.1$ で浮動小数点の `abs(1.1 - 1)` は0.1をわずかに上回るため、差を使うと上端を落とし得る。各端点とその隣の浮動小数点数を [単体テスト](../../../test/acceptance.jl#L7-L39) で確認した。
+[共通の採否と半径更新](../../../src/hddp/acceptance.jl#L1-L35) は境界を含む上下限で比較する。例えば $\epsilon_2=0.1$ で浮動小数点の `abs(1.1 - 1)` は0.1をわずかに上回るため、差を使うと上端を落とし得る。各端点とその隣の浮動小数点数を [単体テスト](../../../test/unit/acceptance.jl#L7-L39) で確認した。
 
-[Filter](../../../src/recursive/variants.jl#L24-L33) には初期点から、拡張項を除いた相平均の費用 $h$ と、連結した境界等式の2ノルムを相数で割った $f$ の非支配点を残す。外帯では全既存点について $h_\mathrm{new}<h_i$ または $f_\mathrm{new}<f_i$ が必要。内帯では支配されていても採択する。支配された点はFilterに残さない。棄却時はFilterも基準軌道も変更しない。区間不等式は別途検査する。
+[Filter](../../../src/hddp/variants.jl#L24-L33) には初期点から、拡張項を除いた相平均の費用 $h$ と、連結した境界等式の2ノルムを相数で割った $f$ の非支配点を残す。外帯では全既存点について $h_\mathrm{new}<h_i$ または $f_\mathrm{new}<f_i$ が必要。内帯では支配されていても採択する。支配された点はFilterに残さない。棄却時はFilterも基準軌道も変更しない。区間不等式は別途検査する。
 
-[再帰版](../../../src/recursive/solve.jl#L97-L114) の比は乗数項・二乗ペナルティ項込みの変化を使い、[従来版](../../../src/HybridDifferentialDynamicProgramming.jl#L344-L369) は従来の費用と乗数項を使う。規則を変えても各版の後退計算と目的関数の定義は同じ。今回の多周回試験はすべて `RecursiveHDDP` のみで解いた。
+[再帰版](../../../src/hddp/forward_sweep.jl#L63-L79) の比は乗数項・二乗ペナルティ項込みの変化を使い、[従来版](../../../src/hddp/legacy/solve.jl#L206-L228) は従来の費用と乗数項を使う。規則を変えても各版の後退計算と目的関数の定義は同じ。今回の多周回試験はすべて `RecursiveHDDP` のみで解いた。
 
 - `ER` と `actual` は符号付き変化。予測以上の減少は $\Delta J<ER<0$。両方正のときは比が大きくても拡張目的が増えている。拡張目的の減少だけで燃料消費が改善したとも限らない。
 - 非有限の比は全規則で棄却。再帰版では以前からの丸め相殺処理を維持した。予測と実変化が丸め誤差内で一致し、予測がほぼゼロで、制約違反が半分未満になるときだけ比を1に置く。該当する行は `cancelled=true` で識別できる。
@@ -114,7 +114,7 @@ $\epsilon_2=0.1$ で上限を1.1に下げると、両側判定で **1,000回中1
 | [片側・0.1](results/one_sided-0.1/solutions.csv) | 85 | 655.055478 | 9.70×10⁻¹¹ | −22.79 | [大きさ・各成分](assets/one_sided-0.1/case1.svg) |
 | [前回の段階計算・両側](../2026-12-15-four-control/results/solutions.csv) | 565 | 655.901203 | 2.49×10⁻¹¹ | +7.27 | [大きさ・各成分](../2026-12-15-four-control/assets/case1.svg) |
 
-前回は初期推定用の補助費用を段階的に外した。回数は準備段込み。今回の直接計算では補助費用を全く使っていない。収束した3試行とも [方向検査と慣性系再伝播](../../../examples/part2/four_control/run.jl#L24-L55) に通り、方向3成分に戻した同じ点でも更新なしに一次条件を満たした。活動制約を固定した接空間の最小曲率は正で、中心差分との差は $10^{-8}$ 未満。二次条件は停止基準に含めず別に検査した。各ディレクトリに両座標の制御則と基準点を保存した。大域最適性は未確認であり、4例共通の比較基準には引き続き前回の段階計算を使う。
+前回は初期推定用の補助費用を段階的に外した。回数は準備段込み。今回の直接計算では補助費用を全く使っていない。収束した3試行とも [方向検査と慣性系再伝播](../../../examples/paper/four_control/run.jl#L24-L55) に通り、方向3成分に戻した同じ点でも更新なしに一次条件を満たした。活動制約を固定した接空間の最小曲率は正で、中心差分との差は $10^{-8}$ 未満。二次条件は停止基準に含めず別に検査した。各ディレクトリに両座標の制御則と基準点を保存した。大域最適性は未確認であり、4例共通の比較基準には引き続き前回の段階計算を使う。
 
 ## 再実行とデータの読み方
 
@@ -122,15 +122,15 @@ $\epsilon_2=0.1$ で上限を1.1に下げると、両側判定で **1,000回中1
 
 ```sh
 julia --project=. --startup-file=no --compiled-modules=no --pkgimages=no --threads=4 scripts/test-windows.jl
-julia --project=. --startup-file=no --compiled-modules=no --pkgimages=no --threads=4 examples/part2/acceptance/run.jl acceptance-results
-python -B examples/part2/acceptance/verify.py acceptance-results
-node examples/part2/acceptance/figures.mjs acceptance-results acceptance-assets
-node examples/part2/scaling/figures.mjs acceptance-results/one_sided-0.5 acceptance-assets/one_sided-0.5 --thrust-only
+julia --project=. --startup-file=no --compiled-modules=no --pkgimages=no --threads=4 examples/paper/acceptance/run.jl acceptance-results
+python -B examples/paper/acceptance/verify.py acceptance-results
+node examples/paper/acceptance/figures.mjs acceptance-results acceptance-assets
+node examples/paper/scaling/figures.mjs acceptance-results/one_sided-0.5 acceptance-assets/one_sided-0.5 --thrust-only
 ```
 
 最後のコマンドのフォルダー名を `one_sided-0.1` または `symmetric_filter-0.5` に替えると、ほかの2試行の推力図を生成できる。
 
-- [試験コード](../../../examples/part2/acceptance/run.jl) は各規則の判定、採択前後の半径とFilterの判定を全採択点から検算する。反復CSVは判定前の基準点を記録し、`trial_h` と `trial_f` が試行点を表す。最終集計で返却点をまだ検査できていないときは `kkt` などを `NaN` とし、直前の値を流用しない。
-- [独立検算](../../../examples/part2/acceptance/verify.py) は前回の両側直接計算8件と照合し、延長試験の最初の300回を全列で比較する。さらに慣性系の推力から二分法でKepler伝播をやり直す。3解でJuliaとの差は長半径で最大1.35 mm未満。目標長半径からの誤差とは区別する。
+- [試験コード](../../../examples/paper/acceptance/run.jl) は各規則の判定、採択前後の半径とFilterの判定を全採択点から検算する。反復CSVは判定前の基準点を記録し、`trial_h` と `trial_f` が試行点を表す。最終集計で返却点をまだ検査できていないときは `kkt` などを `NaN` とし、直前の値を流用しない。
+- [独立検算](../../../examples/paper/acceptance/verify.py) は前回の両側直接計算8件と照合し、延長試験の最初の300回を全列で比較する。さらに慣性系の推力から二分法でKepler伝播をやり直す。3解でJuliaとの差は長半径で最大1.35 mm未満。目標長半径からの誤差とは区別する。
 - [テスト集計](results/test-summary.txt) はJuliaのパッケージ2,282件と数値試験70,612件を別に集計した。テスト数は個別の検査数であり、最適化が収束した件数とは異なる。独立した2プロセスで25ファイルのSHA-256が一致した。
-- 変更前のコミット `aa6bc8c` とMSJL標準2例を照合した。3変数は `one_sided`、4変数は `symmetric` で状態・制御・乗数・採択フラグ・予測変化・実変化が全て一致した。3変数の新しい既定では41回から42回に変わる。二つの旧テストは負の幅で棄却を強制していたため、現行の [制御則の保存試験](../../../test/policy.jl#L49) と [回帰試験](../../../test/regressions.jl#L195) では前進時の制御増分を制限し、実際の下限側棄却を起こすようにした。負の幅そのものは [入力エラーのテスト](../../../test/acceptance.jl#L81-L99) で検査する。
+- 変更前のコミット `aa6bc8c` とMSJL標準2例を照合した。3変数は `one_sided`、4変数は `symmetric` で状態・制御・乗数・採択フラグ・予測変化・実変化が全て一致した。3変数の新しい既定では41回から42回に変わる。二つの旧テストは負の幅で棄却を強制していたため、現行の [制御則の保存試験](../../../test/integration/policy.jl#L49) と [回帰試験](../../../test/regression/regressions.jl#L195) では前進時の制御増分を制限し、実際の下限側棄却を起こすようにした。負の幅そのものは [入力エラーのテスト](../../../test/unit/acceptance.jl#L81-L99) で検査する。

@@ -8,7 +8,7 @@
 
 ```julia
 using HybridDifferentialDynamicProgramming
-include("examples/part2/linear_quadratic.jl")
+include("examples/paper/linear_quadratic.jl")
 
 st, t, z = solve(paper_lq(); optimality = (; dual_feasibility = 0.))
 @assert st == z.termination_reason == :criteria_met
@@ -17,7 +17,7 @@ st, t, z = solve(paper_lq(); optimality = (; dual_feasibility = 0.))
 @assert z.optimality.dual_feasibility == 0.
 ```
 
-[二相LQ](../../../examples/part2/linear_quadratic.jl#L5) には不等式がないので、初期点の双対符号違反はゼロになる。第1相は各軸で初期位置・速度がともに1、ゼロ入力で5区間進む。位置は $1+5\times1=6$ となり、接続先の初期値0とのずれが残る。[回帰テスト](../../../test/paper_audit.jl#L78) は返却値、残差、履歴、制御則を同時に確認する。
+[二相LQ](../../../examples/paper/linear_quadratic.jl#L5) には不等式がないので、初期点の双対符号違反はゼロになる。第1相は各軸で初期位置・速度がともに1、ゼロ入力で5区間進む。位置は $1+5\times1=6$ となり、接続先の初期値0とのずれが残る。[回帰テスト](../../../test/unit/paper_audit.jl#L78) は返却値、残差、履歴、制御則を同時に確認する。
 
 | 同じ問題での設定 | 判定回数 | `st` | `z.termination_reason` | `z.quality` | 等式違反 |
 |---|---:|---|---|---|---:|
@@ -98,7 +98,7 @@ minimum_reduced_eigenvalue = 1e-13
 
 - `[optimality]` を明示すると、その数値項目をすべて満たした時点で停止する。5条件、曲率、`expected_reduction`、`primal_feasibility`、`kkt_residual` から選べる。個別の省略・`false` は無効。少なくとも1項目は数値にする。
 - `[quality]` は標準停止と返却点品質の許容値を上書きする。個別の省略は既定値を採用し、無効化はできない。各表の数値は有限・非負。研究用の停止条件を緩めても品質の許容値は変わらない。
-- Julia では `solve(prob; optimality = (; dual_feasibility = 0.), quality = "examples/part2/termination/quality.toml")` のように、各引数に名前付きタプル、辞書、対応する表の入ったファイルを指定できる。同一ファイルに両表があるときは両引数にそのパスを渡す。
+- Julia では `solve(prob; optimality = (; dual_feasibility = 0.), quality = "examples/paper/termination/quality.toml")` のように、各引数に名前付きタプル、辞書、対応する表の入ったファイルを指定できる。同一ファイルに両表があるときは両引数にそのパスを渡す。
 - MSJL は補足ファイルのトップレベルから各表を読む。`hddp-result.toml` は `[diagnostics]` に判定結果、`quality_tolerances` に実効値、`criteria` に明示した停止条件、`returned_point` に返却点の指標、`last_test` に試行前の最終検査を保存する。未評価の指標の表は出力しない。CLIは `is_converged(st)` が真なら終了コード0、他の終了ステータスでは2。初期伝播が成立しなければ軌道は保存しない。
 
 ## 数値比較
@@ -136,26 +136,26 @@ minimum_reduced_eigenvalue = 1e-13
 
 | 対象 | 実装 | 代表的なテスト |
 |---|---|---|
-| 停止と品質の分類、数値失敗 | [termination.jl](../../../src/recursive/termination.jl#L32) | [5項目の許容値ちょうどと1刻み超過](../../../test/termination.jl#L11) |
-| 残差と随伴 | [optimality.jl](../../../src/recursive/optimality.jl#L85) | [混合制約と乗数の符号](../../../test/paper_audit.jl#L85) |
-| 再帰版の返却点 | [solve.jl](../../../src/recursive/solve.jl#L185) | [反復上限、固定成分、非有限値](../../../test/termination.jl#L41) |
-| 単相従来版の返却点 | [HybridDifferentialDynamicProgramming.jl](../../../src/HybridDifferentialDynamicProgramming.jl#L302) | [最終採択と制御則](../../../test/policy.jl#L8) |
-| 4変数・MSJL出力 | [single.jl](../../../src/recursive/single.jl#L53) 、[msjl.jl](../../../src/util/msjl.jl#L317) | [再読込と誤ったステータスの拒否](../../../test/termination.jl#L91) |
+| 停止と品質の分類、数値失敗 | [optimality.jl](../../../src/hddp/optimality.jl#L13) | [5項目の許容値ちょうどと1刻み超過](../../../test/unit/termination.jl#L11) |
+| 残差と随伴 | [kkt.jl](../../../src/diagnostics/kkt.jl#L33) | [混合制約と乗数の符号](../../../test/unit/paper_audit.jl#L85) |
+| 再帰版の返却点 | [solve.jl](../../../src/hddp/solve.jl#L89) | [反復上限、固定成分、非有限値](../../../test/unit/termination.jl#L41) |
+| 単相従来版の返却点 | [solve.jl](../../../src/hddp/legacy/solve.jl#L271) | [最終採択と制御則](../../../test/integration/policy.jl#L8) |
+| 4変数・MSJL出力 | [single.jl](../../../src/hddp/single.jl#L53) 、[msjl.jl](../../../src/io/msjl.jl#L325) | [再読込と誤ったステータスの拒否](../../../test/unit/termination.jl#L91) |
 
 リポジトリ直下から空の出力先へ実行する。以下はパッケージキャッシュを使わない Windows での例。図を描くときは `extended.csv` と `integrator.csv` を同じ入力ディレクトリに置く。
 
 ```powershell
 $env:OPENBLAS_NUM_THREADS = "1"
 julia --project=. --startup-file=no --pkgimages=no --compiled-modules=no --threads=4 scripts/test-windows.jl
-julia --project=. examples/part2/termination/run.jl out-status
-julia --project=. examples/part2/verify.jl out-paper
-julia --project=. examples/part2/relaxation/msjl.jl out-msjl
-julia --project=. examples/part2/acceptance/run.jl out-acceptance
-python -B examples/part2/acceptance/verify.py out-acceptance
-julia --project=. examples/part2/four_control/run.jl out-four
-python -B examples/part2/scaling/verify_csv.py out-four
+julia --project=. examples/paper/termination/run.jl out-status
+julia --project=. examples/paper/verify.jl out-paper
+julia --project=. examples/paper/relaxation/msjl.jl out-msjl
+julia --project=. examples/paper/acceptance/run.jl out-acceptance
+python -B examples/paper/acceptance/verify.py out-acceptance
+julia --project=. examples/paper/four_control/run.jl out-four
+python -B examples/paper/scaling/verify_csv.py out-four
 Copy-Item out-acceptance/extended.csv out-status
-node examples/part2/termination/figures.mjs out-status out-assets
+node examples/paper/termination/figures.mjs out-status out-assets
 ```
 
 全体テスト2,406件、終了判定例36件、MSJLの推進系と再伝播203件、直接試行・延長・再伝播70,612件、段階的初期化7,620件が各検査群で合格した。別に論文例・終了判定例・CLIを同じプロセスで検査した140件には前述の36件が含まれる。

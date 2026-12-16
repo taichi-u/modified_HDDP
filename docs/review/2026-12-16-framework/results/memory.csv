@@ -1,0 +1,4 @@
+mode,intervals,repeats,d2_bytes,expansion_bytes,median_seconds,median_alloc_bytes,peak_rss_bytes,status,cost,primal,kkt
+before,10000,3,161840000,207046672,0.8422505,2.38504479e9,1555763200,optimal,0,0,0
+store,10000,3,67760000,114326848,0.729536,2.154751551e9,1448308736,optimal,0,0,0
+recompute,10000,3,0,1847784,1.1845423,3.998092623e9,1279475712,optimal,0,0,0

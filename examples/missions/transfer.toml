@@ -1,0 +1,22 @@
+# Replay only. No optimization of a reference trajectory / 比較用の既存解を再伝播する。
+center_id = 10
+target_frame = "ECLIPJ2000"
+gm_km3_s2 = 132712440041.9393
+cmf = 0.05
+
+[solver]
+algorithm = "recursive_hddp"
+max_minor_iter = 0
+
+[[phase]]
+direction = "forward"
+
+[[phase]]
+direction = "backward"
+free_terminal_mass = true
+
+[[link]]
+from = 1
+to = 2
+continuity = ["position", "velocity", "mass", "time"]
+mass_kg = 1000.0

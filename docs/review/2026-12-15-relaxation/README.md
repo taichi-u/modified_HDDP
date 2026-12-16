@@ -1,6 +1,6 @@
 # HDDP の収束判定・信頼領域・マスリークの感度試験
 
-[スライド PDF](relaxation.pdf) ・ [ブラウザー版](relaxation.html) ・ [Marp 原稿](relaxation.md) ・ [前回の論文照合](../2026-12-15-papers/README.md) ・ [実行コード](../../../examples/part2/relaxation/)
+[スライド PDF](relaxation.pdf) ・ [ブラウザー版](relaxation.html) ・ [Marp 原稿](relaxation.md) ・ [前回の論文照合](../2026-12-15-papers/README.md) ・ [実行コード](../../../examples/paper/relaxation/)
 
 **地球・火星はゼロ推力・ゼロ乗数から出発し、最終的にリークなし、全40区間可変で 598.641559 kg を得た。** 判定と半径を緩めた直接計算だけでは収束しなかった。探索に直交推力と質量平滑化を導入し、初期ペナルティも変えた。Lantoine & Russell の [Part 2](https://doi.org/10.1007/s10957-012-0038-1) 表2の 598.66 kg との差は −18.44 g。表の表示精度と推力の離散化に依存する差で、論文と同一の計算手順を再現したものとはいえない。
 
@@ -53,7 +53,7 @@ $$
 
 ### ゼロ推力の全方向を検算する
 
-推力ゼロでは方向変数の微分が消える。全自由解で曲率判定は無効にしたため、**二次の十分条件や大域最適性は未確認**。そこで [独立な計算](../../../examples/part2/relaxation/check_coasts.jl) で、保存した乗数と基準点から離散随伴を再構成した。
+推力ゼロでは方向変数の微分が消える。全自由解で曲率判定は無効にしたため、**二次の十分条件や大域最適性は未確認**。そこで [独立な計算](../../../examples/paper/relaxation/check_coasts.jl) で、保存した乗数と基準点から離散随伴を再構成した。
 
 推力率 $\tau$ と直交推力 $q$ をいったん独立に置く。終端ラグランジアン $1-m_f/M+\lambda^\mathsf{T}\psi$ の推力率に対する偏微分を $b$、直交推力に対する勾配を $g$ とする。惰行から単位方向 $d$ に推力率を増やす場合、最小の片側微分は
 
@@ -93,7 +93,7 @@ Part 2 の式 (21)–(22) で、$f=\|[(a_f-1.95\,\mathrm{AU})/L,\ e_f^2]\|_2$、
 
 ## MSJL の1時間例
 
-[全16設定](results/msjl.csv) ・ [元設定での再試行](results/msjl-recheck.csv) ・ [実行コード](../../../examples/part2/relaxation/msjl.jl)
+[全16設定](results/msjl.csv) ・ [元設定での再試行](results/msjl-recheck.csv) ・ [実行コード](../../../examples/paper/relaxation/msjl.jl)
 
 同じ `iniguess001.toml` の2区間を使用。3変数では質量計算に使う等価推力が $\sqrt{\|F\|^2+(100\,\mathrm{N})^2\,\text{dm_eps}}$ となる。火星で使う $\varepsilon$ は上限推力 0.5 N に対する推力率の二乗に加えるため、値をそのまま移植できない。4変数は推力率と方向3成分を使い `dm_eps=0` を維持した。各解で実推力の3成分を固定して質量リークなしで再積分し、状態から算出した質量消費と力積による消費を照合した。
 
@@ -155,12 +155,12 @@ Part 2 の式 (21)–(22) で、$f=\|[(a_f-1.95\,\mathrm{AU})/L,\ e_f^2]\|_2$、
 Julia 1.12.6、BLAS 1スレッド。リポジトリ直下から未使用の出力先を指定する。Windows の検証環境では `--project=.` の後に `--startup-file=no --compiled-modules=no --pkgimages=no --threads=4` を付けた。最初のコマンドが出力ディレクトリを作成する。
 
 ```sh
-julia --project=. examples/part2/relaxation/orbits.jl out-relax
-julia --project=. examples/part2/relaxation/check_coasts.jl out-relax
-julia --project=. examples/part2/relaxation/multirev.jl out-relax
-julia --project=. examples/part2/relaxation/msjl.jl out-relax
-julia --project=. examples/part2/relaxation/thrust.jl out-relax
-node examples/part2/relaxation/figures.mjs out-relax out-relax/assets
+julia --project=. examples/paper/relaxation/orbits.jl out-relax
+julia --project=. examples/paper/relaxation/check_coasts.jl out-relax
+julia --project=. examples/paper/relaxation/multirev.jl out-relax
+julia --project=. examples/paper/relaxation/msjl.jl out-relax
+julia --project=. examples/paper/relaxation/thrust.jl out-relax
+node examples/paper/relaxation/figures.mjs out-relax out-relax/assets
 ```
 
 `results/` の CSV は各実験の返却点の指標を記録する。`NaN` は返却点で指標を再評価できなかった場合、または片側差分の対象外。制御則は `load_policy_from_toml` で読み込める。判定履歴の件数や停止理由は浮動小数点演算に敏感であり、同じ初期値と実行環境で比較した。

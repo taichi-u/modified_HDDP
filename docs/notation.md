@@ -1,5 +1,7 @@
 # 数式と実装の対応表 / Numerical notation
 
+[新しいディレクトリ構成と順逆2相の例](review/2026-12-16-framework/README.md) ・ [MSJL 補足設定](../data/msjl/README.md) ・ [検証スライド](review/2026-12-16-framework/framework.pdf)
+
 論文 Part 1・2 の[枝番ごとの式・実装・試験](review/2026-12-15-papers/equations.md)と[係数の次元・保存方法](review/2026-12-15-papers/README.md#policy)を参照してください。
 `RecursiveHDDP` は下記の制御則に静的変数の項 $C_k\delta w$ を加えます。
 旧形式の `γ` は引き続き乗数感度です。論文の $D_k$ に対応します。

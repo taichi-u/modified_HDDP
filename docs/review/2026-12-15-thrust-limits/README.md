@@ -6,7 +6,7 @@
 
 ## 地球・火星の推力上限
 
-[段階ごとの計算結果](results/mars-ramp.csv) ・ [リークなしの最終判定](results/mars-check.csv) ・ [実行コード](../../../examples/part2/relaxation/mars_limits.jl)
+[段階ごとの計算結果](results/mars-ramp.csv) ・ [リークなしの最終判定](results/mars-check.csv) ・ [実行コード](../../../examples/paper/relaxation/mars_limits.jl)
 
 [Part 2](https://doi.org/10.1007/s10957-012-0038-1) §5 と同じ飛行時間 348.79 日、40区間、初期質量 1,000 kg、比推力 2,000 s。元の推力上限は 0.5 N。推力の単位はすべて 0.5 N に固定し、制約の上限値だけを変えた。各行をゼロ推力・ゼロ乗数から独立に開始した。比較する全例で惰行を事前指定していない。
 
@@ -52,7 +52,7 @@
 
 ## 多周回4例の比較
 
-[推力率と方向の68試行](results/directions.csv) ・ [直交推力の44試行](results/limits.csv) ・ [ケース1の終盤の19試行](results/warm.csv) ・ [実行コード](../../../examples/part2/relaxation/thrust_limits.jl)
+[推力率と方向の68試行](results/directions.csv) ・ [直交推力の44試行](results/limits.csv) ・ [ケース1の終盤の19試行](results/warm.csv) ・ [実行コード](../../../examples/paper/relaxation/thrust_limits.jl)
 
 目標は長半径 1.95 AU、離心率ゼロ。Part 2 式 (21)–(22) に沿い、$f=\|[(a_f-1.95\,\mathrm{AU})/(10^8\,\mathrm{km}),\ e_f^2]\|_2$ を記録した。残差が小さいほど終端条件に近い。終端質量は実行可能性が成立する前には優劣の判断に使えない。
 
@@ -92,9 +92,9 @@ $$
 Julia 1.12.6、BLAS 1スレッドで実行。リポジトリ直下から新しい出力先を指定する。Windows での今回の実行では `--project=.` の後に `--startup-file=no --compiled-modules=no --pkgimages=no --threads=4` を追加した。
 
 ```sh
-julia --project=. examples/part2/relaxation/thrust_limits.jl out-caps
-julia --project=. examples/part2/relaxation/mars_limits.jl out-caps
-node examples/part2/relaxation/limit_figures.mjs out-caps out-caps/assets
+julia --project=. examples/paper/relaxation/thrust_limits.jl out-caps
+julia --project=. examples/paper/relaxation/mars_limits.jl out-caps
+node examples/paper/relaxation/limit_figures.mjs out-caps out-caps/assets
 ```
 
-数値検証用コードの共通部分を変更したため、前回の `examples/part2/relaxation/orbits.jl` も別の出力先で実行し、既存の11ファイルすべてが同一ハッシュであることを確認した。テストの通過件数には、未収束の試行での返却点・質量収支・推力制約などの検算も含む。
+数値検証用コードの共通部分を変更したため、前回の `examples/paper/relaxation/orbits.jl` も別の出力先で実行し、既存の11ファイルすべてが同一ハッシュであることを確認した。テストの通過件数には、未収束の試行での返却点・質量収支・推力制約などの検算も含む。

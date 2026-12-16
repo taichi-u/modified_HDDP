@@ -10,6 +10,35 @@
 | [`result/iniguess001.toml`](../../docs/review/2026-12-12-phases/results/result/iniguess001.toml) | MSJLに戻せる更新済みの初期推定。入力と同じファイル名で別のフォルダーに保存します。 |
 | [`result/hddp-result.toml`](../../docs/review/2026-12-12-phases/results/result/hddp-result.toml) | HDDP用の再開設定、対象区間の全節点状態、残差、反復履歴、静的パラメーター、最終乗数。 |
 
+## 順逆2相の設定
+
+[入力3ファイル](../../examples/missions/case001) から、順方向の出発側と逆方向の到着側を一緒に解きます。新しいディレクトリに出力してください。
+
+```sh
+julia --project=. scripts/run-msjl.jl examples/missions/case001/config001.toml examples/missions/case001/iniguess001.toml examples/missions/case001/hddp001.toml pair --plot
+julia --project=. scripts/run-msjl.jl examples/missions/case001/config001.toml pair/iniguess001.toml pair/hddp-result.toml pair-restart
+```
+
+[補足設定](../../examples/missions/case001/hddp001.toml) の `[solver]` に `algorithm = "recursive_hddp"` を指定し、時系列に並べた `[[phase]]` と隣接相ごとの `[[link]]` を記述します。各相は等分割の片弧です。使わない方向の飛行時間をゼロ、分割点と指令を空にします。
+
+| 項目 | 意味 |
+| --- | --- |
+| `direction` | `forward` は始端を基準に `tof_fwd > 0`、`backward` は終端を基準に `tof_back < 0`。逆弧の指令はMSJL入力では終端から、結果のCSVでは物理時刻順に並びます。 |
+| `free_epoch`、`free_duration` | 基準時刻、正の飛行時間を独立に自由化します。境界は `epoch_bounds_s`、`duration_bounds_s` の上下限を秒で指定します。 |
+| `free_initial_mass`、`free_terminal_mass` | 前者は順弧の始端、後者は逆弧の終端に指定します。質量範囲は `mass_bounds_kg` です。 |
+| `free_anchor_state` | 基準点で自由にする `x,y,z,vx,vy,vz,mass` の部分集合。静的変数は時刻、飛行時間、状態の順に自由成分だけをモデル単位で並べ、必要な接続変数を末尾に追加します。 |
+| `optimize_controls` | 既定は `true`。この例は既知の推力履歴を検証するため両相とも `false` に固定します。 |
+| `continuity` | `from = i`、`to = i+1` で `position`、`velocity`、`mass`、`time` から選択。各残差を `position_km`、`velocity_km_s`、`mass_kg`、`time_s` で割ります。 |
+| `match_state` | 次相が逆弧のとき、接続変数の初期推定を物理単位の7成分で指定できます。省略時は逆弧の伝播結果を使います。 |
+
+目的関数は `cmf`（既定 0.05）× 消費質量 [kg] と、各相の任意の `target_duration_s`、`target_mass_kg` に対する偏差をそれぞれ時間、質量単位で割った値の二乗和です。目標は自由成分に限ります。補足設定がHDDPの自由度を指定します。MSJL共通ファイルの固定・自由フラグからは推定しません。
+
+`[solver].storage` は `"store"`（区間微分を保持）または `"recompute"`（再計算）です。各相の `u_scale`、`w_scale`、`lambda_scale` は対応する変数の次元に合わせます。結果の `trajectory` に `w_names`、`w`、`lambda`、各節点の実時刻・状態を保存します。反復履歴の値と返却点の `diagnostics.returned_point` を区別してください。
+
+追加出力は `states.csv`、`thrust.csv`、`convergence.csv`、制御則がある場合の `hddp-policy.toml` です。接続部の2行は両相のずれを検査するために残しています。推力の `start_s,end_s` は累積区間時間です。時刻の不連続は `et_start_s,et_end_s` で確認します。[検算・制限事項](../../docs/review/2026-12-16-framework/README.md)
+
+## 単相の設定
+
 ### 伝播方式
 
 補足ファイルの次の欄で指定します。MSJL の重力モデルと座標系は共通設定のままです。
@@ -48,7 +77,7 @@ kappa = 0.25
 
 ### 実行と対応範囲
 
-`scripts/run-msjl.jl` は選択したフェーズの前進区間をHDDPで解きます。静的変数・逆時間・複数相のHDDPは [再帰の数値例](../../docs/review/2026-12-15-theory/README.md) にあります。[旧版の複数弧ファイル](phases/README.md) は比較用です。
+単相形式では `scripts/run-msjl.jl` は選択したフェーズの前進区間をHDDPで解きます。[旧版の複数弧ファイル](phases/README.md) は比較用です。新しい順逆2相には上記の補足設定を使います。
 
 ## 動かし方
 

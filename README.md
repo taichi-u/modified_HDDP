@@ -105,6 +105,15 @@ for coasting arcs and the exact initial conditions for the two-phase example.
 
 ## MSJL low-thrust TOML files
 
+For recursive HDDP on two signed arcs, see the [case001 supplement](examples/missions/case001/hddp001.toml)
+and the [source guide and numerical checks](docs/review/2026-12-16-framework/README.md)
+([Marp PDF](docs/review/2026-12-16-framework/framework.pdf)). The example fixes the thrust
+history and estimates the two durations, endpoint masses and shared state.
+
+```sh
+julia --project=. scripts/run-msjl.jl examples/missions/case001/config001.toml examples/missions/case001/iniguess001.toml examples/missions/case001/hddp001.toml result-pair --plot
+```
+
 Use the [MSJL example and HDDP supplement](data/msjl/README.md) to optimize
 one fixed-time, two-body forward arc. The following command writes the
 updated guess, a restartable HDDP supplement, a thrust CSV and figures to a
@@ -139,8 +148,12 @@ law = result.policy.phases[2]
 @show law.α law.β law.C law.γ
 ```
 
-Use `RecursiveHDDP(p)` for an existing LQR, DoubleIntegrator or physical-time
-TwoBodyProblem `HDDP` instance. The [guide](docs/review/2026-12-15-theory/README.md)
+Use `RecursiveHDDP(p)` for an existing LQR, DoubleIntegrator, TwoBodyProblem,
+TwoBodySundman or DestinySpiral `HDDP` instance. For long arcs you can trade
+additional derivative evaluations for lower memory use with
+`solve(RecursiveHDDP(p); workspace = HDDPWorkspace(storage = :recompute))`.
+The default is `:store`. Use one workspace per concurrent solve.
+The [guide](docs/review/2026-12-15-theory/README.md)
 covers per-variable scales, signed flight time, the policy TOML format and
 the limits of the [two-phase transfer comparison](docs/review/2026-12-15-theory/compare.jl).
 The signed two-phase [analytic test](test/integration/recursive_pair.jl) optimizes the endpoint states, masses, times and match point together.

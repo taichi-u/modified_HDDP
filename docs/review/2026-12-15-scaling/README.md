@@ -1,10 +1,10 @@
 # 多周回 HDDP の終端条件とスケーリング
 
-[Marp PDF 全12ページ](scaling.pdf) ・ [ブラウザー版](scaling.html) ・ [原稿](scaling.md) ・ [実行コード](../../../examples/part2/scaling/run.jl) ・ [全判定結果](results/path.csv) ・ [テスト集計](results/test-summary.txt)
+[Marp PDF 全12ページ](scaling.pdf) ・ [ブラウザー版](scaling.html) ・ [原稿](scaling.md) ・ [実行コード](../../../examples/paper/scaling/run.jl) ・ [全判定結果](results/path.csv) ・ [テスト集計](results/test-summary.txt)
 
 **推力上限を元に戻した4例すべてで、マスリークをゼロにした最終段が指定の一次条件を満たした。** 有効だった組み合わせは、長半径の相対誤差、離心率の符号付き2成分、回転対称性を利用した4状態、平滑化を段階的に外す初期化である。推力上限・飛行時間・区間数・地球出発状態・目標円軌道を変更せず、最適化は全段で `RecursiveHDDP` だけを使用した。
 
-元の [Part 2 式 (21) の実装](../../../examples/part2/orbits.jl#L53-L58) と [推力上限の試験](../2026-12-15-thrust-limits/README.md) はそのまま残した。今回追加したのは [§6 専用の等価な問題設定](../../../examples/part2/scaling/model.jl) である。論文と終端の実行可能集合は同じで、近似計算に使う関数と初期値は異なる。ソルバーの既定値や他の例は変更していない。
+元の [Part 2 式 (21) の実装](../../../examples/paper/orbits.jl#L53-L58) と [推力上限の試験](../2026-12-15-thrust-limits/README.md) はそのまま残した。今回追加したのは [§6 専用の等価な問題設定](../../../examples/paper/scaling/model.jl) である。論文と終端の実行可能集合は同じで、近似計算に使う関数と初期値は異なる。ソルバーの既定値や他の例は変更していない。
 
 ## 1. 元の座標で確認した最終結果
 
@@ -23,7 +23,7 @@
 
 ## 2. 終端条件の問題と解決方法
 
-[元の計算](../../../examples/part2/orbits.jl#L117-L136) は $L=10^8$ km、$V=100$ km/s、$M=1000$ kg で無次元化する。長半径を km 表記に戻して書くと、元の2条件は
+[元の計算](../../../examples/paper/orbits.jl#L95-L114) は $L=10^8$ km、$V=100$ km/s、$M=1000$ kg で無次元化する。長半径を km 表記に戻して書くと、元の2条件は
 
 $$
 \psi_\mathrm{old}=\left[(a-a_*)/L,\ \|\mathbf e\|^2\right]^\top,\qquad a_* = 1.95\,\mathrm{au} = 291\,715\,847.865\ \mathrm{km}.
@@ -31,7 +31,7 @@ $$
 
 離心率二乗は滑らかだが、勾配 $2\mathbf e^\top \partial\mathbf e/\partial x$ は円軌道でゼロになる。有限の一定重みを掛けても失われた一次感度は戻らない。たとえば二乗離心率の許容値が $10^{-6}$ なら離心率 $10^{-3}$ までを許す。さらに拡張ラグランジアンのこの成分は $\sigma e^4$ になり、円軌道の近くで急速に弱くなる。
 
-[新しい終端条件](../../../examples/part2/scaling/model.jl#L11-L30) は $r=\|\mathbf r\|$、$h=\|\mathbf r\times\mathbf v\|$、$v_r=\mathbf r^\top\mathbf v/r$、$v_t=h/r$ として
+[新しい終端条件](../../../examples/paper/scaling/model.jl#L11-L30) は $r=\|\mathbf r\|$、$h=\|\mathbf r\times\mathbf v\|$、$v_r=\mathbf r^\top\mathbf v/r$、$v_t=h/r$ として
 
 $$
 c=\frac{h v_t}{\mu}-1,\quad b=\frac{h v_r}{\mu},\quad
@@ -42,7 +42,7 @@ $$
 
 ![終端ヤコビアンの条件数](assets/conditioning.svg)
 
-[条件数の計算](../../../examples/part2/scaling/terms.jl#L3-L30) は、長半径を目標に固定した楕円の近点で、入力を $[\mathbf r/a_*,\ \mathbf v/\sqrt{\mu/a_*}]$ にそろえた。$e=10^{-3}$ の条件数は元の式で 5,846、長半径だけを相対化すると 2,004、3条件で 6.35。円軌道では元の2行の階数が1に落ち、3条件は階数3、条件数6.34を保つ。[数値データ](results/jacobian.csv) は終端状態に関するもので、全軌道の KKT 行列の条件数は測定していない。
+[条件数の計算](../../../examples/paper/scaling/terms.jl#L3-L30) は、長半径を目標に固定した楕円の近点で、入力を $[\mathbf r/a_*,\ \mathbf v/\sqrt{\mu/a_*}]$ にそろえた。$e=10^{-3}$ の条件数は元の式で 5,846、長半径だけを相対化すると 2,004、3条件で 6.35。円軌道では元の2行の階数が1に落ち、3条件は階数3、条件数6.34を保つ。[数値データ](results/jacobian.csv) は終端状態に関するもので、全軌道の KKT 行列の条件数は測定していない。
 
 ### 周回角を状態に持たせる必要はあるか
 
@@ -52,7 +52,7 @@ $$
 
 ## 3. 費用・制約・増分を別々に評価する
 
-[拡張ラグランジアン](../../../src/recursive/expansion.jl#L83-L88) と [ペナルティ更新](../../../src/recursive/solve.jl#L99-L105) は既存実装を使う。
+[拡張ラグランジアン](../../../src/hddp/interphase.jl#L1-L6) と [ペナルティ更新](../../../src/hddp/forward_sweep.jl#L63-L75) は既存実装を使う。
 
 $$
 \mathcal L=w_m(1-m_f/M)+\lambda^\top W\psi+\sigma\|W\psi\|_2^2,
@@ -66,7 +66,7 @@ $$
 | 乗数 | 毎ケースの初期値は0、段階間は引き継ぐ。最終 $\lambda_a$ は −0.352〜−0.334、離心率2成分の絶対値は 0.0044〜0.0193。重み変更時に同じ双対項を保つには乗数を逆比で換算する。 |
 | ペナルティ | 各段の初期 $\sigma=1$、係数 1/2 なし。採択後に残差が増したときだけ、更新前の費用と残差による $h/(2f^2)$ を $[\sigma,1.1\sigma]$ に収める。最終段の終了値は 1.21–2.14。 |
 | 推力 | $0\le\tau=T/T_{\max}\le1$ を上下限として処理。罰則・ソフト制約を追加しない。方向は接線からの面内角と面外角（rad）。時間は固定、質量は力学で更新する。 |
-| 信頼領域 | [増分の変換](../../../src/recursive/minimize.jl#L60-L73) は $\delta u=S_u t$、$\|t\|\le\Delta$。`u_scale`、`λ_scale` は全成分1で固定。初期 $\Delta=0.01$、最大 0.1、外側許容幅 0.5。初期の制御部分問題では単軸で推力率 0.01 または角度 0.01 rad に相当する。 |
+| 信頼領域 | [増分の変換](../../../src/hddp/active_set.jl#L60-L73) は $\delta u=S_u t$、$\|t\|\le\Delta$。`u_scale`、`λ_scale` は全成分1で固定。初期 $\Delta=0.01$、最大 0.1、外側許容幅 0.5。初期の制御部分問題では単軸で推力率 0.01 または角度 0.01 rad に相当する。 |
 
 [項別の計算値](results/terms.csv) のケース1では、元の微小推力で $J=1.03\times10^{-5}$、長半径の罰則 $2.02\times10^{-3}$、離心率の罰則 $7.77\times10^{-11}$。同じ状態で長半径の相対誤差と2成分、$\sigma=1$ に変えると後の2項は 0.237 と $2.79\times10^{-4}$ になる。比の改善は残差の表現変更によるもので、共通の $\sigma$ だけを変えても比は変わらない。
 
@@ -74,7 +74,7 @@ $$
 
 ## 4. 同じ初期軌道で比較した結果
 
-[21設定 × 4例の CSV](results/comparison.csv) ・ [対照試験コード](../../../examples/part2/scaling/compare.jl#L35-L80)。いずれも平滑化初段 $\varepsilon=0.01$、最大100判定。初期推力は各区間で順行接線方向に設定し、慣性座標での初期方向は同じ初期軌道から計算した。`paper` 行は元の式 (21) を指し、以前の微小推力・$\sigma=0.001$ の全設定を指すものではない。
+[21設定 × 4例の CSV](results/comparison.csv) ・ [対照試験コード](../../../examples/paper/scaling/compare.jl#L35-L80)。いずれも平滑化初段 $\varepsilon=0.01$、最大100判定。初期推力は各区間で順行接線方向に設定し、慣性座標での初期方向は同じ初期軌道から計算した。`paper` 行は元の式 (21) を指し、以前の微小推力・$\sigma=0.001$ の全設定を指すものではない。
 
 | 変更点 | 共通条件を満たしたケース | 判定回数（順に1、2、3、4） |
 |---|---|---|
@@ -102,9 +102,9 @@ $$
 
 ## 5. 平滑化と最終段を区別する
 
-[初期値](../../../examples/part2/scaling/model.jl#L40-L45) は、円軌道間の速度差 $\Delta v_0=\sqrt{\mu/1\,\mathrm{au}}-\sqrt{\mu/a_*}$ から必要力積を概算し、$v_e=g_0 I_\mathrm{sp}$ として $\tau_0=M v_e(1-\exp(-\Delta v_0/v_e))/(T_{\max}t_f)$ を使う（SI 単位）。この式は初期化用の概算で、初期推力率は順に 0.3410、0.2442、0.3419、0.6078。表4の質量を入力せず、惰行・噴射区間も固定していない。
+[初期値](../../../examples/paper/scaling/model.jl#L40-L45) は、円軌道間の速度差 $\Delta v_0=\sqrt{\mu/1\,\mathrm{au}}-\sqrt{\mu/a_*}$ から必要力積を概算し、$v_e=g_0 I_\mathrm{sp}$ として $\tau_0=M v_e(1-\exp(-\Delta v_0/v_e))/(T_{\max}t_f)$ を使う（SI 単位）。この式は初期化用の概算で、初期推力率は順に 0.3410、0.2442、0.3419、0.6078。表4の質量を入力せず、惰行・噴射区間も固定していない。
 
-[継続計算](../../../examples/part2/scaling/solve.jl#L24-L50) は $\varepsilon_j=0.01(0.7)^j$、$j=0,\ldots,43$、最終段 $\varepsilon=0$。制御と乗数を引き継ぎ、各段で信頼領域とペナルティの初期値を再設定する。速度増分は常に $\Delta v=T_{\max}\tau\Delta t/m_k$。質量更新だけは、探索中の推力率を $\sqrt{\tau^2+\varepsilon}$ に置換し、最後は元の $m_{k+1}=m_k\exp(-\Delta v/v_e)$ に戻す。初段の平滑化幅は推力率0.1に相当するため、初段の質量は物理解として比較しない。
+[継続計算](../../../examples/paper/scaling/solve.jl#L24-L50) は $\varepsilon_j=0.01(0.7)^j$、$j=0,\ldots,43$、最終段 $\varepsilon=0$。制御と乗数を引き継ぎ、各段で信頼領域とペナルティの初期値を再設定する。速度増分は常に $\Delta v=T_{\max}\tau\Delta t/m_k$。質量更新だけは、探索中の推力率を $\sqrt{\tau^2+\varepsilon}$ に置換し、最後は元の $m_{k+1}=m_k\exp(-\Delta v/v_e)$ に戻す。初段の平滑化幅は推力率0.1に相当するため、初段の質量は物理解として比較しない。
 
 | 計算 | ケース1 | ケース2 | ケース3 | ケース4 |
 |---|---:|---:|---:|---:|
@@ -115,14 +115,14 @@ $$
 | 最終段の判定数 / 全判定数 | 21 / 593 | 8 / 1,063 | 39 / 1,148 | 45 / 1,114 |
 
 - 中間段は予測減少量の絶対値・主実行可能性・KKT のしきい値が $(10^{-10},10^{-8},10^{-7})$、最大100判定。仕上げは全手順共通で $(10^{-11},10^{-10},10^{-7})$、最大300判定。最終段の等式の判定は無限大ノルムで、長半径なら約29.17 m、離心率なら最大 $\sqrt2\times10^{-10}$ に相当する。これは数値試験の判定精度で、実機の誘導精度を意味しない。
-- 中間段の停止は `max_lambda` が31回、`max_minor_iter` が8回。前者は [信頼領域内のシフト上限](../../../src/trustregion_quadprog.jl#L54-L80) で、終端乗数の上限とは別。最後に評価できた有限の軌道を次段の初期値に使った。未収束段を解に数えず、過去の KKT を未評価の返却点に付けていない。内部の停止原因そのものは残っている。
+- 中間段の停止は `max_lambda` が31回、`max_minor_iter` が8回。前者は [信頼領域内のシフト上限](../../../src/hddp/trust_region.jl#L54-L80) で、終端乗数の上限とは別。最後に評価できた有限の軌道を次段の初期値に使った。未収束段を解に数えず、過去の KKT を未評価の返却点に付けていない。内部の停止原因そのものは残っている。
 - 最初から平滑化なしのケース1は 654.898 kg。段階的に外すと 655.901 kg で、到達する停留点に初期化依存性がある。判定回数は成功した後退計算に基づき、論文の関数評価回数とは定義が異なる。
 
 ## 6. 保存結果の独立検算
 
-[再伝播](../../../examples/part2/scaling/replay.jl#L3-L48) では保存した制御則から局所推力を慣性推力へ回転し、地球の初期7状態から [元の impulse](../../../examples/part2/orbits.jl#L42-L50) を順次適用する。各区間の軌道要素、質量、上限、終端の元の式 (21) を照合した。さらに [推力 CSV からの再計算](../../../examples/part2/scaling/verify_csv.py) では Python 標準ライブラリの倍精度演算で、軌道要素の縮約も制御則も使わずに、離心近点角の増分を二分法で解いた。Julia の7状態での検算との差は長半径で最大 1.93 mm 未満、離心率で $1.77\times10^{-14}$ 未満。同じ離散モデルの別実装との比較で、連続推力積分器との比較は行っていない。
+[再伝播](../../../examples/paper/scaling/replay.jl#L3-L48) では保存した制御則から局所推力を慣性推力へ回転し、地球の初期7状態から [元の impulse](../../../examples/paper/orbits.jl#L42-L50) を順次適用する。各区間の軌道要素、質量、上限、終端の元の式 (21) を照合した。さらに [推力 CSV からの再計算](../../../examples/paper/scaling/verify_csv.py) では Python 標準ライブラリの倍精度演算で、軌道要素の縮約も制御則も使わずに、離心近点角の増分を二分法で解いた。Julia の7状態での検算との差は長半径で最大 1.93 mm 未満、離心率で $1.77\times10^{-14}$ 未満。同じ離散モデルの別実装との比較で、連続推力積分器との比較は行っていない。
 
-[惰行での判定](../../../examples/part2/scaling/replay.jl#L51-L99) では元のラグランジアンを慣性推力 $\mathbf q=\mathbf F/T_{\max}$ と質量消費用の $\tau$ に分けて随伴微分する。各微分を $\mathbf g$ と $b_m$ とおくと、惰行時の全方向での最小片側微分は $b_m-\|\mathbf g\|$。全惰行区間で正となり、最悪方向に摂動した差分との誤差は最大 $7.5\times10^{-10}$ 未満だった。上限での半径方向の符号、内点の勾配、噴射中の接線成分も調べた。
+[惰行での判定](../../../examples/paper/scaling/replay.jl#L51-L99) では元のラグランジアンを慣性推力 $\mathbf q=\mathbf F/T_{\max}$ と質量消費用の $\tau$ に分けて随伴微分する。各微分を $\mathbf g$ と $b_m$ とおくと、惰行時の全方向での最小片側微分は $b_m-\|\mathbf g\|$。全惰行区間で正となり、最悪方向に摂動した差分との誤差は最大 $7.5\times10^{-10}$ 未満だった。上限での半径方向の符号、内点の勾配、噴射中の接線成分も調べた。
 
 | ケース | 最小片側微分 | 慣性系での最大一次誤差 | 接空間次元 | 最小固有値 | 方向差分 |
 |---|---:|---:|---:|---:|---:|
@@ -131,17 +131,17 @@ $$
 | 3 | 3.15×10⁻⁶ | 1.42×10⁻¹⁰ | 113 | 4.93545×10⁻⁵ | 4.93548×10⁻⁵ |
 | 4 | 5.05×10⁻⁷ | 5.49×10⁻¹⁰ | 366 | 5.99936×10⁻⁵ | 5.99945×10⁻⁵ |
 
-**ソルバーが返す `minimum_reduced_eigenvalue` は全例ゼロで、今回の停止条件から外した。** 推力ゼロで方向角を変えても軌道は変わらない。[別計算](../../../examples/part2/scaling/curvature.jl) で惰行の無効な方向を除き、上限では方向2成分、内点では3成分を残した。終端等式のヤコビアン $G$ が階数3であることを確認し、$GZ=0$ の正規直交基底で $Z^\top\nabla^2\mathcal L_0 Z$ を計算した。$\mathcal L_0$ はペナルティ・シフトを含まないラグランジアン。最小固有方向の中心差分と照合した。これは収束後に有効集合上の局所曲率を検算する高密度計算であり、全空間の二次十分条件や大域最適性を保証しない。
+**ソルバーが返す `minimum_reduced_eigenvalue` は全例ゼロで、今回の停止条件から外した。** 推力ゼロで方向角を変えても軌道は変わらない。[別計算](../../../examples/paper/scaling/curvature.jl) で惰行の無効な方向を除き、上限では方向2成分、内点では3成分を残した。終端等式のヤコビアン $G$ が階数3であることを確認し、$GZ=0$ の正規直交基底で $Z^\top\nabla^2\mathcal L_0 Z$ を計算した。$\mathcal L_0$ はペナルティ・シフトを含まないラグランジアン。最小固有方向の中心差分と照合した。これは収束後に有効集合上の局所曲率を検算する高密度計算であり、全空間の二次十分条件や大域最適性を保証しない。
 
 ## 7. 再実行
 
 リポジトリ直下から実行する。第1コマンドは未作成のディレクトリを指定し、第2コマンドで同じ出力先に対照試験を加える。Windows で Julia のキャッシュが使用できない場合は `--startup-file=no --compiled-modules=no --pkgimages=no` を付ける。
 
 ```sh
-julia --project=. --threads=4 examples/part2/scaling/run.jl output/scaling
-julia --project=. --threads=4 examples/part2/scaling/shortcuts.jl output/scaling
-python examples/part2/scaling/verify_csv.py output/scaling
-node examples/part2/scaling/figures.mjs output/scaling output/scaling-plots
+julia --project=. --threads=4 examples/paper/scaling/run.jl output/scaling
+julia --project=. --threads=4 examples/paper/scaling/shortcuts.jl output/scaling
+python examples/paper/scaling/verify_csv.py output/scaling
+node examples/paper/scaling/figures.mjs output/scaling output/scaling-plots
 ```
 
 | ケース | 推力と質量 | 制御則と基準点 | 全区間の一次検算 |
