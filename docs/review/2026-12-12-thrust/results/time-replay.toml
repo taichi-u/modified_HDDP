@@ -1,0 +1,126 @@
+
+[destiny_spiral_optimal203.128]
+final_position_km = 0.0001865395752247423
+final_velocity_km_s = 5.973288086380535e-9
+max_mass_kg = 5.5138116294983774e-12
+max_position_change_km = 0.001956124547859872
+max_position_km = 0.0002681035218756733
+max_velocity_km_s = 1.646041536407239e-8
+residual_inf_scaled = 5.418687720748494e-11
+
+[destiny_spiral_optimal203.16]
+final_position_km = 0.5774453590929625
+final_velocity_km_s = 1.848879307120299e-5
+max_mass_kg = 5.5138116294983774e-12
+max_position_change_km = 18.853509393960394
+max_position_km = 0.8300249010578682
+max_velocity_km_s = 5.09570187605668e-5
+residual_inf_scaled = 1.4061528164077686e-7
+
+[destiny_spiral_optimal203.256]
+final_position_km = 0.00010921651119133458
+final_velocity_km_s = 3.4975737861486778e-9
+max_mass_kg = 5.5138116294983774e-12
+max_position_change_km = 0.00011114396306766139
+max_position_km = 0.00015695969204898574
+max_velocity_km_s = 9.637107112325793e-9
+residual_inf_scaled = 3.526068326209497e-11
+
+[destiny_spiral_optimal203.32]
+final_position_km = 0.027526846890395973
+final_velocity_km_s = 8.813565162135717e-7
+max_mass_kg = 5.5138116294983774e-12
+max_position_change_km = 0.7904578201344066
+max_position_km = 0.03956708092346162
+max_velocity_km_s = 2.429099836109838e-6
+residual_inf_scaled = 6.7259406932862476e-9
+
+[destiny_spiral_optimal203.64]
+final_position_km = 0.001547418003610801
+final_velocity_km_s = 4.954574750470897e-8
+max_mass_kg = 5.5138116294983774e-12
+max_position_change_km = 0.03734285285372607
+max_position_km = 0.0022242280697355454
+max_velocity_km_s = 1.365502518835271e-7
+residual_inf_scaled = 3.8679814906572574e-10
+
+[destiny_spiral_optimal203.8]
+final_position_km = 13.69254551747872
+final_velocity_km_s = 0.0004384165230781889
+max_mass_kg = 5.5138116294983774e-12
+max_position_km = 19.683534295018262
+max_velocity_km_s = 0.0012084107106693498
+residual_inf_scaled = 3.3201071683031103e-6
+
+[destiny_spiral_optimal203.angle]
+max_epoch_change_s = 0.0
+max_position_km = 6.841146387159824e-7
+
+[destiny_spiral_optimal203.before]
+max_epoch_change_s = 5.2362680435180664e-5
+max_mass_kg = 3.467448550509289e-12
+max_position_km = 0.004434576188259598
+max_velocity_km_s = 2.722603222315989e-7
+
+[twobodysundman_traj_optimal103.128]
+final_position_km = 1.0918304429452519e-6
+final_velocity_km_s = 7.117181936031405e-11
+max_mass_kg = 4.297362465877086e-11
+max_position_change_km = 3.777626500678366e-5
+max_position_km = 1.0926100912911352e-6
+max_velocity_km_s = 1.0540004763068267e-10
+residual_inf_scaled = 1.7907986205045745e-9
+
+[twobodysundman_traj_optimal103.16]
+final_position_km = 0.012214164872785815
+final_velocity_km_s = 7.867915138176662e-7
+max_mass_kg = 4.297362465877086e-11
+max_position_change_km = 0.22414991013803842
+max_position_km = 0.012214164872785815
+max_velocity_km_s = 1.4071115118492695e-6
+residual_inf_scaled = 4.378466803846237e-8
+
+[twobodysundman_traj_optimal103.256]
+final_position_km = 1.1906344266066071e-6
+final_velocity_km_s = 7.549558076131238e-11
+max_mass_kg = 4.297362465877086e-11
+max_position_change_km = 2.282464869551859e-6
+max_position_km = 1.1906344266066071e-6
+max_velocity_km_s = 2.1675151837220394e-10
+residual_inf_scaled = 1.7915890992981076e-9
+
+[twobodysundman_traj_optimal103.32]
+final_position_km = 0.000682167927235966
+final_velocity_km_s = 4.388827507195931e-8
+max_mass_kg = 4.297362465877086e-11
+max_position_change_km = 0.01153199694554985
+max_position_km = 0.000682167927235966
+max_velocity_km_s = 8.132670242311842e-8
+residual_inf_scaled = 2.4634702113849608e-9
+
+[twobodysundman_traj_optimal103.64]
+final_position_km = 3.886809544972891e-5
+final_velocity_km_s = 2.4997365341409596e-9
+max_mass_kg = 4.297362465877086e-11
+max_position_change_km = 0.0006432998317862371
+max_position_km = 3.886809544972891e-5
+max_velocity_km_s = 4.669702193828805e-9
+residual_inf_scaled = 1.7777033178845159e-9
+
+[twobodysundman_traj_optimal103.8]
+final_position_km = 0.23636407501082424
+final_velocity_km_s = 1.5254181425664178e-5
+max_mass_kg = 4.297362465877086e-11
+max_position_km = 0.23636407501082424
+max_velocity_km_s = 2.5906002342430305e-5
+residual_inf_scaled = 8.353923573604477e-7
+
+[twobodysundman_traj_optimal103.angle]
+max_epoch_change_s = 0.0
+max_position_km = 4.17057890444994e-8
+
+[twobodysundman_traj_optimal103.before]
+max_epoch_change_s = 2.6319175958633423e-6
+max_mass_kg = 3.751665644813329e-12
+max_position_km = 4.959192887454833e-6
+max_velocity_km_s = 3.749886336775615e-10

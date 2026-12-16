@@ -1,0 +1,30 @@
+[auxdata]
+nx = 7
+nu = 4
+control_formulation = "magnitude_relaxed_direction"
+massflow_model = "native"
+g0 = 0.00981
+ref_frame = "ECLIPJ2000"
+id_center = 10
+dm_eps = 0.0
+
+[auxdata.scaling]
+lsf = 1.0e8
+tsf = 1.0e6
+msf = 1000.0
+
+[auxdata.engine]
+Tmax = 0.5
+Isp = 2000.0
+
+[dynamics]
+model = "each"
+
+[[phase]]
+objective = "none"
+constraint = { control_norm = "none" }
+bound = { state_node = "FIXED", et_node = "FIXED", tof_back = "FIXED", tof_fwd = "FIXED" }
+
+[phase.dynamics]
+model = "nbp"
+nbp = { list_bodies = [10] }

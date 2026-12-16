@@ -29,13 +29,11 @@ Load configuration data from TOML file.
 function load_config_from_toml(file_name)
     config_dict = TOML.parsefile(file_name)
 
-    # Recursive Conversion from Dict{String,Any} to NamedTuple
-    dict2namedtuple(x) = x
-    dict2namedtuple(d::Dict) = NamedTuple(Symbol(k) => dict2namedtuple(v) for (k, v) in d)
-
     return dict2namedtuple(config_dict)
 end
 
+dict2namedtuple(x) = x
+dict2namedtuple(d::Dict) = NamedTuple(Symbol(k) => dict2namedtuple(v) for (k, v) in d)
 
 """
 Generate trajectory data from the results of HDDP
@@ -44,13 +42,13 @@ Generate trajectory data from the results of HDDP
 - `results`: Trajectory
 
 # Keyword Arguments
-- `title`: Title of the TOML file (default value is "HDDP solution: <file_name>")
+- `title`: Title of the TOML file (default value is "HDDP solution")
 - `comment`: Comment of the TOML file (default value is "N/A")
 
 # Return
 - `data`: Trajectory data
 """
-function generate_trjdata(results::Trajectory; title="HDDP solution: " * file_trjdata, comment="N/A")
+function generate_trjdata(results::Trajectory; title="HDDP solution", comment="N/A")
     date_now = Dates.now()
 
     # Data Formatting

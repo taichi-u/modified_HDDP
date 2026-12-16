@@ -1,0 +1,51 @@
+[msjl-cartesian]
+cartesian_position_inf_km = 0.03994662378659086
+cartesian_residual_inf_scaled = 3.994662378659086e-10
+cartesian_used_kg = 0.006135686131170104
+extra_g = 4.1408316250042265
+extra_powered_g = 4.1408316250042265
+extra_zero_g = 0.0
+intervals = 2
+native_position_inf_km = 0.03994656827543963
+native_residual_inf_scaled = 3.994656827543963e-10
+native_used_kg = 0.0019948545062487
+zero_intervals = 0
+
+[msjl-native]
+cartesian_position_inf_km = 8.174884380540703e-8
+cartesian_residual_inf_scaled = 9.265305536687585e-13
+cartesian_used_kg = 0.0065935313344756
+extra_g = 3.8128663664582847
+extra_powered_g = 3.8128663664582847
+extra_zero_g = 0.0
+intervals = 2
+native_position_inf_km = 2.168404344971009e-11
+native_residual_inf_scaled = 2.168404344971009e-19
+native_used_kg = 0.00278066496806062
+zero_intervals = 0
+
+[transfer-cartesian]
+cartesian_position_inf_km = 2.639458496211944
+cartesian_residual_inf_scaled = 2.639458496211944e-8
+cartesian_used_kg = 396.7704799591579
+extra_g = 28.274114408225444
+extra_powered_g = 28.274114408225444
+extra_zero_g = 0.0
+intervals = 40
+native_position_inf_km = 276.9777281752539
+native_residual_inf_scaled = 2.769777281752539e-6
+native_used_kg = 396.74220584474904
+zero_intervals = 0
+
+[transfer-native]
+cartesian_position_inf_km = 202.6112317476958
+cartesian_residual_inf_scaled = 2.6447660484985036e-6
+cartesian_used_kg = 396.80122834284145
+extra_g = 65.35907247310102
+extra_powered_g = 0.014333697590863195
+extra_zero_g = 65.34473877551015
+intervals = 40
+native_position_inf_km = 4.574118861455645e-6
+native_residual_inf_scaled = 4.574118861455645e-14
+native_used_kg = 396.7358692703673
+zero_intervals = 17

@@ -1,0 +1,74 @@
+
+[destiny_spiral_optimal203.cartesian]
+coast_intervals = 0
+days = 429.3771301437779
+intervals = 12000
+mass_balance_error_kg = 5.039225506602192e-12
+mass_used_kg = 14.709413748690903
+objective = -4.404390962513091
+peak_N = 0.04
+residual_inf_scaled = 7.920848421605342e-9
+status = "replay"
+
+[destiny_spiral_optimal203.magnitude_relaxed_direction]
+coast_intervals = 0
+days = 429.1269612083272
+intervals = 12000
+mass_balance_error_kg = 3.0582473978647915e-12
+mass_used_kg = 14.154592709807634
+objective = -4.4099087579317775
+peak_N = 0.04000000000000001
+residual_inf_scaled = 0.005514976894410939
+status = "replay"
+
+[destiny_spiral_optimal203.optimized]
+coast_intervals = 3476
+coast_loss_kg = 0.0
+days = 442.5258412977027
+intervals = 12000
+iterations = 40
+mass_balance_error_kg = -2.4056823156801133e-12
+mass_used_kg = 13.948094946964762
+objective = -4.412004150530352
+peak_N = 0.040000000000000015
+residual_inf_scaled = 1.3606893389805919e-11
+restart_state_error_scaled = 0.0
+stationarity_gap = 6.863463772967111e-11
+status = "solved"
+
+[twobodysundman_traj_optimal103.cartesian]
+coast_intervals = 0
+days = 63.97909256234018
+intervals = 10000
+mass_balance_error_kg = 3.642550536981444e-11
+mass_used_kg = 78.83408045401751
+objective = -0.9211659195459749
+peak_N = 0.7000000000000002
+residual_inf_scaled = 7.635225062332047e-8
+status = "replay"
+
+[twobodysundman_traj_optimal103.magnitude_relaxed_direction]
+coast_intervals = 0
+days = 63.97063218580992
+intervals = 10000
+mass_balance_error_kg = 3.478037552121382e-11
+mass_used_kg = 78.05077403019378
+objective = -0.9218633453173729
+peak_N = 0.7000000000000002
+residual_inf_scaled = 0.00926452744296391
+status = "replay"
+
+[twobodysundman_traj_optimal103.optimized]
+coast_intervals = 8020
+coast_loss_kg = 0.0
+days = 64.21144788313579
+intervals = 10000
+iterations = 15
+mass_balance_error_kg = 4.279148389796372e-11
+mass_used_kg = 77.66953971016744
+objective = -0.9223304602898326
+peak_N = 0.7000000000000003
+residual_inf_scaled = 1.796122361952257e-9
+restart_state_error_scaled = 0.0
+stationarity_gap = 5.803484076650111e-12
+status = "solved"

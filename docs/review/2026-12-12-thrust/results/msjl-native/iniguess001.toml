@@ -1,0 +1,17 @@
+datetime = "2026-12-12T09:00:00+09:00"
+title = "Cartesian forward arc"
+
+[[phase]]
+control_back = []
+control_formulation = "magnitude_relaxed_direction"
+control_fwd = [0.005811899384341831, -0.01888702852018008, 0.0029008304746351585, 0.014504115257869002, 1.0523838430430397e-18, -1.3465250998766088e-16]
+effective_dm_eps = 0.0
+et_node = 8.0e8
+massflow_model = "native"
+native_control_back = []
+native_control_fwd = [0.012991226561997138, 0.8947422103072568, 0.4465830013496762, 1.6201454697457866e-16, 0.0476272697405864, -0.7931182544392283, 0.6090676764328177, -5.65442910001261e-15]
+state_node = [1.0e8, 0.0, 0.0, 0.0, 36.43, 0.0, 1000.0]
+tau_back = []
+tau_fwd = [0.0, 0.5, 1.0]
+tof_back = 0.0
+tof_fwd = 3600.0

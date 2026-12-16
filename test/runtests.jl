@@ -1,5 +1,6 @@
 using HybridDifferentialDynamicProgramming
 using Test
+using LinearAlgebra
 using TOML
 using ForwardDiff
 
@@ -29,9 +30,16 @@ using ForwardDiff
         hddp_status, trace, results = solve(prob, max_minor_iter=1000, trust_region=(; Δ_ini=1.0e+5), forward=(; is_saturated=false))
 
         @test hddp_status == :solved
-        @test (length(trace[:cost]) - 1) == 5
-        @test last(trace, :cost)[2] ≈ 14.467425073837655 atol = 1.0e-12
-        @test last(trace, :phase_constraint)[2] ≈ 0.0 atol = 1.0e-12
+        # For the symmetric 39-stage problem, KKT gives u_k = clamp(c*(20-k), -T, T).
+        # The first and last eight controls saturate. The terminal position fixes c.
+        T = model.params.max_thrust
+        c = (10 / (2 * 0.15 * 0.25) - T * sum(12:19)) / sum(abs2, 1:11)
+        reference = clamp.(c .* (19:-1:-19), -T, T)
+        @test c * 11 < T < c * 12
+        @test maximum(abs, results.u_all) <= T + 1e-10
+        @test vec(results.u_all) ≈ reference atol=1e-8
+        @test last(trace, :cost)[2] ≈ sum(abs2, reference) atol=1e-10
+        @test norm(results.x_all[:, end], Inf) < 1e-10
     end
 end
 
@@ -92,7 +100,6 @@ end
     @testset "Two Body Problem Analytical Differentiation" begin
 
         # Load Model
-        include("../src/util/util_diff.jl")
         model = TwoBodyProblem()
 
         # Set parameters
@@ -110,7 +117,7 @@ end
             u_all = rand(Float64, (nᵤ, 1))
 
             # Analytical Differentiation
-            df = DiffFxup(nₓ, nᵤ, nₚ, n_stage)
+            df = HybridDifferentialDynamicProgramming.DiffFxup(nₓ, nᵤ, nₚ, n_stage)
             df = dynamics_func_diff(model, x_all, u_all, NaN, NaN, df)
 
             # Autonomous Differentiation
@@ -138,7 +145,7 @@ end
             u_all = rand(Float64, (nᵤ, 1))
 
             # Analytical Differentiation
-            dl = DiffLxup(nₓ, nᵤ, nₚ, n_stage)
+            dl = HybridDifferentialDynamicProgramming.DiffLxup(nₓ, nᵤ, nₚ, n_stage)
             dl = stage_cost_func_diff(model, NaN, u_all, NaN, NaN, dl)
 
             # Autonomous Differentiation
@@ -159,7 +166,7 @@ end
             xf = rand(Float64, nₓ)
 
             # Analytical Differentiation
-            dϕ = Diffϕx(nₓ)
+            dϕ = HybridDifferentialDynamicProgramming.Diffϕx(nₓ)
             dϕ = phase_cost_func_diff(model, xf, NaN, dϕ)
 
             # Autonomous Differentiation
@@ -179,7 +186,7 @@ end
             u_all = rand(Float64, (nᵤ, 1))
 
             # Analytical Differentiation                
-            dg = DiffGxup(nₓ, nᵤ, nₚ, n_g, n_stage)
+            dg = HybridDifferentialDynamicProgramming.DiffGxup(nₓ, nᵤ, nₚ, n_g, n_stage)
             dg = stage_constraint_func_diff(model, NaN, u_all, NaN, NaN, dg)
 
             # Autonomous Differentiation
@@ -197,7 +204,7 @@ end
             xf = rand(Float64, nₓ)
 
             # Analytical
-            dψ = Diffψx(n_λ, nₓ)
+            dψ = HybridDifferentialDynamicProgramming.Diffψx(n_λ, nₓ)
             dψ = phase_constraint_func_diff(model, xf, NaN, dψ)
 
             # Autonomous Differentiation
@@ -217,7 +224,6 @@ end
     @testset "Two Body Problem (with Sundman Transformation) Analytical Differentiation" begin
 
         # Load Model
-        include("../src/util/util_diff.jl")
         model = TwoBodySundman()
 
         # Set parameters
@@ -235,7 +241,7 @@ end
             u_all = 2.0 * rand(Float64, (nᵤ, 1))
 
             # Analytical Differentiation
-            df = DiffFxup(nₓ, nᵤ, nₚ, n_stage)
+            df = HybridDifferentialDynamicProgramming.DiffFxup(nₓ, nᵤ, nₚ, n_stage)
             df = dynamics_func_diff(model, x_all, u_all, NaN, NaN, df)
 
             # Autonomous Differentiation
@@ -263,7 +269,7 @@ end
             xf = rand(Float64, nₓ)
 
             # Analytical Differentiation
-            dϕ = Diffϕx(nₓ)
+            dϕ = HybridDifferentialDynamicProgramming.Diffϕx(nₓ)
             dϕ = phase_cost_func_diff(model, xf, NaN, dϕ)
 
             # Autonomous Differentiation
@@ -284,7 +290,7 @@ end
             xf = rand(Float64, nₓ)
 
             # Analytical
-            dψ = Diffψx(n_λ, nₓ)
+            dψ = HybridDifferentialDynamicProgramming.Diffψx(n_λ, nₓ)
             dψ = phase_constraint_func_diff(model, xf, NaN, dψ)
 
             # Autonomous Differentiation
@@ -305,7 +311,6 @@ end
     @testset "DESTINY+ Cost Analytical Differentiation" begin
 
         # Load Model
-        include("../src/util/util_diff.jl")
         model = DestinySpiral()
 
         # Set parameters
@@ -323,7 +328,7 @@ end
             u_all = rand(Float64, (nᵤ, 1))
 
             # Analytical Differentiation
-            dl = DiffLxup(nₓ, nᵤ, nₚ, n_stage)
+            dl = HybridDifferentialDynamicProgramming.DiffLxup(nₓ, nᵤ, nₚ, n_stage)
             dl = stage_cost_func_diff(model, x_all, u_all, NaN, NaN, dl)
 
             # Autonomous Differentiation
@@ -340,3 +345,8 @@ end
 
     end
 end
+
+include("regressions.jl")
+include("msjl.jl")
+include("thrust.jl")
+include("msjl_thrust.jl")

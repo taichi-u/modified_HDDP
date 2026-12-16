@@ -1,0 +1,23 @@
+[msjl-initial]
+accepted = 248
+iterations = 250
+mass_used_kg = 0.0
+residual_inf_scaled = 3.1328943467245907e-7
+status = "max_minor_iter"
+tol_feasible = 1.0e-12
+
+[msjl-restart]
+accepted = 0
+iterations = 1
+mass_used_kg = 0.00278066496806062
+residual_inf_scaled = 2.168404344971009e-19
+status = "solved"
+tol_feasible = 1.0e-12
+
+[transfer-restart]
+accepted = 0
+iterations = 1
+mass_used_kg = 396.7358692703672
+residual_inf_scaled = 2.930988785010413e-14
+status = "solved"
+tol_feasible = 1.0e-7

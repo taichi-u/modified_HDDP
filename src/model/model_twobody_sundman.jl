@@ -5,18 +5,12 @@ using .Dynamics
 export TwoBodySundman
 
 """
-TwoBodySundman{K}(; kwargs...)
+    TwoBodySundman(; control_formulation="cartesian", kwargs...)
 
-Constructor of the Struct `TwoBodySundman{K}`.
-
-# Keyword Arguments
-- `cu`: Coefficient of stage cost (default value is 1.0).
-- `cxf`: Coefficient of phase cost (defaults value is [1.0e1, 1.0e1]).
-- `xf_target`: Target final state vectors (default value is [0.0, 0.0]).
-- `a_mat`: Coefficient Matrix A (default value is [1.0 0.15; 0.0 1.0]).
-- `b_mat`: Coefficient Matrix B (default value is [0; 0.25])
-- `max_thrust`: Upper bound of control inputs (default value is 1.0).
-- `eps`: Small value (default value is 1.0e-6)
+Use three Cartesian thrust components with positive `dm_eps`, or
+`"magnitude_relaxed_direction"` for four dimensionless controls and zero
+coast mass consumption. `max_thrust` is scaled force, `g0` is in km/s²,
+and `isp` is scaled time. Δν is the Sundman step in radians.
 """
 struct TwoBodySundman{K} <: HDDPModel
     super_model::TwoBodyProblem
@@ -43,12 +37,13 @@ struct TwoBodySundman{K} <: HDDPModel
             Δν=2.0π / 100.0, # rad
             isp=2000.0 / _tsf, #= s =#
             max_thrust=3.5e-3 / (_msf * _lsf / _tsf^2), # kN 3.5e-3/(_msf*_lsf/_tsf^2), # kN
-            eps=1.0e-6
+            eps=1.0e-6, g0=9.8e-3, dm_eps=1.0e-6,
+            control_formulation=Dynamics.CARTESIAN,
         )
-        params = NamedTuple(merge_recursive(defaults, NamedTuple(kwargs)))
+        params = low_thrust_parameters(merge_recursive(defaults, NamedTuple(kwargs)))
 
         # Number of stage and phase constraints
-        _num_stage_constraints = 1 # Low-thrust constraint
+        _num_stage_constraints = params.control_formulation == Dynamics.RELAXED ? 3 : 1
         _num_phase_constraints = 5 # Rendezvous Problem
 
         return new{typeof(params)}(
@@ -61,74 +56,6 @@ end
 
 stage_cost_func(model::TwoBodySundman, x_all, u_all, t_all, p) = stage_cost_func(model.super_model, x_all, u_all, t_all, p)
 stage_cost_func_diff(model::TwoBodySundman, x_all, u_all, t_all, p, dl) = stage_cost_func_diff(model.super_model, x_all, u_all, t_all, p, dl)
-stage_constraint_func(model::TwoBodySundman, x_all, u_all, t_all, p) = stage_constraint_func(model.super_model, x_all, u_all, t_all, p)
-stage_constraint_func_diff(model::TwoBodySundman, x_all, u_all, t_all, p, dg) = stage_constraint_func_diff(model.super_model, x_all, u_all, t_all, p, dg)
-
-"""
-Dynamics Function of Kepler Motion
-
-# Arguments
-- `x_all`: All state vectors along trajectory.
-- `u_all`: All control vectors along trajectory.
-- `t_all`: All time along trajectory.
-- `p`: Static parameters.
-
-# Returns
-- `x_next_all`: All next state vectors along trajectory.
-"""
-function dynamics_func(model::TwoBodySundman, x_all, u_all, t_all, p)
-
-    # Number of stages
-    y0 = vcat(vec(x_all[:, 1]), vec(u_all[:, 1]))
-    νspan = (0.0, model.params.Δν)
-
-    # Propagate Two-Body Problem
-    tbp = TwoBodySundmanPropagator(y0, νspan, μ=model.params.μ, isp=model.params.isp, g0=9.8e-3 / (model.params.lsf / model.params.tsf^2), need_stm=false)
-    _, state_all = propagate(tbp)
-
-    return state_all[1:7, end]
-end
-
-"""
-Derivatives of Dynamics Function of Kepler Motion
-
-# Arguments
-- `x_all`: All state vectors along trajectory.
-- `u_all`: All control vectors along trajectory.
-- `t_all`: All time along trajectory.
-- `p`: Static parameters.
-- `df`: Derivatives of dynamics (For output).
-
-# Returns
-- `df`: Derivatives of dynamics (For output).
-"""
-function dynamics_func_diff(model::TwoBodySundman, x_all, u_all, t_all, p, df)
-
-    n_stage = size(u_all, 2)
-
-    Threads.@threads for k in 1:n_stage
-        # Number of stages
-        x0 = vcat(vec(x_all[:, k]), vec(u_all[:, k]))
-        νspan = (0.0, model.params.Δν) # TODO: t_allを使うようにしたい
-
-        # Propagate Two-Body Problem
-        tbp = TwoBodySundmanPropagator(x0, νspan, μ=model.params.μ, isp=model.params.isp, g0=9.8e-3 / (model.params.lsf / model.params.tsf^2), need_stm=true)
-        _, state_all, Φ_all, Ψ_all = propagate(tbp)
-
-        df.dx[:, :, k] = Φ_all[1:7, 1:7, end]
-        df.du[:, :, k] = Φ_all[1:7, 8:10, end]
-        df.dxx[:, :, :, k] = Ψ_all[1:7, 1:7, 1:7, end]
-        df.dxu[:, :, :, k] = Ψ_all[1:7, 1:7, 8:10, end]
-        df.duu[:, :, :, k] = Ψ_all[1:7, 8:10, 8:10, end]
-    end
-
-    df.dp .= 0.0
-    df.dpp .= 0.0
-    df.dxp .= 0.0
-    df.dup .= 0.0
-
-    return df
-end
 
 """
 Phase Cost Function of Two Body Problem with Sundman Transformation
@@ -192,7 +119,7 @@ function phase_cost_func_diff(model::TwoBodySundman, xf, p, dϕ)
     return dϕ
 end
 
-""" 
+"""
 Phase Constraint Function
 
 # Arguments

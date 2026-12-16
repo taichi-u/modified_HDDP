@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 630 386" width="630" height="386">
+<title>終端残差の最大絶対値。第39反復で許容値を下回り、第41反復で収束。</title>
+<g fill="#18364e" font-size="20" font-family="Yu Gothic, Meiryo, sans-serif">
+<text x="12" y="22" font-weight="bold">最大絶対残差（無次元・対数目盛）</text>
+<path d="M90 48 H598" stroke="#d2e1e8" stroke-dasharray="0" stroke-width="2"/><text x="75" y="55" text-anchor="end">10⁻⁵</text><path d="M90 102 H598" stroke="#d2e1e8" stroke-dasharray="0" stroke-width="2"/><text x="75" y="109" text-anchor="end">10⁻⁶</text><path d="M90 156 H598" stroke="#ac4d2a" stroke-dasharray="7 5" stroke-width="2"/><text x="75" y="163" text-anchor="end">10⁻⁷</text><path d="M90 210 H598" stroke="#d2e1e8" stroke-dasharray="0" stroke-width="2"/><text x="75" y="217" text-anchor="end">10⁻⁸</text><path d="M90 264 H598" stroke="#d2e1e8" stroke-dasharray="0" stroke-width="2"/><text x="75" y="271" text-anchor="end">10⁻⁹</text><path d="M90 318 H598" stroke="#d2e1e8" stroke-dasharray="0" stroke-width="2"/><text x="75" y="325" text-anchor="end">10⁻¹⁰</text>
+<path d="M90 48 V318 H598" fill="none" stroke="#476076" stroke-width="2"/>
+<text x="90" y="347" text-anchor="middle">1</text><text x="203.39999999999998" y="347" text-anchor="middle">10</text><text x="329.4" y="347" text-anchor="middle">20</text><text x="455.4" y="347" text-anchor="middle">30</text><text x="594" y="347" text-anchor="middle">41</text>
+<text x="340" y="378" text-anchor="middle">反復番号</text>
+<text x="110" y="145" fill="#ac4d2a" font-weight="bold">許容値 10⁻⁷</text>
+<polyline points="90,61.45 102.6,61.45 115.2,61.45 127.8,61.45 140.4,61.45 153,61.45 165.6,61.45 178.2,61.45 190.8,61.45 203.39999999999998,61.45 216,61.45 228.6,61.45 241.2,61.45 253.79999999999998,61.45 266.4,61.45 279,61.45 291.6,82.51 304.2,82.51 316.79999999999995,105.04 329.4,105.04 342,105.04 354.59999999999997,105.04 367.2,105.04 379.8,105.04 392.4,115.31 405,115.31 417.59999999999997,128.18 430.2,131.38 442.8,131.79 455.4,132.36 468,133.08 480.59999999999997,134.02 493.2,135.25 505.8,136.89 518.4,139.12 531,142.26 543.5999999999999,146.94 556.2,154.70 568.8,171.29 581.4,285.52 594,285.52" stroke="#007772" stroke-width="4" stroke-linejoin="round" fill="none"/>
+<circle cx="594" cy="285.52007570973296" r="6" fill="#007772"/>
+<text x="555" y="297" fill="#006b67" font-weight="bold" text-anchor="end">3.99 × 10⁻¹⁰</text>
+</g></svg>

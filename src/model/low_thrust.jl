@@ -1,0 +1,144 @@
+# The magnitude and direction constraints have different units from the
+# physical thrust bound. Never project a four-control column onto a force ball.
+const LowThrustModel = Union{TwoBodyProblem,TwoBodySundman,DestinySpiral}
+
+uses_throttle(model) = false
+uses_throttle(model::LowThrustModel) = model.params.control_formulation == Dynamics.RELAXED
+
+function check_control_size(model::LowThrustModel, u)
+    n = uses_throttle(model) ? 4 : 3
+    size(u, 1) == n || throw(DimensionMismatch("expected $n control rows"))
+end
+
+"""Return the Cartesian thrust history in model force units (3 × stages)."""
+function cartesian_thrust(model::LowThrustModel, u::AbstractMatrix)
+    check_control_size(model, u)
+    uses_throttle(model) || return copy(u)
+    return model.params.max_thrust .* u[1:1,:] .* u[2:4,:]
+end
+
+"""
+    throttle_controls(thrust, max_thrust)
+
+Convert Cartesian columns to dimensionless [τ, dx, dy, dz]. Thrust and limit
+must use the same units. A coast inherits the nearest firing direction
+(earlier on ties), or the first axis for an entirely unpowered arc.
+"""
+function throttle_controls(thrust::AbstractMatrix, max_thrust)
+    size(thrust,1) == 3 || throw(DimensionMismatch("expected three Cartesian rows"))
+    check_thrust_limit(max_thrust)
+    max_thrust > 0 || throw(ArgumentError("a positive thrust limit is required"))
+    magnitudes = [norm(v) for v in eachcol(thrust)]
+    all(x -> isfinite(x) && x <= max_thrust * (1 + 8eps()), magnitudes) ||
+        throw(ArgumentError("initial thrust must be finite and within max_thrust"))
+    on = findall(>(0), magnitudes)
+    q = zeros(4, size(thrust,2))
+    for k in eachindex(magnitudes)
+        if isempty(on)
+            q[2,k] = 1
+            continue
+        end
+        idx = searchsortedfirst(on, k)
+        left, right = on[max(1,idx-1)], on[min(end,idx)]
+        j = k-left <= right-k ? left : right
+        q[1,k] = min(1, magnitudes[k] / max_thrust)
+        q[2:4,k] = thrust[:,j] ./ magnitudes[j]
+    end
+    return q
+end
+
+function throttle_feasible(u, tol)
+    return all(isfinite, u) && -tol <= u[1] <= 1 + tol && norm(view(u,2:4)) <= 1 + tol
+end
+
+function initial_controls(model::LowThrustModel, x0, controls, λ)
+    length(x0) == 7 || throw(DimensionMismatch("low thrust requires seven states"))
+    all(isfinite, x0) && x0[7] > 0 && norm(x0[1:3]) > 0 ||
+        throw(ArgumentError("expected finite states, positive mass and nonzero position"))
+    all(isfinite, controls) && all(isfinite, λ) ||
+        throw(ArgumentError("controls and multipliers must be finite"))
+    length(λ) == model.num_phase_constraints ||
+        throw(DimensionMismatch("wrong number of terminal multipliers for this model"))
+    size(controls,2) > 0 || throw(ArgumentError("at least one control interval is required"))
+    if uses_throttle(model) && size(controls,1) == 3
+        return throttle_controls(controls, model.params.max_thrust)
+    end
+    check_control_size(model, controls)
+    if uses_throttle(model)
+        all(q -> 0 <= q[1] <= 1 && throttle_feasible(q, 8eps()), eachcol(controls)) ||
+            throw(ArgumentError("initial throttle or direction is outside its bounds"))
+    end
+    return controls
+end
+
+function project_control!(model, u)
+    if uses_throttle(model)
+        u[1] = clamp(u[1], 0, 1)
+        saturate!(view(u,2:4), 1.0)
+    else
+        saturate!(u, model.params.max_thrust)
+    end
+    return u
+end
+
+function stage_constraint_func(model::LowThrustModel, x, u, t, p)
+    check_control_size(model, u)
+    if uses_throttle(model)
+        τ = u[1:1,:]
+        return vcat(-τ, τ .- 1, sum(abs2, u[2:4,:]; dims=1) .- 1)
+    end
+    g = u[1,:].^2 .+ u[2,:].^2 .+ u[3,:].^2 .- model.params.max_thrust^2
+    return reshape(g, 1, :)
+end
+
+function stage_constraint_func_diff(model::LowThrustModel, x, u, t, p, dg)
+    check_control_size(model, u)
+    dg.dx .= 0
+    dg.du .= 0
+    dg.dp .= 0
+    if uses_throttle(model)
+        dg.du[1,1,:] .= -1
+        dg.du[2,1,:] .= 1
+        dg.du[3,2:4,:] .= 2 .* u[2:4,:]
+    else
+        dg.du[1,:,:] = 2 .* u
+    end
+    return dg
+end
+
+function make_propagator(model::LowThrustModel, y, need_stm)
+    p = model.params
+    C, step = model isa TwoBodyProblem ? (TwoBodyPropagator, p.Δt) :
+                                         (TwoBodySundmanPropagator, p.Δν)
+    return C(y, (0.0, step); μ=p.μ, isp=p.isp, g0=p.g0/(p.lsf/p.tsf^2),
+             control_formulation=p.control_formulation, max_thrust=p.max_thrust,
+             eps_mass_leak=p.dm_eps, need_stm)
+end
+
+"""Propagate one low-thrust stage, with controls held fixed for the whole step."""
+function dynamics_func(model::LowThrustModel, x, u, t, p)
+    check_control_size(model, u)
+    y = [x[:,1]; u[:,1]]
+    _, state = propagate(make_propagator(model, y, false))
+    return state[1:7,end]
+end
+
+"""Calculate both orders of state, control, and mixed sensitivities per stage."""
+function dynamics_func_diff(model::LowThrustModel, x, u, t, p, df)
+    check_control_size(model, u)
+    controls = 8:7+size(u,1)
+    Threads.@threads for k in axes(u,2)
+        y = [x[:,k]; u[:,k]]
+        _, _, Φ, Ψ = propagate(make_propagator(model, y, true))
+        df.dx[:,:,k] = Φ[1:7,1:7,end]
+        df.du[:,:,k] = Φ[1:7,controls,end]
+        df.dxx[:,:,:,k] = Ψ[1:7,1:7,1:7,end]
+        df.dxu[:,:,:,k] = Ψ[1:7,1:7,controls,end]
+        df.duu[:,:,:,k] = Ψ[1:7,controls,controls,end]
+    end
+    df.dp .= 0
+    df.dpp .= 0
+    df.dxp .= 0
+    df.dup .= 0
+    return df
+end

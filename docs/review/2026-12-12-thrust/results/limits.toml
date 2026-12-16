@@ -1,0 +1,61 @@
+
+[coast.cartesian]
+coast_loss_kg = 0.005802344330563258
+flow_equivalent_N = 0.03162277660168379
+seconds = 3600.0
+
+[coast.magnitude_relaxed_direction]
+coast_loss_kg = 0.0
+flow_equivalent_N = 0.0
+seconds = 3600.0
+[destiny_spiral_iniguess001]
+cost = +inf
+initial_cost = +inf
+initial_residual_inf_scaled = 11.665450587665825
+initial_trust_radius = 0.1
+intervals = 40
+iteration_budget = 300
+iterations = 1
+minimum_initial_radius_km = 10957.564161627117
+residual_inf_scaled = 11.665450587665825
+status = "nonfinite_model"
+tol_feasible = 1.0e-10
+
+[destiny_spiral_iniguess203]
+cost = 79.78231157073205
+initial_cost = 46.52430135256224
+initial_residual_inf_scaled = 7.146732571781474
+initial_trust_radius = 0.1
+intervals = 12000
+iteration_budget = 7
+iterations = 7
+minimum_initial_radius_km = 27848.939249497205
+residual_inf_scaled = 6.698495505835352
+status = "max_minor_iter"
+tol_feasible = 1.0e-10
+
+[spiral203_archived_settings]
+cost = 91.39516774224353
+initial_cost = 46.52430135256224
+initial_residual_inf_scaled = 7.146732571781474
+initial_trust_radius = 0.001
+intervals = 12000
+iteration_budget = 1000
+iterations = 19
+minimum_initial_radius_km = 27848.939249497205
+residual_inf_scaled = 6.6978454326182035
+status = "trust_region_failed"
+tol_feasible = 1.0e-5
+
+[twobodysundman_traj_iniguess001]
+cost = 6.699365520547384
+initial_cost = 7.414609905005875
+initial_residual_inf_scaled = 2.812067020021125
+initial_trust_radius = 0.1
+intervals = 40
+iteration_budget = 300
+iterations = 5
+minimum_initial_radius_km = 6608.136751328589
+residual_inf_scaled = 2.6819121881653842
+status = "trust_region_failed"
+tol_feasible = 1.0e-10

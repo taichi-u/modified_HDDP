@@ -8,7 +8,7 @@ using TOML
 using NamedTupleTools
 
 export HDDP
-export solve
+export solve, cartesian_thrust, throttle_controls
 export dynamics_func, dynamics_func_diff
 export stage_cost_func, stage_cost_func_diff
 export phase_cost_func, phase_cost_func_diff
@@ -29,6 +29,11 @@ include("model/model_double_integrator.jl")
 include("model/model_twobody.jl")
 include("model/model_twobody_sundman.jl")
 include("model/model_destiny_spiral.jl")
+include("model/low_thrust.jl")
+include("util/thrust_history.jl")
+include("throttle_sweep.jl")
+
+initial_controls(model, x0, controls, λ) = controls
 
 """
 Initialization function of the HybridDifferentialDynamicProgramming module, 
@@ -73,11 +78,13 @@ struct HDDP
 
     # Constructor of the Struct
     function HDDP(model::T, iniguess) where {T<:HDDPModel}
+        length(iniguess["phase"]) == 1 || throw(ArgumentError("HDDP requires exactly one phase"))
         # Getting Initial Guess Data
         x0_ = iniguess["phase"][1]["state_node"]
         u_all_guess_ = reduce(hcat, iniguess["phase"][1]["control_fwd"])'
         λ_ = iniguess["phase"][1]["lagrange_multiplier"]
         p_ = iniguess["phase"][1]["static_param"]
+        u_all_guess_ = initial_controls(model, x0_, u_all_guess_, λ_)
 
         # Calculate the dimensions of the state/control vector and the number of time steps
         nₓ_ = length(x0_)
@@ -103,6 +110,13 @@ struct HDDP
     end
 end
 
+# Compute the increment before overwriting the reference used by the next sweep.
+function accept_states!(reference, candidate, delta)
+    delta .= candidate .- reference
+    reference .= candidate
+    return nothing
+end
+
 """
 Solve Hybrid Differential Dynamic Programming (HDDP) problem.
 
@@ -111,6 +125,8 @@ Solve Hybrid Differential Dynamic Programming (HDDP) problem.
 
 # Keyword Arguments
 - `max_major_iter`: maximum major iterations (default value is 300)
+- `throttle_step`: `"projected"` for a cone-constrained first-order sweep in
+  four-control models, or `"hddp"` for the quadratic HDDP policy.
 - `max_minor_iter`: maximum minor iterations (default value is 300)
 - `tol_optimal` : Tolerance of optimality (default value is 1.0e-10)
 - `tol_feasible` : Tolerance of feasibility (default value is 1.0e-10)
@@ -126,7 +142,7 @@ Solve Hybrid Differential Dynamic Programming (HDDP) problem.
 - `trust_region.κ` : Trust region parameter (p.34, Eq.(56) of HDDP paper) (default value is 0.25)
 - `trust_region.ϵ_svd` : Tolerance to compute inverse in trust region computation (p.26, Eq.(39) of HDDP paper) (default value is 1.0e-8)
 - `trust_region.κ_easy` : Value for termination, κ_easy∈(0,1) (default value is 1.0e-3)
-- `trust_region.λ₁⁺` : Value of λ_1^+ (default value is 1.0e-3)
+- `trust_region.λ₁⁺` : legacy keyword, ignored by the spectral solver
 - `trust_region.nearly_zero` : Value to consider as zero (default value is 1.0e-15)
 - `trust_region.λ_max` : Maximum Value of λ (return status = :max_lambda) (default value is 1.0e+25)
 - `trust_region.max_iter` : maximum iterations (default value is 1000)
@@ -137,8 +153,10 @@ Solve Hybrid Differential Dynamic Programming (HDDP) problem.
 - `forward.safe_guard_param` : Safe guarding parameter 2 (default value is 1.0e+3)
 
 # Return
-- `hddp_status`: HDDP status
-- `trace`: Trace of optimization steps
+- `hddp_status`: `:solved`, `:max_minor_iter`, `:trust_region_failed`, or
+  `:nonfinite_model` if the projected sweep finds nonfinite data
+- `trace`: `:phase_constraint` is the infinity norm, `:update` marks accepted steps,
+  and `:state_step` records the Frobenius norm of each accepted state change.
 - `Trajectory`: HDDP results includings
     - `x_all`: State trajectory
     - `u_all`: Control on trajectory
@@ -150,6 +168,7 @@ function solve(prob::HDDP; kwargs...)
 
     # Merge keyword argments
     defaults = (;
+        throttle_step="projected",
         max_major_iter=300, # maximum major iterations
         max_minor_iter=300, # maximum minor iterations
         tol_optimal=1.0e-10, # Tolerance of optimality
@@ -168,7 +187,6 @@ function solve(prob::HDDP; kwargs...)
             ϵ_svd=1.0e-8, # Tolerance to compute inverse in trust region computation (p.26, Eq.(39) of HDDP paper)
             # For Trust Regions Quadratic Programming
             κ_easy=1.0e-3, # Value for termination, κ_easy∈(0,1)
-            λ₁⁺=1.0e-3, # Value of λ_1^+
             nearly_zero=1.0e-15, # Value to consider as zero
             λ_max=1.0e+25, # Maximum Value of λ (return status = :max_lambda)
             max_iter=1000 # maximum iterations
@@ -207,13 +225,6 @@ function solve(prob::HDDP; kwargs...)
         copy(prob.λ), # λ_new, Lagrange multiplier
         copy(prob.p) # p_new, Static parameters
     )
-    Δx_all = zeros(prob.nₓ, prob.n_stage + 1) # Change in state trajectory
-    Δλ = zeros(prob.n_λ) # Change in Lagrange multiplier
-    policy = ControlPolicy(
-        zeros(prob.nᵤ, prob.n_stage), # α_all, Open loop control policy
-        zeros(prob.nᵤ, prob.nₓ, prob.n_stage), # β_all, Linear closed loop control policy with respect to the state
-        zeros(prob.nᵤ, prob.n_λ, prob.n_stage), # γ_all, Closed loop control policy with respect to phase constraints
-    )
     costs = CostConstraints(
         zeros(prob.n_stage), # l_cost_all, Cost on trajectory
         0.0, # ϕ_cost, Phase cost
@@ -223,6 +234,23 @@ function solve(prob::HDDP; kwargs...)
         zeros(prob.n_stage), # l_cost_all_new, Cost on trajectory
         0.0, # ϕ_cost_new, Phase cost
         zeros(prob.n_λ), # ψ_constr_new, Phase constraint
+    )
+
+    if uses_throttle(prob.model)
+        if option.throttle_step in ("projected", :projected)
+            forward_sweep_propagate(prob, traj, nothing, option.trust_region.Δ_ini, traj_new, costs, option)
+            return solve_throttle(prob, traj_new, traj, costs, costs_new, trace, option)
+        end
+        option.throttle_step in ("hddp", :hddp) ||
+            throw(ArgumentError("throttle_step must be projected or hddp"))
+    end
+
+    Δx_all = zeros(prob.nₓ, prob.n_stage + 1) # Change in state trajectory
+    Δλ = zeros(prob.n_λ) # Change in Lagrange multiplier
+    policy = ControlPolicy(
+        zeros(prob.nᵤ, prob.n_stage), # α_all, Open loop control policy
+        zeros(prob.nᵤ, prob.nₓ, prob.n_stage), # β_all, Linear closed loop control policy with respect to the state
+        zeros(prob.nᵤ, prob.n_λ, prob.n_stage), # γ_all, Closed loop control policy with respect to phase constraints
     )
     diffs = Differentials(
         DiffFxup(prob.nₓ, prob.nᵤ, prob.nₚ, prob.n_stage), # df, Derivative of dynamics along trajectory
@@ -246,9 +274,11 @@ function solve(prob::HDDP; kwargs...)
     traj.x_all .= traj_new.x_all
     traj.u_all .= traj_new.u_all
 
+    attempts = 0
+    accepted = 0
     elapsed_time = @elapsed for iter = 1:option.max_minor_iter
 
-        ΔJ_expected, ΔJ_actual = 1.0e15, 1.0e15
+        ΔJ_actual = NaN # No actual reduction until a trial has been propagated.
 
         if !option.is_silent
             if ((iter - 1) % 10) == 0
@@ -269,46 +299,53 @@ function solve(prob::HDDP; kwargs...)
 
         # Step 3: Convergence test
         ΔJ_expected = sum(expected_reduction[1, :] + expected_reduction[2, :])
-        if abs(ΔJ_expected) < option.tol_optimal && sum(costs.ψ_constr) < option.tol_feasible && hddp_status == :backward_success
+        residual = norm(costs.ψ_constr, Inf)
+        if hddp_status == :backward_success && abs(ΔJ_expected) < option.tol_optimal &&
+                isfinite(residual) && residual < option.tol_feasible &&
+                controls_feasible(prob.model, traj.u_all, option.tol_feasible)
             hddp_status = :solved
 
             # Update Trace
-            push!(trace, :update, iter, true)
+            push!(trace, :update, iter, false) # Convergence check only
             push!(trace, :cost, iter, sum(costs.l_cost_all) + costs.ϕ_cost)
-            push!(trace, :phase_constraint, iter, sum(costs.ψ_constr))
+            push!(trace, :phase_constraint, iter, residual)
             push!(trace, :dj_exp, iter, ΔJ_expected)
             push!(trace, :dj_act, iter, NaN)
             push!(trace, :trust_region_Δ, iter, Δ_trust_region)
 
             break
-        else
-            # PsUpdate
-            # staticOptimzied
         end
+        attempts += 1
 
         # Step 4: Forward-sweep and trust-region update
         if hddp_status == :backward_success
 
             @tensor traj_new.u_all[i, k] = traj.u_all[i, k] + policy.α_all[i, k] + policy.γ_all[i, j, k] * Δλ[j]
-            traj_new, costs_new = forward_sweep_propagate(prob, traj, policy, Δ_trust_region, traj_new, costs_new, option)
-            ΔJ_actual = sum(costs_new.l_cost_all) + costs_new.ϕ_cost + (traj.λ + Δλ)' * costs_new.ψ_constr - sum(costs.l_cost_all) - costs.ϕ_cost - traj.λ' * costs.ψ_constr
-            ρ_rate = ΔJ_actual / ΔJ_expected
+            try
+                traj_new, costs_new = forward_sweep_propagate(prob, traj, policy, Δ_trust_region, traj_new, costs_new, option)
+                ΔJ_actual = sum(costs_new.l_cost_all) + costs_new.ϕ_cost + (traj.λ + Δλ)' * costs_new.ψ_constr - sum(costs.l_cost_all) - costs.ϕ_cost - traj.λ' * costs.ψ_constr
+                ρ_rate = ΔJ_actual / ΔJ_expected
 
-            # Trust Region Update
-            if (ρ_rate >= 1.0 - option.trust_region.ϵ1) # && (ρ_rate <= 1.0 + option.trust_region.ϵ1)
-                Δ_trust_region = minimum([(1.0 + option.trust_region.κ) * Δ_trust_region, option.trust_region.Δ_max])
-                hddp_status = :forward_success
-            end
-            if (ρ_rate >= 1.0 - option.trust_region.ϵ2) # && (ρ_rate <= 1.0 + option.trust_region.ϵ2)
-                hddp_status = :forward_success
-            else
+                # Trust Region Update
+                if isfinite(ρ_rate) && ρ_rate >= 1.0 - option.trust_region.ϵ1
+                    Δ_trust_region = minimum([(1.0 + option.trust_region.κ) * Δ_trust_region, option.trust_region.Δ_max])
+                end
+                if isfinite(ρ_rate) && ρ_rate >= 1.0 - option.trust_region.ϵ2
+                    hddp_status = :forward_success
+                else
+                    hddp_status = :forward_failure
+                end
+
+            catch err
+                # A partial integration cannot be compared to the reference.
+                err isa Dynamics.PropagationError || rethrow()
                 hddp_status = :forward_failure
+                ΔJ_actual = NaN
             end
-
         end
 
         # Check the trust region radius
-        if Δ_trust_region <= option.trust_region.Δ_min
+        if hddp_status != :forward_success && Δ_trust_region <= option.trust_region.Δ_min
             hddp_status = :trust_region_failed
             @warn "Trust region radius is too small (Δ_trust_region = " * string(Δ_trust_region) * ")"
             break
@@ -319,8 +356,9 @@ function solve(prob::HDDP; kwargs...)
             # Update Penalty (if needed)
 
             # Update trajectory
-            traj.x_all .= traj_new.x_all
-            Δx_all .= traj_new.x_all .- traj.x_all
+            accept_states!(traj.x_all, traj_new.x_all, Δx_all)
+            accepted += 1
+            push!(trace, :state_step, iter, norm(Δx_all))
             traj.u_all .= traj_new.u_all
             costs.l_cost_all .= costs_new.l_cost_all
             costs.ϕ_cost = costs_new.ϕ_cost
@@ -328,38 +366,28 @@ function solve(prob::HDDP; kwargs...)
             traj.λ += Δλ
             is_updated = true
 
-            # Print Status
-            if !option.is_silent
-                @printf("| %6d | %s | %+.2e | %+.2e | %+.2e | %+.2e | %+.2e | %s |\n", iter, "UPDATED", sum(costs.l_cost_all) + costs.ϕ_cost, ΔJ_expected, ΔJ_actual, sum(costs.ψ_constr), log10(Δ_trust_region), string(hddp_status)[1:3])
-            end
-
-            # Add Trace
-            push!(trace, :update, iter, true)
-            push!(trace, :cost, iter, sum(costs.l_cost_all) + costs.ϕ_cost)
-            push!(trace, :phase_constraint, iter, sum(costs.ψ_constr))
-            push!(trace, :dj_exp, iter, ΔJ_expected)
-            push!(trace, :dj_act, iter, ΔJ_actual)
-            push!(trace, :trust_region_Δ, iter, Δ_trust_region)
-
         else
-            # Change Trust Region Radius
-            Δ_trust_region = maximum([(1.0 - option.trust_region.κ) * Δ_trust_region, option.trust_region.Δ_min])
-
-            # Print Status
-            if !option.is_silent
-                @printf("| %6d | %s | %+.2e | %+.2e | %+.2e | %+.2e | %+.2e | %s |\n", iter, "Oops...", sum(costs.l_cost_all) + costs.ϕ_cost, ΔJ_expected, ΔJ_actual, sum(costs.ψ_constr), log10(Δ_trust_region), string(hddp_status)[1:3])
-            end
-
-            # Add Trace
-            push!(trace, :update, iter, false)
-            push!(trace, :cost, iter, sum(costs.l_cost_all) + costs.ϕ_cost)
-            push!(trace, :phase_constraint, iter, sum(costs.ψ_constr))
-            push!(trace, :dj_exp, iter, ΔJ_expected)
-            push!(trace, :dj_act, iter, ΔJ_actual)
-            push!(trace, :trust_region_Δ, iter, Δ_trust_region)
+            Δ_trust_region = max((1.0 - option.trust_region.κ) * Δ_trust_region, option.trust_region.Δ_min)
         end
 
+        updated = hddp_status == :forward_success
+        cost = sum(costs.l_cost_all) + costs.ϕ_cost
+        residual = norm(costs.ψ_constr, Inf)
+        if !option.is_silent
+            @printf("| %6d | %s | %+.2e | %+.2e | %+.2e | %+.2e | %+.2e | %s |\n",
+                    iter, updated ? "UPDATED" : "Oops...", cost, ΔJ_expected, ΔJ_actual,
+                    residual, log10(Δ_trust_region), string(hddp_status)[1:3])
+        end
+        push!(trace, :update, iter, updated)
+        push!(trace, :cost, iter, cost)
+        push!(trace, :phase_constraint, iter, residual)
+        push!(trace, :dj_exp, iter, ΔJ_expected)
+        push!(trace, :dj_act, iter, ΔJ_actual)
+        push!(trace, :trust_region_Δ, iter, Δ_trust_region)
+    end
 
+    if hddp_status != :solved && hddp_status != :trust_region_failed
+        hddp_status = :max_minor_iter
     end
 
     # Print Final Results
@@ -370,15 +398,20 @@ function solve(prob::HDDP; kwargs...)
         @printf("======================================================================================\n")
         @printf("* HDDP Results\n")
         @printf("- Status: %s\n", string(hddp_status))
-        @printf("- Iterations: %6d\n", length(trace[:cost]) - 1)
-        @printf("- Objective value: %12.7e\n", last(trace, :cost)[2])
-        @printf("- Phase constraints value: %12.7e\n", last(trace, :phase_constraint)[2])
-        @printf("- Expected cost reduction: %12.7e\n", last(trace, :dj_exp)[2])
+        @printf("- Iterations: %6d\n", attempts)
+        @printf("- Accepted updates: %6d\n", accepted)
+        @printf("- Objective value: %12.7e\n", sum(costs.l_cost_all) + costs.ϕ_cost)
+        @printf("- Phase constraint norm: %12.7e\n", norm(costs.ψ_constr, Inf))
+        if haskey(trace, :dj_exp)
+            @printf("- Expected cost reduction: %12.7e\n", last(trace, :dj_exp)[2])
+        end
         @printf("- Elapsed time (HH:MM:ss): %02d:%02d:%06.3f\n", hours, minutes, seconds)
         @printf("======================================================================================\n")
     end
 
     return hddp_status, trace, traj
 end
+
+include("util/msjl.jl")
 
 end # module DifferentialDynamicProgramming

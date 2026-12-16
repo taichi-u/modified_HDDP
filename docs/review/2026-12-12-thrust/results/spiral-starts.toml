@@ -1,0 +1,28 @@
+[prograde]
+accepted = 93
+coast_intervals = 3476
+coast_loss_kg = 0.0
+cost = -4.412004150530474
+initial_throttle = 0.4978118896484375
+initial_trust_radius = 0.001
+intervals = 12000
+iteration_budget = 1000
+iterations = 94
+mass_used_kg = 13.948094946952594
+residual_inf_scaled = 1.4699352846037073e-12
+stationarity_gap = 9.043211886572538e-11
+status = "solved"
+tol_feasible = 1.0e-5
+
+[zero]
+cost = 91.39516774224353
+initial_cost = 46.52430135256224
+initial_residual_inf_scaled = 7.146732571781474
+initial_trust_radius = 0.001
+intervals = 12000
+iteration_budget = 1000
+iterations = 19
+minimum_initial_radius_km = 27848.939249497205
+residual_inf_scaled = 6.6978454326182035
+status = "trust_region_failed"
+tol_feasible = 1.0e-5
