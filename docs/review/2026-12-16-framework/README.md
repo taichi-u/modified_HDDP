@@ -8,14 +8,14 @@
 
 | 作業 | 入口 | 確認できること |
 | --- | --- | --- |
-| 問題を定義する | [core/problem.jl](../../../src/core/problem.jl#L91) ・ [phase.jl](../../../src/core/phase.jl#L1) | 状態・制御、入口写像、自由変数、変数の上下限、伝播方向 |
+| 問題を定義する | [core/problem.jl](../../../src/core/problem.jl#L105) ・ [phase.jl](../../../src/core/phase.jl#L1) | 状態・制御、入口写像、自由変数、変数の上下限、伝播方向 |
 | 力学と制御を選ぶ | [二体](../../../src/dynamics/two_body.jl#L4) ・ [固定角度](../../../src/dynamics/fixed_angle.jl#L9) ・ [方向](../../../src/controls/throttle_direction.jl) ・ [角度](../../../src/controls/throttle_angles.jl) | 符号付き時間、時間の混合微分、3成分と4成分の変換。角度指令の変換は局所座標の定義と併せて使う |
-| 反復と境界処理を追う | [solve](../../../src/hddp/solve.jl#L26) ・ [二次近似](../../../src/hddp/expansion.jl#L42) ・ [相境界](../../../src/hddp/interphase.jl#L24) ・ [循環境界](../../../src/hddp/cyclic_boundary.jl) | 予測変化、採択、棄却、信頼領域、相の接続。既定の循環処理は `:paper` |
+| 反復と境界処理を追う | [solve](../../../src/hddp/solve.jl#L27) ・ [二次近似](../../../src/hddp/expansion.jl#L42) ・ [相境界](../../../src/hddp/interphase.jl#L24) ・ [循環境界](../../../src/hddp/cyclic_boundary.jl) | 予測変化、採択、棄却、信頼領域、相の接続。既定の循環処理は `:paper` |
 | 制御則を追う | [後退計算](../../../src/hddp/backward_sweep.jl#L16) ・ [前進計算](../../../src/hddp/forward_sweep.jl#L8) ・ [ゲイン](../../../src/core/gains.jl#L6) | 式 (34) の $A,B,C,D$ は $\alpha,\beta,C,\gamma$。静的変数4係数と乗数2係数を含め、基準点とともに保存 |
 | 返却点を検査する | [実行可能性](../../../src/diagnostics/feasibility.jl#L15) ・ [KKT](../../../src/diagnostics/kkt.jl#L52) ・ [曲率](../../../src/diagnostics/curvature.jl#L4) | 反復を止めた理由、元のラグランジアンの一次条件、二次判定の適用範囲 |
 | ファイルを読み書きする | [入力の振り分け](../../../src/io/msjl.jl#L195) ・ [複数相](../../../src/io/msjl_phases.jl#L187) ・ [出力](../../../src/io/msjl_result.jl#L109) | 設定から再帰問題を組み立て、再開用ファイル、制御則、CSV を出力 |
 
-従来の `solve(p::HDDP)` は [互換用の入口](../../../src/hddp/dispatch.jl#L52) を維持した。4入力の `TwoBodyProblem` は再帰版、その他は `hddp/legacy` の単相計算を使う。`LQR`、`DoubleIntegrator`、`TwoBodyProblem`、`TwoBodySundman`、`DestinySpiral` で明示的に再帰版を使うには `RecursiveHDDP(p)` に変換する。固定角度2モデルの今回の確認範囲は3入力・4入力各1区間の写像、費用、1回の後退計算である。
+本検証時点の振り分けは後続の[統一作業](../2026-12-16-unified/README.md)で解消した。現行の[単相入口](../../../src/hddp/dispatch.jl#L15) は組み込み5モデルをすべて再帰版に渡す。固定角度の3入力・4入力についても後続の検証に3区間の最適化を追加した。
 
 射影法と多点シューティングは [comparison](../../../comparison/README.md) に隔離した。継続法の段階設定は既存の [論文の実験](../../../examples/paper/four_control/model.jl) の中に限定し、公開APIに追加していない。旧 `examples/part2` は [examples/paper](../../../examples/paper)、解析例は [examples/analytical](../../../examples/analytical)、MSJL 例は [examples/missions](../../../examples/missions) に置いた。論文の[式・コード・試験の対応表](../2026-12-15-papers/equations.md)と[CSV](../2026-12-15-papers/equations.csv)の参照を新しいパスに合わせた。過去のPDFに記した旧パスは[変更前の版](https://github.com/taichi-u/modified_HDDP/tree/4b53a0d16dcf7fe2081292201045747272cfdec9)で確認できる。
 

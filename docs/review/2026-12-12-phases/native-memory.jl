@@ -3,6 +3,7 @@
 module NativeMemoryCheck
 using HybridDifferentialDynamicProgramming, LinearAlgebra, Test, TOML
 const H=HybridDifferentialDynamicProgramming
+include(joinpath(@__DIR__, "..", "..", "..", "comparison", "Comparison.jl"))
 
 function private_bytes()
     @static if Sys.iswindows() && Sys.WORD_SIZE==64
@@ -28,13 +29,13 @@ function passes(n)
             backward=(; is_silent_quadprog=true,near_zero_s=1e-20,safe_guard_param=1e3))
     dif = Differentials(H.DiffFxup(2,1,1,m),H.DiffLxup(2,1,1,m),H.Diffϕx(2),
         H.DiffGxup(2,1,1,1,m),H.Diffψx(2,2))
-    H.forward_sweep_diff(prob,z,dif,opt)
-    args = (prob,H.OSQP.Model(),z,zeros(2,m+1),dif,.1,zeros(2,m+1),
+    Comparison.forward_sweep_diff(prob,z,dif,opt)
+    args = (prob,Comparison.OSQP.Model(),z,zeros(2,m+1),dif,.1,zeros(2,m+1),
         H.DiffVxλ(2,2,m),ControlPolicy(zeros(1,m),zeros(1,2,m),zeros(1,2,m)),zeros(2),opt)
     function block(count)
         s = 0.
         for _ in 1:count
-            st,_,_,k,dl=H.backward_sweep(args...)
+            st,_,_,k,dl=Comparison.backward_sweep(args...)
             @assert st == :backward_success
             s += sum(k.α_all)+sum(k.β_all)+sum(k.γ_all)+sum(dl)
         end

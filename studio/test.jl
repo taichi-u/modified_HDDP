@@ -41,6 +41,9 @@ end
         c=load_msjl_case(PRESETS[id]...)
         rows=NamedTuple[]
         st,tr,z=solve(c.problem;c.options...,on_iteration=r->push!(rows,r))
+        @test z.method == :recursive_hddp
+        @test !isempty(rows)
+        @test last(rows).residual_inf <= d["fields"]["tol_feasible"]
         @test [r.cost for r in rows] == values(tr,:cost)
         @test [r.accepted for r in rows] == values(tr,:update)
         @test [r.residual_inf for r in rows] == values(tr,:phase_constraint)
@@ -79,6 +82,20 @@ end
         @test d["fields"]["propagation"]==mode
     end
     call_api("preview",Dict("source"=>Dict("id"=>"solar"),"edits"=>Dict("Tmax"=>0.01));code=400)
+    files = collect(inputs(Dict("id"=>"cartesian")))
+    files[3] = """
+        center_id = 10
+        gm_km3_s2 = 1.327124400419393e11
+        target_frame = "ECLIPJ2000"
+        [solver]
+        algorithm = "recursive_hddp"
+        [[phase]]
+        direction = "forward"
+        """
+    for edits in (Dict(), Dict("Isp"=>2020.))
+        msg = call_api("preview", Dict("source"=>Dict("files"=>files), "edits"=>edits);code=400)
+        @test occursin("phase_index",msg["error"])
+    end
     call_api("preview",Dict("source"=>Dict("files"=>["","[","[solver]"]));code=400)
     call_api("preview",Dict("source"=>Dict("id"=>"../foo"));code=400)
     @test length(call_api("index"))==4

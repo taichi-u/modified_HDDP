@@ -9,11 +9,14 @@ The Julia package name remains `HybridDifferentialDynamicProgramming`.
 
 公開版は Julia で計算した 27 ケースの比較と、手元の入力のプレビューに対応します。独自条件での最適化には ZIP を展開し、Julia 1.12 以降を使ってローカル版を起動してください。
 
+公開版の計算結果と ZIP は [studio-v1.0.0](https://github.com/taichi-u/modified_HDDP/releases/tag/studio-v1.0.0) のものです。単相・多相の計算を統一した最新版を使うには、[リポジトリから起動](studio/README.md#リポジトリから起動)してください。
+
 The public viewer compares 27 precomputed cases. To optimize a new trajectory on your computer,
 install Julia 1.12 or later, extract the release ZIP and run `Start-HDDP.cmd` on Windows
 or `sh Start-HDDP.command` on macOS and Linux. The first run downloads the dependencies.
 
-After setting up the root project, run the following commands from this directory.
+The viewer data and release ZIP use `studio-v1.0.0`. To use the unified solver,
+set up the root project and run the following commands from this directory.
 The first command installs the separate UI dependencies once.
 
 ```sh
@@ -22,6 +25,10 @@ julia --project=studio --threads=2,1 --gcthreads=1 studio/start.jl
 ```
 
 ## Numerical guides
+
+[単相・多相ソルバーの統一と比較結果](docs/review/2026-12-16-unified/README.md)
+ · [Marp PDF](docs/review/2026-12-16-unified/unified.pdf)
+ · [再現スクリプト](comparison/legacy_hddp/verify.jl)
 
 [Numerical notation and source guide / 数式と実装の対応表](docs/notation.md)
 
@@ -58,7 +65,7 @@ components constant. Select the model before solving and regenerate the states.
  · [Marp PDF](docs/review/2026-12-15-acceptance/acceptance.pdf)
  · [TOML 設定例](examples/paper/acceptance/trust-region.toml)
 
-Both `HDDP` and `RecursiveHDDP` now default to `acceptance_rule = :symmetric`.
+The common phase solver defaults to `acceptance_rule = :symmetric`.
 Use `:one_sided` for the former legacy acceptance rule or `:symmetric_filter`
 for the Part 2 filter. The existing four-input MSJL adapter retains its
 outer tolerance of 0.5 unless overridden.
@@ -69,7 +76,7 @@ The recursive solver builds on [PR #3](https://github.com/taichi-u/modified_HDDP
 Clone the review branch and instantiate the Julia environment.
 
 ```sh
-git clone --branch codex/hddp-paper-audit https://github.com/taichi-u/modified_HDDP.git
+git clone --branch codex/hddp-unified https://github.com/taichi-u/modified_HDDP.git
 cd modified_HDDP
 julia --project=. -e 'using Pkg; Pkg.instantiate()'
 julia --project=. -e 'using Pkg; Pkg.test()'
@@ -109,13 +116,13 @@ The plotting script writes `thrust-magnitude`, `thrust-x`, `thrust-y` and
 `thrust-history` plot as PDF and PNG files. For histories longer than
 1,000 intervals, `thrust-first-300` gives a closer view of the switches.
 
-Both formulations run HDDP. The four-control physical-time model uses the
-recursive sweep by default. `throttle_step` may be omitted or set to `"hddp"`.
-The original three-control and angular models retain the single-phase HDDP
-sweep. The active-set QP and physical input bounds are part of the sweep.
+Every built-in model uses the same recursive HDDP sweep, including Cartesian
+and four-control inputs at fixed time or fixed angle. Omit `throttle_step`
+or use `"hddp"`. Physical bounds always apply. The four-control physical-time
+sample uses a dedicated numerical preset for the control and multiplier scales.
 
-The [comparison programs](comparison/README.md) reproduce prior projected
-and multiple shooting results. They load separately and never extend `solve`.
+The [comparison programs](comparison/README.md) contain the archived single-phase sweep,
+projected method and multiple shooting for explicit comparisons. They load separately and never extend `solve`.
 Old supplements selecting a different method are rejected by `solve`.
 For the one-hour example, use the new supplement with the original guess.
 For `impulse_kepler`, CSV forces denote equivalent impulses divided by the interval duration.
@@ -148,7 +155,14 @@ and [solver corrections](docs/review/2026-12-12-fixes/hddp-fixes.pdf).
 
 ## Recursive single- and multi-phase HDDP
 
-`solve(::RecursiveHDDP)` performs a second-order backward sweep through
+`HDDP(model, iniguess)` and `HDDP([phase1, phase2])` both build an HDDP
+problem. The model adapter converts the input to a single `HDDPPhase` and
+returns `(status, MVHistory, Trajectory)`, with `solution.method == :recursive_hddp`.
+An explicit vector of phases returns the detailed trace and per-phase result.
+In either form, `on_iteration = event -> ...` receives the current cost, equality
+residual and acceptance flag after each decision.
+
+The common [solver](src/hddp/solve.jl) performs a second-order backward sweep through
 phase boundaries. Each `HDDPPhase` specifies its own static vector, initial
 map, transition and outgoing equality constraints. The following example
 solves two coupled phases from zero controls and a free match point.
@@ -161,17 +175,20 @@ arcs = [HDDPPhase(zeros(1, 1);
     dynamics = (x, u, w, k) -> x + u,
     stage_cost = (x, u, w, k) -> i * u[1]^2,
     equalities = (x, w, xn, wn) -> i == 1 ? x - xn : x .- 1) for i in 1:2]
-prob = RecursiveHDDP(arcs)
+prob = HDDP(arcs)
 status, trace, result = solve(prob; Δ_ini = 10.)
 @show status result.cost result.phases[2].w  # :optimal, 2/3, [2/3]
 law = result.policy.phases[2]
 @show law.α law.β law.C law.γ
 ```
 
-Use `RecursiveHDDP(p)` for an existing LQR, DoubleIntegrator, TwoBodyProblem,
-TwoBodySundman or DestinySpiral `HDDP` instance. For long arcs you can trade
-additional derivative evaluations for lower memory use with
-`solve(RecursiveHDDP(p); workspace = HDDPWorkspace(storage = :recompute))`.
+For LQR, DoubleIntegrator, TwoBodyProblem, TwoBodySundman or DestinySpiral
+use `solve(p)` directly. To inspect the phase or set scales explicitly, use
+`HDDPPhase(p; u_scale, λ_scale)`. The previous `RecursiveHDDP(p)` spelling
+still constructs an explicit phase problem. Model presets and the generic phase
+defaults are [listed separately](docs/review/2026-12-16-unified/README.md).
+For long arcs use `solve(p; workspace = HDDPWorkspace(storage = :recompute))`
+to trade additional derivative evaluations for lower memory use.
 The default is `:store`. Use one workspace per concurrent solve.
 The [guide](docs/review/2026-12-15-theory/README.md)
 covers per-variable scales, signed flight time, the policy TOML format and
@@ -200,7 +217,7 @@ A final accepted step can change the point after the last trace entry.
 Default stopping requires small absolute expected change and five infinity
 norm checks in model coordinates. These cover equalities, positive inequality
 violations including bounds, stationarity, complementarity and negative
-inequality multipliers. Recursive HDDP also checks sweep stationarity and curvature.
+inequality multipliers. The default stop test also checks sweep stationarity and curvature.
 An explicit [optimality table](examples/paper/optimality.toml) selects the
 stop tests. All numeric keys must pass. Omission or `false` disables an individual
 test. Use `quality` to set independent classification tolerances. These also

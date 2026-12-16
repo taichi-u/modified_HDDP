@@ -39,6 +39,8 @@ julia --project=. scripts/run-msjl.jl examples/missions/case001/config001.toml p
 
 ## 単相の設定
 
+3入力と4入力はともに [共通の再帰HDDP](../../src/hddp/solve.jl) を使用します。単相の補足設定には `algorithm` は不要です。出力の `diagnostics.method` は `recursive_hddp`、制御則の `method` は `hddp` です。4入力の実時間モデルには推力率と乗数のスケールの既定値があります。[既定値・同一条件での比較](../../docs/review/2026-12-16-unified/README.md)
+
 ### 伝播方式
 
 補足ファイルの次の欄で指定します。MSJL の重力モデルと座標系は共通設定のままです。
@@ -73,7 +75,7 @@ epsilon_2 = 0.1
 kappa = 0.25
 ```
 
-両側判定 `symmetric` が既定です。以前の3変数例を再現するときは `one_sided`、Part 2 の判定は `symmetric_filter` を選びます。4変数の既存例は外側の幅が0.5です。出力 `hddp-result.toml` の `diagnostics.acceptance_rule` と `history` に、実行した規則、比、採否の理由、判定前後の半径が残ります。[数式と数値比較](../../docs/review/2026-12-15-acceptance/README.md)
+両側判定 `symmetric` が既定です。片側判定には `one_sided`、Part 2 の判定は `symmetric_filter` を選びます。4変数の既存例は外側の幅が0.5です。出力 `hddp-result.toml` の `diagnostics.acceptance_rule` と `history` に、実行した規則、比、採否の理由、判定前後の半径が残ります。[数式と数値比較](../../docs/review/2026-12-15-acceptance/README.md)
 
 ### 実行と対応範囲
 

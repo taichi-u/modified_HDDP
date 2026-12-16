@@ -6,15 +6,17 @@
 
 G. Lantoine & R. P. Russell, [A Hybrid Differential Dynamic Programming Algorithm for Constrained Optimal Control Problems, Part 1: Theory](https://doi.org/10.1007/s10957-012-0039-0), JOTA 154, 382–417 (2012)。ページは提供された採択稿の通し番号です。
 
-## 使い分け
+## 検証当時の使い分け
+
+現行版では[全モデルを共通の再帰計算に統一](../2026-12-16-unified/README.md)しています。
 
 | 入力 | 実行される計算 | 保存される制御則 |
 |---|---|---|
-| `solve(::HDDP)`、実時間二体・4入力 | [単相の再帰版](../../../src/hddp/single.jl#L34) | `hddp-policy-v1`、静的変数は空、α・β・γ |
-| `solve(::HDDP)`、その他の従来モデル | [従来の単相 HDDP](../../../src/hddp/dispatch.jl#L63) | 同上 |
+| `solve(::HDDP)`、実時間二体・4入力 | [単相の再帰版](../../../src/hddp/single.jl#L38) | `hddp-policy-v1`、静的変数は空、α・β・γ |
+| `solve(::HDDP)`、その他の従来モデル | [従来の単相 HDDP](../../../comparison/legacy_hddp/solve.jl#L2) | 同上 |
 | `solve(::RecursiveHDDP)` | [相境界を越える二次の後退計算](../../../src/hddp/active_set.jl#L99) | `hddp-recursive-policy-v1`、全相の α・β・C・γ と境界則 |
 
-本体には射影法・SQP・多点シューティングへの切替経路がありません。[入口](../../../src/hddp/dispatch.jl#L52)で旧指定を拒否します。HDDP の区間ごとの二次問題と推力上限の補正は維持します。[比較専用のコード](../../../comparison/README.md)はテストや過去の実験で明示的に読み込みます。本ページの計算例には不要です。
+本体には射影法・SQP・多点シューティングへの切替経路がありません。[入口](../../../src/hddp/dispatch.jl#L15)で旧指定を拒否します。HDDP の区間ごとの二次問題と推力上限の補正は維持します。[比較専用のコード](../../../comparison/README.md)はテストや過去の実験で明示的に読み込みます。本ページの計算例には不要です。
 
 ## 検証結果
 
@@ -95,7 +97,7 @@ julia --project=. --startup-file=no --compiled-modules=no --pkgimages=no --threa
 
 ## 実装上の選択
 
-- 旧版の [差分更新](../../../src/hddp/legacy/solve.jl#L2) は上書きの前に差分を保存し、[制約判定](../../../src/hddp/legacy/solve.jl#L139) は最大絶対値を使います。再帰版は基準点を保持したまま試行し、採択時だけ置き換えます。[履歴の変換](../../../src/hddp/single.jl#L4) では更新前の停留性と更新後の残差を区別します。
+- 旧版の [差分更新](../../../comparison/legacy_hddp/solve.jl#L27) は上書きの前に差分を保存し、[制約判定](../../../comparison/legacy_hddp/solve.jl#L164) は最大絶対値を使います。再帰版は基準点を保持したまま試行し、採択時だけ置き換えます。[履歴の変換](../../../src/hddp/single.jl#L4) では更新前の停留性と更新後の残差を区別します。
 - 再帰の変数順は $[x,w,w_1,\lambda,u]$ で、初相は $w_1$ を重複させません。最終境界の初相依存を同じ反復で微分します。式 (34) の $C$ と式 (48) の $C_\lambda$ は、第2相以降で局所変数の後ろに初相の列を持ちます。[保存形式](../../../src/io/policy.jl#L3) は列優先で、制御則と境界則の基準点を保持します。採択時は更新前、収束時は判定点の係数です。
 - 実時間の二体問題は変分方程式に $F_t=f, F_{ty}=f_y\Phi, F_{tt}=f_y f$ を加え、符号付き時間を合成します。自作の写像や費用は ForwardDiff で二階微分できる必要があります。自律系で出発時刻を動かす場合は時刻に依存する条件を与えます。
 - 区間制約は一次近似で、信頼領域のシフト後に有効集合を扱います。式 (46) の法線成分に半径を課すため、補正後の全成分のノルムが常に半径内とは限りません。従属した有効行では失敗を返します。非線形の物理上限は前進計算で再適用します。

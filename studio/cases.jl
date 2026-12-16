@@ -42,6 +42,7 @@ write_toml(path, data) = open(io -> TOML.print(io, data; sorted=true), path, "w"
 function configure!(paths, edits)
     cfg, guess = H.msjl_toml.(paths[1:2])
     extra = TOML.parsefile(paths[3])
+    haskey(extra,"phase_index") || throw(ArgumentError("Studio は phase_index で選ぶ単一の前進区間に対応しています"))
     i = extra["phase_index"]
     phase = guess["phase"][i]
     aux = get!(cfg["phase"][i], "auxdata", Dict{String,Any}())
@@ -84,7 +85,7 @@ function prepare(dir, request)
         configure!(paths, edits)
     end
     c = load_msjl_case(paths...)
-    c.problem isa HDDP || throw(ArgumentError("Studio は phase_index で選ぶ単一の前進区間に対応しています"))
+    c.problem isa H.ModelHDDP || throw(ArgumentError("Studio は phase_index で選ぶ単一の前進区間に対応しています"))
     n = get(c.options, :max_minor_iter, 300)
     n <= 100000 || throw(ArgumentError("反復上限は 100000 以下で指定してください"))
     c

@@ -1,16 +1,17 @@
 # Reproducible HDDP-only verification. Run with a fresh output directory.
-# 比較用のモジュールを読み込まず、単相と多相の結果を新規ディレクトリに保存する。
+# 旧単相との比較だけは専用モジュールを明示的に読み込む。
 using LinearAlgebra, Test, TOML, HybridDifferentialDynamicProgramming
 include("compare.jl")
 
 const H = HybridDifferentialDynamicProgramming
 const root = normpath(joinpath(@__DIR__, "..", "..", ".."))
+include(joinpath(root, "comparison", "Comparison.jl"))
 include(joinpath(root, "test", "integration", "recursive_pair.jl"))
 
 function verify(directory)
     ispath(directory) && error("choose a new output directory")
     mkpath(directory)
-    @test !isdefined(Main, :Comparison) && !isdefined(H, :Comparison)
+    @test !isdefined(H, :solve_hddp) && !isdefined(H, :Comparison)
     @test all(k -> !isdefined(H, k), (:solve_projected, :solve_throttle, :solve_shooting, :MultiPhaseProblem))
     msjl = joinpath(root, "data", "msjl")
     cfg = joinpath(msjl, "config-native001.toml")
@@ -21,17 +22,17 @@ function verify(directory)
     # Compare two HDDP sweeps starting from the same input / 初期指令と乗数を共通化する。
     initial, multipliers = copy(c.problem.u_all_guess), copy(c.problem.λ)
     tol = c.options.tol_feasible
-    old, history, _ = H.solve_hddp(c.problem, true; max_minor_iter = 250,
+    old, history, _ = Comparison.solve_legacy(c.problem; max_minor_iter = 250,
                                     tol_feasible = tol, is_silent = true)
     st, trace, z = solve(c.problem; c.options...)
     @test initial == c.problem.u_all_guess && multipliers == c.problem.λ
-    @test st == :solved && z.policy.method == :hddp
+    @test is_converged(st) && z.policy.method == :hddp
     @test last(trace, :phase_constraint)[2] < tol
     @test last(trace, :curvature)[2] > 0 && last(trace, :stationarity)[2] < 1e-10
     files = save_msjl_result(c, st, trace, z, joinpath(directory, "native"))
     restart = load_msjl_case(cfg, files.guess, files.supplement)
     restarted, again, replay = solve(restart.problem; restart.options...)
-    @test restarted == :solved && !any(values(again, :update))
+    @test is_converged(restarted) && !any(values(again, :update))
     @test replay.x_all ≈ z.x_all atol = 1e-10
 
     # τ is dimensionless. Keep stationarity and feasibility separate at small ER.
@@ -49,14 +50,17 @@ function verify(directory)
         result["stationarity"] = last(rows, :stationarity)[2]
         result["curvature"] = last(rows, :curvature)[2]
         result["residual_l2"] = norm(phase_constraint_func(p.model, arc.x_all[:, end], arc.p))
-        @test status != :solved || (result["residual_l2"] < tol &&
+        @test !is_converged(status) || (result["residual_l2"] < tol &&
             result["stationarity"] < 1e-10 && result["curvature"] > 1e-13)
         return result
     end
     samples = [seed(τ) for τ in (0., .005, .1)]
-    @test samples[1]["status"] != "solved" && samples[2]["status"] == "solved"
+    @test !is_converged(Symbol(samples[1]["status"])) && is_converged(Symbol(samples[2]["status"]))
 
     transfer = TheoryTransfer.run(joinpath(directory, "results"))
+    saved_transfer = TOML.parsefile(joinpath(directory, "results", "hddp-result.toml"))
+    @test last(saved_transfer["history"])["decision"] == "converged"
+    @test first(saved_transfer["history"])["acceptance_rule"] == "symmetric"
     @test !isdefined(TheoryTransfer, :Comparison)
     stored = TOML.parsefile(joinpath(TheoryTransfer.reference, "hddp-result.toml"))
     b = TheoryTransfer.transfer_problem(TheoryTransfer.read_reference(stored), stored["lagrange_multiplier"])
@@ -73,15 +77,15 @@ function verify(directory)
     path = joinpath(directory, "verification.toml")
     open(io -> TOML.print(io, report; sorted = true), path, "w")
     saved = TOML.parsefile(path)
-    @test saved["restart"]["status"] == "solved" && saved["restart"]["accepted"] == 0
-    @test saved["native_hddp"]["status"] == "solved" && saved["native_hddp"]["residual_inf"] < tol
+    @test is_converged(Symbol(saved["restart"]["status"])) && saved["restart"]["accepted"] == 0
+    @test is_converged(Symbol(saved["native_hddp"]["status"])) && saved["native_hddp"]["residual_inf"] < tol
     @test saved["transfer_f"] == transfer["f"]
 end
 
 if abspath(PROGRAM_FILE) == @__FILE__
     length(ARGS) == 1 || error("pass one new output directory")
     BLAS.set_num_threads(1)
-    @testset "Single-phase and transfer HDDP without comparison solvers" begin
+    @testset "Single-phase and transfer HDDP with archived HDDP reference" begin
         verify(only(ARGS))
     end
 end

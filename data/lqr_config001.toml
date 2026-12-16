@@ -5,11 +5,7 @@ comment = "This sample problem corresponds to used in MATLAB DDP"
 
 # Configration
 max_minor_iter=1000
-tol_feasible=1.0e-3
-
-[forward]
-is_saturated=false
+tol_feasible=1.0e-10
 
 [trust_region]
 "Δ_ini"=1.0e+5
-"scaling_for_λ"=1.0e-10

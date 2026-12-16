@@ -184,7 +184,16 @@ end
             # 同じ停止表でも個別の品質閾値が厳しい例がある。
             @test z.termination_reason == :criteria_met
             @test is_converged(st) == H.first_order(z.optimality, z.quality_tolerances)
-            @test st == (isempty(suffix) ? :first_order_converged : :criteria_met)
+            if isempty(suffix)
+                # The shared curvature cutoff is 1e-13. The force ball is inactive.
+                # 共通の固有値閾値を上回り、推力球の境界にも接していない。
+                g = stage_constraint_func(case.problem.model, z.x_all, z.u_all, NaN, z.p)
+                @test maximum(g) < -z.quality_tolerances.inequality_feasibility
+                @test z.optimality.minimum_reduced_eigenvalue > z.quality_tolerances.minimum_reduced_eigenvalue
+                @test st == :optimal && z.second_order == :passed
+            else
+                @test st == :criteria_met && !is_converged(st)
+            end
             @test last(t, :kkt_residual)[2] <= 1e-9
             files = save_msjl_result(case, st, t, z, joinpath(tmp, "case" * suffix))
             doc = TOML.parsefile(files.supplement)

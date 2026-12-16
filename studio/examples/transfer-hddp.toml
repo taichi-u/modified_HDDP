@@ -14,3 +14,7 @@ is_silent = true
 max_minor_iter = 150
 tol_feasible = 1.0e-8
 tol_optimal = 1.0e-9
+
+# Start with a small control step on this long transfer.
+[solver.trust_region]
+"Δ_ini" = 0.001

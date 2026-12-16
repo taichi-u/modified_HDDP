@@ -9,20 +9,9 @@ function check_policy_destination(enabled, path)
     isdir(dirname(abspath(path))) || throw(ArgumentError("policy directory does not exist"))
 end
 
-# Reuse one snapshot across all accepted iterations. Rejections and failed
-# backward passes must not replace it with partially filled work arrays.
-function record_sweep!(traj, law, δλ, iter, outcome, cap, options)
-    s = traj.policy
-    keep(x, key) = isnothing(s) ? copy(x) : copyto!(getfield(s, key), x)
-    traj.policy = PolicySnapshot(keep(law.α_all, :α_all), keep(law.β_all, :β_all),
-        keep(law.γ_all, :γ_all), keep(traj.x_all, :x_ref), keep(traj.u_all, :u_ref),
-        keep(traj.λ, :λ_ref), keep(δλ, :Δλ), keep(traj.p, :p), iter, :hddp, outcome,
-        :forward, :native, cap, options.forward.is_saturated, 0.)
-end
-
 """Raw affine increment at physical interval k, before step clipping or projection."""
 function policy_delta(s::PolicySnapshot, k::Integer, x; Δλ = s.Δλ)
-    # δu = α + β * δx + γ * δλ — preserve the original summation order / 元の加算順を保持
+    # δu = α + β * δx + γ * δλ — same order as PhaseLaw / 再帰版と同じ加算順
     # δx (nx), δλ (nc) — deviations from the reference / 基準状態と基準乗数からの変化
     # α (nu), β (nu × nx), γ (nu × nc) — feedforward and feedback / 定数項と2種のゲイン
     # δu (nu) — model input or (τ, τd) for :cone / モデル入力または無次元の (τ, τd) の増分
@@ -32,7 +21,7 @@ function policy_delta(s::PolicySnapshot, k::Integer, x; Δλ = s.Δλ)
     β = view(s.β_all, :, :, k)
     γ = view(s.γ_all, :, :, k)
     δλ = Δλ
-    return α + γ * δλ + β * δx
+    return α + β * δx + γ * δλ
 end
 
 """
@@ -52,6 +41,11 @@ function policy_control(model, s::PolicySnapshot, k::Integer, x; Δλ = s.Δλ)
     s.coordinates == :native || throw(ArgumentError("use Comparison.reference_control for a cone policy"))
     model isa LowThrustModel && check_control_size(model, u)
     u .+= δu
+    if s.saturated && model isa LowThrustModel && !uses_throttle(model)
+        # Match the component and force bounds of the forward sweep / 成分上限と推力球を順に適用
+        limit = model.params.max_thrust
+        clamp!(u, -limit, limit)
+    end
     (s.saturated || uses_throttle(model)) && project_control!(model, u)
     return u
 end

@@ -78,7 +78,7 @@ cubic(c) = RecursiveHDDP(HDDPPhase([0.;;]; initial = w -> [0.],
     @test_throws ArgumentError trust_region_settings(joinpath(data, "msjl", "hddp001.toml"))
 end
 
-@testset "Legacy LQR, native adapter and MSJL TOML" begin
+@testset "Unified LQR, native adapter and MSJL TOML" begin
     p = HDDP(LQR(), load_trjdata_from_toml(joinpath(data, "lqr_traj_iniguess001.toml")))
     for rule in H.ACCEPTANCE_RULES
         _, t, _ = solve(p; max_minor_iter = 1, is_silent = true, acceptance_rule = rule)

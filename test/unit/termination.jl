@@ -86,9 +86,9 @@ end
     @test_throws DimensionMismatch solve(scalar(; equalities = eq))
 end
 
-@testset "Legacy and native adapter, policy and result TOML" begin
+@testset "Model adapter, policy and result TOML" begin
     p = HDDP(LQR(), load_trjdata_from_toml(joinpath(data, "lqr_traj_iniguess001.toml")))
-    @test H.legacy_violation(LQR(max_thrust = 0.), [1e-6;;], [1e-12;;]) == 1e-6
+    @test H.box_violation([1e-6], [0.], [0.]) == 1e-6
     st, t, z = solve(p; optimality = (; dual_feasibility = 0.), is_silent = true)
     @test st == z.termination_reason == z.policy.outcome == :criteria_met
     @test z.quality == :infeasible && z.optimality.equality_feasibility == 10.

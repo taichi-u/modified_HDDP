@@ -1,3 +1,28 @@
+"""Run the archived single-phase sweep explicitly for regression comparisons."""
+function solve_legacy(prob::ModelHDDP; record_policy = true, policy_file = nothing,
+                      trust_region = (;), acceptance_rule = nothing, kwargs...)
+    check_policy_destination(record_policy, policy_file)
+    t = trust_region_settings(trust_region)
+    t = merge(t, (; acceptance_rule = selected_rule(t, acceptance_rule)))
+    status, trace, traj = solve_hddp(prob, record_policy; trust_region = t, kwargs...)
+    traj.method = :legacy_hddp
+    if !isnothing(policy_file) && !isnothing(traj.policy)
+        save_policy_to_toml(traj, policy_file)
+    end
+    return status, trace, traj
+end
+
+# Reuse one snapshot across all accepted iterations. Rejections and failed
+# backward passes must not replace it with partially filled work arrays.
+function record_sweep!(traj, law, δλ, iter, outcome, cap, options)
+    s = traj.policy
+    keep(x, key) = isnothing(s) ? copy(x) : copyto!(getfield(s, key), x)
+    traj.policy = PolicySnapshot(keep(law.α_all, :α_all), keep(law.β_all, :β_all),
+        keep(law.γ_all, :γ_all), keep(traj.x_all, :x_ref), keep(traj.u_all, :u_ref),
+        keep(traj.λ, :λ_ref), keep(δλ, :Δλ), keep(traj.p, :p), iter, :hddp, outcome,
+        :forward, :native, cap, options.forward.is_saturated, 0.)
+end
+
 # Compute the increment before overwriting the reference used by the next sweep.
 function accept_states!(reference, candidate, delta)
     delta .= candidate .- reference
@@ -5,7 +30,7 @@ function accept_states!(reference, candidate, delta)
     return nothing
 end
 
-function solve_hddp(prob, record_policy; optimality = nothing, quality = (;), on_iteration = nothing, kwargs...)
+function solve_hddp(prob, record_policy; optimality = nothing, quality = (;), kwargs...)
     criteria = isnothing(optimality) ? nothing : optimality_settings(optimality)
     # N = prob.n_stage — intervals / 制御区間数。状態は N + 1 節点。
     # traj, traj_new — reference and trial in model units / モデル単位の基準軌道と試行軌道
@@ -188,8 +213,6 @@ function solve_hddp(prob, record_policy; optimality = nothing, quality = (;), on
             push!(trace, :dj_act, iter, NaN)
             push!(trace, :trust_region_Δ, iter, Δ_trust_region)
             record_decision!(trace, iter, trust.acceptance_rule, NaN, outcome, Δ_before, Δ_before)
-            isnothing(on_iteration) || on_iteration((; iteration = iter, cost = last(trace, :cost)[2],
-                residual_inf = residual, accepted = false))
             break
         end
         attempts += 1
@@ -262,7 +285,6 @@ function solve_hddp(prob, record_policy; optimality = nothing, quality = (;), on
         push!(trace, :dj_act, iter, ΔJ_actual)
         push!(trace, :trust_region_Δ, iter, Δ_trust_region)
         record_decision!(trace, iter, trust.acceptance_rule, ρ_rate, decision, Δ_before, Δ_next)
-        isnothing(on_iteration) || on_iteration((; iteration = iter, cost, residual_inf = residual, accepted = updated))
         if at_floor
             reason, detail = :trust_region_failed, decision
             break

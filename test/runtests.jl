@@ -4,12 +4,12 @@ using LinearAlgebra
 using TOML
 using ForwardDiff
 
+include(joinpath(@__DIR__, "..", "comparison", "Comparison.jl"))
+using .Comparison
 include("regression/original.jl")
 include("regression/regressions.jl")
 include("integration/msjl.jl")
 include("integration/msjl_recursive.jl")
-include(joinpath(@__DIR__, "..", "comparison", "Comparison.jl"))
-using .Comparison
 include("physics/thrust.jl")
 include("integration/msjl_thrust.jl")
 include("physics/physics.jl")
@@ -27,5 +27,7 @@ include("unit/paper_audit.jl")
 include("unit/termination.jl")
 include("unit/acceptance.jl")
 include("unit/workspace.jl")
+include("integration/unified.jl")
+include("comparison/legacy_hddp.jl")
 include("regression/paper_orbits.jl")
 include("physics/propagation.jl")

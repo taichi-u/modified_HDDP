@@ -203,5 +203,5 @@ function recursive_msjl_case(config, guess, extra, filename)
     arcs = [attach_match(a, incoming(i)) for (i, a) in enumerate(raw)]
     phases = [msjl_hddp_phase(a, arcs[mod1(i + 1, n)], incoming(i),
                               i == n ? nothing : connections[i], cmf) for (i, a) in enumerate(arcs)]
-    return (; problem = RecursiveHDDP(phases), options, arcs, connections, guess, extra, filename)
+    return (; problem = HDDP(phases), options, arcs, connections, guess, extra, filename)
 end

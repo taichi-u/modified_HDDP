@@ -163,7 +163,8 @@ function run(out)
         "f" => z.f, "residual" => z.residual, "max_replay_error_model_units" => maximum(errors),
         "match_physical" => state[1][:, end] - state[2][:, 1],
         "arrival_physical" => state[2][1:6, end] - b.states[1:6, end],
-        "history" => [Dict(string(k) => v for (k, v) in pairs(row)) for row in trace],
+        "history" => [Dict(string(k) => (v isa Symbol ? string(v) : v)
+                           for (k, v) in pairs(row)) for row in trace],
         "phase" => [Dict("states_physical" => vec(state[i]), "native_control" => vec(commands[i]),
             "local_control" => vec(p.u), "w" => p.w, "lambda" => p.λ,
             "direction" => "forward", "intervals" => 20) for (i, p) in enumerate(z.phases)])
