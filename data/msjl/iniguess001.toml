@@ -1,5 +1,5 @@
-title = "Cartesian forward arc"
-datetime = 2026-12-12T09:00:00+09:00
+title = "Two-arc heliocentric rendezvous"
+datetime = "2026-12-12T09:00:00+09:00"
 
 [[phase]]
 state_node = [1.0e8, 0.0, 0.0, 0.0, 36.43, 0.0, 1000.0]

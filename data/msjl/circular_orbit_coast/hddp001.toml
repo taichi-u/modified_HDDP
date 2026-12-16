@@ -1,0 +1,31 @@
+phase_index = 1
+center_id = 399
+target_frame = "J2000"
+gm_km3_s2 = 398600.435
+cmf = 1.0
+cxf = [1.0, 1.0, 1.0, 1.0, 1.0]
+lagrange_multiplier = [0.0, 0.0, 0.0, 0.0, 0.0]
+static_param = []
+
+[dynamics]
+propagation = "sundman"
+
+[fixed_angle]
+step_rad = 0.1
+terminal = "equatorial_orbit"
+radius_km = 398600.435
+speed_km_s = 1.0
+
+[solver]
+max_minor_iter = 150
+tol_feasible = 1.0e-10
+is_silent = true
+
+[trust_region]
+"Δ_ini" = 0.1
+
+# Direction is free on a coast. Test first-order conditions explicitly.
+# 惰行で方向は不定。一次条件での停止を明示する。
+[optimality]
+primal_feasibility = 1.0e-10
+kkt_residual = 1.0e-7

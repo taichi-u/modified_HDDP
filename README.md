@@ -132,6 +132,18 @@ for coasting arcs and the exact initial conditions for the two-phase example.
 
 ## MSJL low-thrust TOML files
 
+Select a [named orbital example](docs/review/2026-12-16-msjl-cases/README.md)
+to create a fresh folder with `config001.toml`, `iniguess001.toml`, `hddp001.toml`
+and a restartable `result/`. The 13 examples include fixed time, fixed angle
+and two signed arcs. For a [fixed-angle arc](data/msjl/README.md) the returned
+MSJL time knots come from integrating the clock along the optimized trajectory.
+
+```sh
+julia --project=. scripts/run-msjl.jl --list
+julia --project=. scripts/run-msjl.jl --example circular_orbit_coast_4 circle --plot
+julia --project=. scripts/run-msjl.jl circle/config001.toml circle/result/iniguess001.toml circle/result/hddp-result.toml circle-restart
+```
+
 For recursive HDDP on two signed arcs, see the [case001 supplement](examples/missions/case001/hddp001.toml)
 and the [source guide and numerical checks](docs/review/2026-12-16-framework/README.md)
 ([Marp PDF](docs/review/2026-12-16-framework/framework.pdf)). The example fixes the thrust

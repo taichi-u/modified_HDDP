@@ -1,0 +1,25 @@
+phase_index = 1
+center_id = 399
+target_frame = "J2000"
+gm_km3_s2 = 398600.4354360959
+cmf = 1.0
+cxf = [1.0, 1.0, 1.0, 1.0, 1.0]
+lagrange_multiplier = [0.0, 0.0, 0.0, 0.0, 0.0]
+static_param = []
+
+[dynamics]
+propagation = "sundman"
+
+[fixed_angle]
+step_rad = 0.06283185307179587
+terminal = "equatorial_orbit"
+radius_km = 42165.0
+speed_km_s = 3.0746297994327265
+
+[solver]
+max_minor_iter = 1
+tol_feasible = 1.0e-10
+is_silent = true
+
+[trust_region]
+"Δ_ini" = 0.01

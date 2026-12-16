@@ -9,7 +9,7 @@ PORTABLE = ROOT / "studio/portable"
 
 
 def inputs():
-    for name in ("LICENSE", "scripts/run-msjl.jl", "scripts/plot-thrust.jl",
+    for name in ("LICENSE", "scripts/run-msjl.jl", "scripts/msjl-examples.jl", "scripts/plot-thrust.jl",
                  "studio/cases.jl", "studio/server.jl", "studio/start.jl", "studio/test.jl"):
         yield name, ROOT / name
     for name in ("config001.toml", "config-native001.toml", "iniguess001.toml",
@@ -17,6 +17,11 @@ def inputs():
         yield "data/msjl/" + name, ROOT / "data/msjl" / name
     for name in ("transfer-hddp.toml", "transfer-guess.toml"):
         yield "studio/examples/" + name, ROOT / "studio/examples" / name
+    for folder in ("data/msjl/circular_orbit_coast", "data/msjl/inclined_ellipse_coast",
+                   "data/msjl/equatorial_orbit_step", "data/msjl/far_node_step",
+                   "examples/missions/case001"):
+        for path in sorted((ROOT / folder).glob("*.toml")):
+            yield path.relative_to(ROOT).as_posix(), path
     for name in ("index.html", "app.js", "plots.js", "style.css", "mark.svg"):
         yield "studio/web/" + name, ROOT / "studio/web" / name
     for name in ("launch.jl", "Project.toml", "Manifest-v1.12.toml", "README.md",

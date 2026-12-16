@@ -87,7 +87,8 @@ function submit(request, run)
     1 <= length(name) <= 80 || throw(ArgumentError("ケース名は 1〜80 文字で入力してください"))
     mktempdir(WORK) do temp
         c = prepare(temp, request)
-        id = bytes2hex(rand(UInt8,12))
+        # Keep snapshot IDs independent of numerical random seeds. / 数値計算の乱数シードと保存IDを分離する。
+        id = bytes2hex(rand(RandomDevice(), UInt8, 12))
         info = Dict{String,Any}("id"=>id, "name"=>name, "created"=>string(now()),
             "state"=>run ? "running" : "saved", "max"=>settings(c).max_minor_iter,
             "propagation"=>settings(c).propagation, "controls"=>c.problem.nᵤ)

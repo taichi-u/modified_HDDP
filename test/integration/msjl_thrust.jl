@@ -1,4 +1,4 @@
-@testset "MSJL native controls, restart and physical output" begin
+@testset "太陽中心・2区間ランデブー（4 変数） / MSJL restart and physical thrust" begin
     H = HybridDifferentialDynamicProgramming
     root = joinpath(@__DIR__, "../..", "data", "msjl")
     cfg, ini, sup = [joinpath(root,name) for name in
@@ -12,7 +12,7 @@
     @test p.u_all_guess ≈ throttle_controls([.1 .2; -.03 .04; .01 -.02],.5)
     @test load_msjl_case(cfg,ini,joinpath(root,"hddp001.toml")).problem.nᵤ == 4
     @test load_msjl_case(joinpath(root,"config001.toml"),ini,sup).problem.nᵤ == 4
-    @testset "One hour of unpowered flight" begin
+    @testset "1時間の惰行での質量変化 / Smoothed Cartesian vs zero throttle" begin
         for (configuration,settings,native) in
                 ((cfg,sup,true),(joinpath(root,"config001.toml"),joinpath(root,"hddp001.toml"),false))
             given = load_msjl_case(configuration,ini,settings)

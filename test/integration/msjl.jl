@@ -1,4 +1,4 @@
-@testset "MSJL forward arc and HDDP supplement" begin
+@testset "太陽中心・2区間ランデブー（3 変数） / MSJL forward arc and HDDP supplement" begin
     H = HybridDifferentialDynamicProgramming
     root = joinpath(@__DIR__, "../..", "data", "msjl")
     cfg, ini, sup = [joinpath(root, name * "001.toml") for name in ("config", "iniguess", "hddp")]

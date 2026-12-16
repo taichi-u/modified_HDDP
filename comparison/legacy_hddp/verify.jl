@@ -6,43 +6,24 @@ using .Comparison
 const H = HybridDifferentialDynamicProgramming
 const data = normpath(joinpath(@__DIR__, "..", "..", "data"))
 
-function angular(ctor, native)
-    form = native ? :magnitude_relaxed_direction : :cartesian
-    m = ctor(; control_formulation = form)
-    x = [.4, .05, -.03, .1, 3.1, .3, 1.2]
-    u = native ? [.15, 0., 1., 0.] : [0., .15m.params.max_thrust, 0.]
-    return HDDP(m, Dict("phase" => [Dict("state_node" => x, "control_fwd" => [[v] for v in u],
-        "lagrange_multiplier" => zeros(m.num_phase_constraints), "static_param" => Float64[])]))
-end
+isdefined(@__MODULE__, :MSJLExamples) || include(joinpath(@__DIR__, "../../scripts/msjl-examples.jl"))
+using .MSJLExamples
 
-# Near a coast, τ=0 leaves the direction unobservable. Start at 1% thrust.
-# 自由飛行に近い3区間。円軌道、または傾斜楕円の遠点半径を目標にする。
-function coast_case(spin, native)
-    form = native ? :magnitude_relaxed_direction : :cartesian
-    params = (; μ = 1., Δν = .1, control_formulation = form)
-    m = spin ? DestinySpiral(; params..., xf_target = 5/3, r_min = .05) :
-        TwoBodySundman(; params..., xf_target = [1., 1.])
-    x = [1., 0., 0., 0., 1., spin ? .5 : 0., 1.2]
-    u = native ? [.01, 0., 1., 0.] : [0., .01m.params.max_thrust, 0.]
-    return HDDP(m, Dict("phase" => [Dict("state_node" => x, "control_fwd" => [fill(v, 3) for v in u],
-        "lagrange_multiplier" => zeros(m.num_phase_constraints), "static_param" => Float64[])]))
-end
-
+# Preserve the CSV keys for old analyses. Every orbit starts with the same
+# three files as the CLI, with numerical settings overridden for comparison.
+# 既存CSVの識別子は維持。軌道の入力はCLIと共通で、比較用の数値設定だけ上書き。
 function cases()
     ini(name) = load_trjdata_from_toml(joinpath(data, name * "_traj_iniguess001.toml"))
     lqr = ini("lqr")
-    ms(file) = joinpath(data, "msjl", file * "001.toml")
-    pair(s) = load_msjl_case(ms("config" * s), ms("iniguess"), ms("hddp" * s)).problem
+    orbits = map(filter(e -> !isnothing(e.legacy), example_catalog)) do e
+        c = load_msjl_case(e.paths...)
+        radius = get(get(c.options, :trust_region, (;)), :Δ_ini, .1)
+        (e.legacy, c.problem, radius, c.options.max_minor_iter, c.options.tol_feasible)
+    end
     return [("lqr", HDDP(LQR(), lqr), 1e5, 1000, 1e-10),
             ("bounded", HDDP(LQR(cxf = [.1, .1], max_thrust = .8), lqr), 1e5, 1000, 1e-10),
             ("integrator", HDDP(DoubleIntegrator(), ini("doubleinteg")), .1, 1000, 1e-10),
-            ("msjl3", pair(""), .1, 150, 1e-7), ("msjl4", pair("-native"), .2, 150, 1e-12),
-            [("$(name)$(native ? 4 : 3)", angular(ctor, native), .01, 1, 1e-10)
-                for (name, ctor) in (("sundman", TwoBodySundman),
-                                     ("spiral", (; kw...) -> DestinySpiral(; r_min = .05, kw...)))
-                for native in (false, true)]...,
-            [("coast_$(spin ? "spiral" : "sundman")$(native ? 4 : 3)", coast_case(spin, native), .1, 150, 1e-10)
-                for spin in (false, true) for native in (false, true)]...]
+            orbits...]
 end
 
 function measure(run)
@@ -149,7 +130,7 @@ function verify(directory)
         function record(label, runs)
             measured = map(enumerate(runs)) do (i, run)
                 m = metrics(p, run)
-                push!(attempts, (; case = name, settings = label, sample = i, m...))
+                push!(attempts, (; case = name, example = example_id(name), settings = label, sample = i, m...))
                 m
             end
             # Point and gains from sample 1, resource measurements as medians.
@@ -157,11 +138,11 @@ function verify(directory)
             m = merge(first(measured), (; (k => median(getproperty(r, k) for r in measured)
                 for k in (:time_ms, :allocated_bytes, :history_solution_bytes))...))
             run = first(runs)
-            push!(rows, (; case = name, settings = label, Δ_ini, max_minor_iter, tol_feasible, m...))
+            push!(rows, (; case = name, example = example_id(name), settings = label, Δ_ini, max_minor_iter, tol_feasible, m...))
             x = run.z.x_all[:, end]
             push!(endpoints, (; case = name, settings = label, m.method,
                 (Symbol("x", i) => (i <= length(x) ? x[i] : NaN) for i in 1:7)...))
-            println(name, " ", label, " ", m.method, " ", m.status, " ", m.iterations,
+            println(example_id(name), " ", label, " ", m.method, " ", m.status, " ", m.iterations,
                     " J=", m.objective, " eq=", m.equality_inf, " KKT=", m.kkt)
             flush(stdout)
             return m

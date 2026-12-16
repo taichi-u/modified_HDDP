@@ -63,13 +63,14 @@ function trajectory(d) {
   function project(s) {
     return rotate(...[0,1,2].map(i=>(s[i]-(relative?start[i]:0))/unit))
   }
-  const projected=states.map(project), ends=[...projected,project(target)]
+  const projected=states.map(project), hasTarget=target.length===6
+  const ends=hasTarget?[...projected,project(target)]:projected
   const [x1,x2]=range(ends.map(s=>s[0])), [y1,y2]=range(ends.map(s=>s[1]))
   const scale=zoom*Math.min((w-48)/Math.max(x2-x1,.000001),(h-50)/Math.max(y2-y1,.000001))
   const ox=L+w/2-(x1+x2)*scale/2+pan[0], oy=T+h/2+(y1+y2)*scale/2+pan[1]
   const screen=([x,y])=>[ox+x*scale,oy-y*scale]
   points=projected.map(screen)
-  const [tx,ty]=screen(project(target))
+  const [tx,ty]=hasTarget?screen(project(target)):[]
   const step=spacing(Math.max(49,h/8,w/14)/scale)
   let g='<defs><clipPath id="bounds"><rect x="'+L+'" y="'+T+'" width="'+w+'" height="'+h+'"/></clipPath>'+
     '<radialGradient id="halo"><stop stop-color="#ffb332" stop-opacity=".4"/><stop offset="1" stop-color="#ffb332" stop-opacity="0"/></radialGradient></defs>'
@@ -86,7 +87,8 @@ function trajectory(d) {
   g+=text(L+w/2,H-6,prefix+(xy?'X':'X′')+' ['+units+']')
   g+='<g transform="translate(14 '+(T+h/2)+') rotate(-90)">'+text(0,0,prefix+(xy?'Y':'Y′')+' ['+units+']')+'</g>'
   const key=d.diagnostics?'計算軌道':'初期軌道'
-  const legends=[[key,orange],['推力方向',teal,'arrow'],['目標',blue,'circle']]
+  const legends=[[key,orange],['推力方向',teal,'arrow']]
+  if(hasTarget) legends.push(['目標',blue,'circle'])
   g+='<g clip-path="url(#bounds)">'
   if (!relative) {
     const radius=Math.hypot(...start.slice(0,3))/unit
@@ -118,7 +120,7 @@ function trajectory(d) {
       g+=line(x,y,ex,ey,teal,1.4)+path([[ex-head*u+head*.75*v,ey-head*v-head*.75*u],[ex,ey],[ex-head*u-head*.75*v,ey-head*v+head*.75*u]],teal,1.65)
     })
   }
-  if(!hidden.has('目標')) g+=circle(tx,ty,6,blue,'#15171a',1.7)+circle(tx,ty,1.9,'none',blue)
+  if(hasTarget&&!hidden.has('目標')) g+=circle(tx,ty,6,blue,'#15171a',1.7)+circle(tx,ty,1.9,'none',blue)
   const place=(x,y,label,color,dy)=>{
     const margin=42+label.length*12
     const dir=x<L+margin?1:x>R-margin?-1:x<L+w/2?-1:1
@@ -128,7 +130,8 @@ function trajectory(d) {
   const [sx,sy]=points[0],[ex,ey]=points.at(-1)
   g+=circle(sx,sy,5,ink,'#1a1d21',2)+place(sx,sy,'出発',ink,sy>T+60?-29:30)
   g+=circle(ex,ey,4,orange,orange)
-  if(!hidden.has('目標')){
+  if(!hasTarget) g+=place(ex,ey,'終端',orange,29)
+  else if(!hidden.has('目標')){
     const near=Math.hypot(tx-ex,ty-ey)<9
     g+=place(tx,ty,near?'終端・目標':'目標',blue,ty<=ey?-30:30)
     if(!near) g+=place(ex,ey,'終端',orange,ty<=ey?29:-29)
@@ -147,7 +150,8 @@ function trajectory(d) {
 
 function series(el,d,kind) {
   const W=el.clientWidth,H=el.clientHeight
-  const [factor,unit]=clock(d.fields.tof_fwd)
+  const duration=d.elapsed_s?.at(-1)??d.fields.tof_fwd
+  const [factor,unit]=clock(duration)
   const convergence=kind==='convergence', mass=kind==='mass'
   const lines = convergence ? [['制約残差',orange,d.history.phase_constraint?.value || []]] :
     mass ? [['質量',blue,d.states.map(s=>s[6])]] :
@@ -158,7 +162,7 @@ function series(el,d,kind) {
     el.innerHTML='<span class="empty">'+(d.waiting?'最初の反復を待っています…':'反復履歴がありません')+'</span>'
     return
   }
-  const xmax=convergence?Math.max(count,2):d.fields.tof_fwd/factor
+  const xmax=convergence?Math.max(count,2):duration/factor
   const log=y=>Math.log10(Math.max(1e-16, y))
   if(convergence) ys=ys.map(log)
   if(!mass&&!convergence) ys.push(0)
@@ -171,7 +175,7 @@ function series(el,d,kind) {
   lo=Math.floor(lo/step)*step
   hi=Math.ceil(hi/step)*step
   const X=t=>L+t/xmax*w,Y=y=>B-(y-lo)/(hi-lo)*h
-  const x=i=>X(convergence?i+1:xmax*i/(mass?count-1:count))
+  const x=i=>X(convergence?i+1:d.elapsed_s?d.elapsed_s[i]/factor:xmax*i/(mass?count-1:count))
   const y=v=>Y(convergence?log(v):v)
   let g=''
   for(const a of ticks(lo,hi,step)){
@@ -205,7 +209,7 @@ function highlight(index) {
   if(b) b.innerHTML=''
   if(index<0 || !points[index]) return
   const [x,y]=points[index], {x:at,lines,mass,count,factor,unit,T,B}=timePlot
-  const t=fmt(data.fields.tof_fwd/factor*index/(points.length-1))
+  const t=fmt((data.elapsed_s?.[index]??data.fields.tof_fwd*index/(points.length-1))/factor)
   const label='T + '+t+' '+unit+'   '+fmt(data.states[index][6])+' kg'
   const w=label.length*7+13, tx=clamp(x+10,0,orbit.clientWidth-w),ty=clamp(y-30,40,orbit.clientHeight-27)
   a.innerHTML=circle(x,y,5,ink,orange,1.5)+'<rect x="'+tx+'" y="'+ty+'" width="'+w+'" height="23" rx="3" fill="#31363d"/>'+text(tx+7,ty+16,label,'start','tag')
@@ -274,7 +278,12 @@ chart.addEventListener('pointermove',e=>{
   if(!timePlot || !points.length) return
   const {L,w,mass}=timePlot
   const t=clamp((e.clientX-chart.getBoundingClientRect().left-L)/w,0,1)
-  highlight(Math[mass?'round':'floor'](t*(points.length-1)))
+  const knots=data.elapsed_s
+  if(!knots) return highlight(Math[mass?'round':'floor'](t*(points.length-1)))
+  const at=t*knots.at(-1)
+  let i=knots.findLastIndex(v=>v<=at)
+  if(mass && i+1<knots.length && at-knots[i]>knots[i+1]-at) i++
+  highlight(i)
 })
 for(const el of [orbit,chart]) el.addEventListener('pointerleave',()=>highlight(-1))
 const ro=new ResizeObserver(draw)

@@ -1,0 +1,11 @@
+title = "Inclined elliptic orbit coast (Cartesian thrust)"
+
+[[phase]]
+state_node = [398600.435, 0.0, 0.0, 0.0, 1.0, 0.5, 120.0]
+et_node = 0.0
+tof_back = 0.0
+tof_fwd = 107596.0504174754
+tau_back = []
+tau_fwd = [0.0, 0.3315666355825697, 0.6644536011197174, 1.0]
+control_back = []
+control_fwd = [0.0, 0.0, 0.0, 0.00010035111978741319, 0.00010035111978741319, 0.00010035111978741319, 0.0, 0.0, 0.0]

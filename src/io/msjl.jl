@@ -117,14 +117,15 @@ function msjl_options(d)
     return dict2namedtuple(d)
 end
 
-function msjl_grid(phase, key)
+function msjl_grid(phase, key; uniform = true)
     get(phase, key, nothing) isa AbstractVector ||
         throw(ArgumentError("expected an array for $key"))
     n = length(phase[key]) - 1
     n >= 1 || throw(ArgumentError("a control grid is required"))
     tau = msjl_vector(phase[key], n + 1, key)
-    first(tau) == 0 && last(tau) == 1 &&
-        all(t -> isapprox(t, 1 / n; rtol = 1e-9), diff(tau)) ||
+    first(tau) == 0 && last(tau) == 1 && all(>(0), diff(tau)) ||
+        throw(ArgumentError("$key must increase strictly from 0 to 1"))
+    !uniform || all(t -> isapprox(t, 1 / n; rtol = 1e-9), diff(tau)) ||
         throw(ArgumentError("$key must be uniform from 0 to 1"))
     return n
 end
@@ -176,20 +177,27 @@ function msjl_model(config, cfg, extra, tof, n, target)
     haskey(extra, "dynamics") && push!(modes, dynamics_settings(extra["dynamics"]).propagation)
     length(unique(modes)) <= 1 || throw(ArgumentError("conflicting propagation settings"))
     propagation = isempty(modes) ? :continuous_thrust : first(modes)
-    model = TwoBodyProblem(; lsf, tsf, msf, propagation, Δt = tof / n / tsf,
+    common = (; lsf, tsf, msf,
         μ = msjl_positive(extra["gm_km3_s2"], "gm_km3_s2") * tsf^2 / lsf^3,
         g0 = msjl_positive(aux.g0, "g0"), isp = msjl_positive(aux.engine.Isp, "Isp") / tsf,
         control_formulation, dm_eps = get(aux, :dm_eps, 1e-7),
-        max_thrust = tmax / force, xf_target = target ./ scale[1:6],
-        cxf = msjl_vector(get(extra, "cxf", [10, 10, 10, 100, 100, 100]), 6, "cxf"),
-        cmf = only(msjl_vector([get(extra, "cmf", 0.05)], 1, "cmf")))
+        max_thrust = tmax / force)
+    model = if haskey(extra, "fixed_angle")
+        propagation == :sundman || throw(ArgumentError("fixed_angle requires sundman propagation"))
+        msjl_angular_model(common, extra)
+    else
+        TwoBodyProblem(; common..., propagation, Δt = tof / n / tsf,
+            xf_target = target ./ scale[1:6],
+            cxf = msjl_vector(get(extra, "cxf", [10, 10, 10, 100, 100, 100]), 6, "cxf"),
+            cmf = only(msjl_vector([get(extra, "cmf", 0.05)], 1, "cmf")))
+    end
     return (; model, scale, force, tmax, formulation, flow)
 end
 
 """
     load_msjl_case(config_file, guess_file, supplement_file)
 
-Build one fixed-time forward TwoBodyProblem with phase_index, or use
+Build a forward arc with phase_index (fixed time or fixed_angle), or use
 solver.algorithm = "recursive_hddp" and ordered phase/link tables to build
 a RecursiveHDDP with signed arcs. See data/msjl/README.md for units and scope.
 """
@@ -209,16 +217,18 @@ function load_msjl_case(config_file, guess_file, supplement_file)
     x[7] > 0 && norm(x[1:3]) > 0 || throw(ArgumentError("invalid mass or position"))
     et = only(msjl_vector([phase["et_node"]], 1, "et_node"))
     tof = msjl_positive(phase["tof_fwd"], "tof_fwd")
-    n = msjl_grid(phase, "tau_fwd")
-    target = msjl_vector(extra["target_rv"], 6, "target_rv")
+    angular = haskey(extra, "fixed_angle")
+    n = msjl_grid(phase, "tau_fwd"; uniform = !angular)
+    target = angular ? nothing : msjl_vector(extra["target_rv"], 6, "target_rv")
     (; model, scale, force, tmax, formulation, flow) = msjl_model(config, cfg, extra, tof, n, target)
     native = uses_throttle(model)
     thrust, layout = msjl_thrust(phase, n, tmax; native)
     tau_back, control_back, native_back = msjl_backward(phase, tmax, native)
     p = get(extra, "static_param", Float64[])
+    nc = model.num_phase_constraints
     data = Dict("phase" => [Dict("state_node" => x ./ scale,
         "control_fwd" => collect(eachrow(native ? thrust : thrust ./ force)),
-        "lagrange_multiplier" => msjl_vector(get(extra, "lagrange_multiplier", zeros(6)), 6, "lagrange_multiplier"),
+        "lagrange_multiplier" => msjl_vector(get(extra, "lagrange_multiplier", zeros(nc)), nc, "lagrange_multiplier"),
         "static_param" => msjl_vector(p, length(p), "static_param"))])
     options = msjl_options(get(extra, "solver", Dict()))
     options = msjl_tolerances(extra, options)
@@ -304,7 +314,7 @@ function msjl_diagnostics(c, status, trace, traj, history = thrust_history(c.pro
     model = c.problem.model
     # A restart may contain all previous histories. Only replace top-level keys.
     out = copy(c.extra)
-    out["lagrange_multiplier"] = msjl_vector(traj.λ, 6, "lagrange_multiplier")
+    out["lagrange_multiplier"] = msjl_vector(traj.λ, model.num_phase_constraints, "lagrange_multiplier")
     out["static_param"] = msjl_vector(traj.p, c.problem.nₚ, "static_param")
     r = phase_constraint_func(model, traj.x_all[:, end], traj.p)
     native = uses_throttle(model)
@@ -317,7 +327,8 @@ function msjl_diagnostics(c, status, trace, traj, history = thrust_history(c.pro
     mass = (traj.x_all[7, 1] - traj.x_all[7, end]) * model.params.msf
     predicted = sum(history.predicted_mass_used_kg)
     coast = native ? iszero.(traj.u_all[1, :]) : iszero.(magnitudes)
-    factor = (c.tof / length(h)) / (1000 * model.params.g0 * model.params.isp * model.params.tsf)
+    dt = model isa AngularModel ? diff(history.elapsed_s) : c.tof / length(h)
+    factor = dt ./ (1000 * model.params.g0 * model.params.isp * model.params.tsf)
     # Compare both flow choices at the same interval entry mass / 同じ区間入口質量で消費差を計算
     gap = factor .* max.(0., h .- magnitudes)
     if native && mode == :impulse_kepler
@@ -338,8 +349,9 @@ function msjl_diagnostics(c, status, trace, traj, history = thrust_history(c.pro
         out["thrust"]["throttle"] = traj.u_all[1, :]
         out["thrust"]["direction_norm"] = norm.(eachcol(traj.u_all[2:4, :]))
     end
-    # TwoBodyProblem has zero running cost. Compute from the actual returned
-    # trajectory, including runs that terminate before recording a trace.
+    # Include any running barrier at the returned nodes, even without a trace.
+    # 返却点の目的関数。交点半径を制約する例の区間バリアも含む。
+    running = sum(stage_cost_func(model, traj.x_all, traj.u_all, NaN, traj.p))
     out["diagnostics"] = Dict{String, Any}(
         "status" => string(status),
         "termination_reason" => string(traj.termination_reason),
@@ -349,7 +361,7 @@ function msjl_diagnostics(c, status, trace, traj, history = thrust_history(c.pro
         "scope" => "selected_forward_arc",
         "propagation" => string(mode),
         "mass_update" => mode == :impulse_kepler ? "exponential_entry_mass" : "integrated_flow",
-        "time_grid" => "fixed_seconds",
+        "time_grid" => model isa AngularModel ? "fixed_angle" : "fixed_seconds",
         "msjl_control_formulation" => c.formulation,
         "msjl_massflow_model" => c.flow,
         "hddp_dm_eps" => model.params.dm_eps,
@@ -362,11 +374,17 @@ function msjl_diagnostics(c, status, trace, traj, history = thrust_history(c.pro
         "mass_balance_error_kg" => mass - predicted,
         "coast_mass_loss_kg" => sum(used[coast]),
         "relaxation_gap_kg" => native ? sum(gap) : 0.0,
-        "cost" => phase_cost_func(model, traj.x_all[:, end], traj.p),
+        "cost" => running + phase_cost_func(model, traj.x_all[:, end], traj.p),
         "residual_inf_scaled" => norm(r, Inf),
-        "residual_rv" => r .* c.scale[1:6],
+        "residual_scaled" => r,
+        "duration_s" => last(history.elapsed_s),
         "max_thrust_N" => maximum(magnitudes),
         "accepted_updates" => haskey(trace, :update) ? count(values(trace, :update)) : 0)
+    if model isa AngularModel
+        out["diagnostics"]["residual_names"] = angular_residual_names(model)
+    else
+        out["diagnostics"]["residual_rv"] = r .* c.scale[1:6]
+    end
     # Only returned_point describes this trajectory. The last test may precede an update.
     # 返却点の検査値と、更新前に調べた最後の履歴を分けて保存する。
     for (key, table) in (("quality_tolerances", traj.quality_tolerances),
@@ -385,7 +403,7 @@ function msjl_diagnostics(c, status, trace, traj, history = thrust_history(c.pro
         out["diagnostics"]["last_test"] = Dict(string(k) => last(trace, k)[2] for k in OPTIMALITY_KEYS)
     end
     out["trajectory"] = Dict(
-        "et_s" => c.et .+ c.tof .* c.guess["phase"][c.i]["tau_fwd"],
+        "et_s" => c.et .+ history.elapsed_s,
         "state_units" => ["km", "km", "km", "km/s", "km/s", "km/s", "kg"],
         "state_by_node" => [x .* c.scale for x in eachcol(traj.x_all)])
     out["history"] = Dict(string(k) => Dict("iteration" => it, "value" => v)
@@ -417,6 +435,9 @@ function write_msjl_result(diagnostics, c, status, trace, traj, directory)
         "convergence.csv", "figures") && throw(ArgumentError("reserved guess filename"))
     guess = msjl_updated_guess(c, traj)
     history = thrust_history(c.problem.model, traj)
+    if c.problem.model isa AngularModel
+        set_msjl_clock!(guess["phase"][c.i], history.elapsed_s)
+    end
     supplement = diagnostics(c, status, trace, traj, history)
     files = (; guess = joinpath(directory, c.filename), supplement = joinpath(directory, "hddp-result.toml"))
     if !isnothing(traj.policy)

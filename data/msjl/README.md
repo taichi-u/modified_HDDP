@@ -10,6 +10,18 @@
 | [`result/iniguess001.toml`](../../docs/review/2026-12-12-phases/results/result/iniguess001.toml) | MSJLに戻せる更新済みの初期推定。入力と同じファイル名で別のフォルダーに保存します。 |
 | [`result/hddp-result.toml`](../../docs/review/2026-12-12-phases/results/result/hddp-result.toml) | HDDP用の再開設定、対象区間の全節点状態、残差、反復履歴、静的パラメーター、最終乗数。 |
 
+## 数値例を名前で選ぶ
+
+[13例の一覧と検証結果](../../docs/review/2026-12-16-msjl-cases/README.md) から選べます。新しいフォルダーに共通設定、初期推定、HDDP補足を標準名でコピーし、計算結果をその下の `result/` に保存します。次の例は傾斜楕円軌道の惰行です。
+
+```sh
+julia --project=. scripts/run-msjl.jl --list
+julia --project=. scripts/run-msjl.jl --example inclined_ellipse_coast_4 ellipse --plot
+julia --project=. scripts/run-msjl.jl ellipse/config001.toml ellipse/result/iniguess001.toml ellipse/result/hddp-result.toml ellipse-restart
+```
+
+末尾の `_3` は直交推力3成分、`_4` は推力率と方向3成分です。`_step_` は1反復だけの検査です。未収束時も軌道が得られれば保存し、単独実行の終了コードは2です。
+
 ## 順逆2相の設定
 
 [入力3ファイル](../../examples/missions/case001) から、順方向の出発側と逆方向の到着側を一緒に解きます。新しいディレクトリに出力してください。
@@ -56,7 +68,28 @@ propagation = "continuous_thrust"
 | `impulse_kepler` | 入口質量で速度増分を求め、区間先頭で加速して楕円 Kepler 伝播 | 入口質量を使った指数則 |
 | `sundman` | 軌道角で連続推力を積分し、時計が指定時刻に達する角度幅を解く | 実時間での流量は連続推力と同じ |
 
-方式は全区間共通です。共通設定や対象フェーズの `dynamics.propagation` と指定が異なる場合はエラーになります。固定角度幅の既存モデルは `TwoBodySundman` を使います。
+方式は全区間共通です。共通設定や対象フェーズの `dynamics.propagation` と指定が異なる場合はエラーになります。上表の `sundman` は固定時間の場合です。
+
+### 角度刻みを固定する単一前進区間
+
+HDDP補足の `[dynamics]` に `propagation = "sundman"` を指定し、下記の表を追加します。`target_rv` との併記はできません。値は[円軌道の惰行](circular_orbit_coast/hddp001.toml)の例です。
+
+```toml
+[fixed_angle]
+step_rad = 0.1
+terminal = "equatorial_orbit"
+radius_km = 398600.435
+speed_km_s = 1.0
+```
+
+| 終端条件 | 必須項目と意味 | 残差の数 |
+| --- | --- | --- |
+| `equatorial_orbit`（`TwoBodySundman`） | 半径と速さ。赤道面上で動径速度をゼロにする | 5 |
+| [`far_node`](inclined_ellipse_coast/hddp001.toml)（`DestinySpiral`） | 遠い側の交点半径 `node_radius_km`。区間費用の半径下限と幅に `minimum_radius_km`、`barrier_width_km` を使う | 1 |
+
+`step_rad` は各区間の正の角度幅 [rad] です。終端条件に合わせて `cxf` と `lagrange_multiplier` の長さを決めます。省略時は各重みが1、各乗数が0、`cmf` が1です。残差の順は `diagnostics.residual_names`、値は `residual_scaled` で確認できます。
+
+入力の `tof_fwd` [s] と `tau_fwd` は初期推定の物理時間と分割点です。HDDPは区間数と角度幅を固定し、状態とともに時刻を積分します。更新推定に積分後の飛行時間と時刻比を書き戻します。楕円軌道では時間間隔が変わるので、等分し直すと噴射時刻がずれます。MSJLに戻すときは返却時の時間格子を使い、接続先との時刻整合を改めて確認してください。
 
 `hddp-result.toml` の `[dynamics]` を再開時にも読みます。`diagnostics.mass_update` と `thrust.interpretation` で消費則と推力の意味を確認できます。`impulse_kepler` の CSV と更新推定に入る N 値は、区間の力積を時間で割った等価推力です。連続推力に変更するときは更新推定を読み、補足側の方式を変更して状態を再計算してください。以前のゲインは別の写像に適用できません。
 
@@ -142,7 +175,7 @@ dm_eps = 0.0
 - [`result/thrust.csv`](../../docs/review/2026-12-12-phases/results/result/thrust.csv) に各区間の両端時刻、実推力、大きさ、質量流量に対応する力、質量差と予測消費量を保存します。`--plot` で [大きさ](../../docs/review/2026-12-12-phases/results/result/figures/thrust-magnitude.pdf) と [3成分](../../docs/review/2026-12-12-phases/results/result/figures/thrust-components.pdf) などを生成します。
 - 4変数も同じ分担です。[更新推定](../../docs/review/2026-12-15-theory/native/iniguess001.toml)には実推力と4変数指令の両方が入ります。[診断](../../docs/review/2026-12-15-theory/native/hddp-result.toml)から[制御則](../../docs/review/2026-12-15-theory/native/hddp-policy.toml)を参照できます。HDDPでは最後の収束判定時または採択時の更新前に計算した係数です。[評価方法](../../README.md#reusing-a-feedback-policy)を参照してください。
 
-MSJLの `solver` ファイルはMSJL実行時に従来どおり使用します。HDDPで使う反復条件は補足の `[solver]` に指定します。MSJLの目的関数、変数境界、パッチ制約をHDDPの問題へ自動変換する機能はありません。単一前進区間では初期状態・飛行時間を固定し、終端の位置と速度を一致させ、推力上限を課します。
+MSJLの `solver` ファイルはMSJL実行時に従来どおり使用します。HDDPで使う反復条件は補足の `[solver]` に指定します。MSJLの目的関数、変数境界、パッチ制約をHDDPの問題へ自動変換する機能はありません。以下は固定時間の単一前進区間です。初期状態・飛行時間を固定し、終端の位置と速度を一致させ、推力上限を課します。
 
 ### 補足入力の単位と規約
 
@@ -155,7 +188,7 @@ MSJLの `solver` ファイルはMSJL実行時に従来どおり使用します�
 
 ### 単一前進区間の適用範囲
 
-- 対象は7状態、等時間刻み、正の飛行時間、直交3軸の推力 [N] です。`2bp` / `two_body` の直交推力、または中心天体だけを含む `nbp` が対象です。慣性座標系は `J2000` と `ECLIPJ2000` に対応し、`vinf_rsw`、多天体摂動、非等間隔の格子はエラーにします。
+- 対象は7状態、正の飛行時間、直交3軸の推力 [N] です。`2bp` / `two_body` の直交推力、または中心天体だけを含む `nbp` が対象です。慣性座標系は `J2000` と `ECLIPJ2000` に対応し、`vinf_rsw`、多天体摂動はエラーにします。固定時間では等時間刻みが必要です。`[fixed_angle]` の場合は不等間隔の時刻比を受け取れます。
 - 入力には成分順の一次元配列、成分ごとの3行、`physical_control_layout="column_major"` の時系列順を使用できます。4変数の保存解を3変数に変換する際は、正のスロットルで方向の長さが1未満なら拒否します。
 - 選択したフェーズの出力では前進・後退の物理推力を一次元配列にし、`tau_fwd` と空でない `tau_back` は浮動小数点数で保存します。MSJL参照版 `f978752` では、JuliaのTOMLで読み込んだ入れ子の配列を1区間と誤認し、整数の格子を空配列と扱うためです。既定の成分順なら `[X₁,X₂,Y₁,Y₂,Z₁,Z₂]`、`column_major` なら `[X₁,Y₁,Z₁,X₂,Y₂,Z₂]` です。後退の格子は0から1までの狭義単調増加と区間数を検査し、不等間隔も保持します。詳細は[参照版との比較](../../docs/review/2026-12-12-thrust/check-msjl-reader.jl)にあります。
 - 3変数形式のHDDPは質量流量に無次元の `sqrt(dot(u,u) + dm_eps)` を使います。微分のため正の `dm_eps` が必要です。MSJLのネイティブなスロットルによる質量流量とは、特に推力ゼロ付近で差が生じます。MSJL側での再伝播と全体の制約確認が必要です。

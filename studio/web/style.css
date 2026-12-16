@@ -86,6 +86,8 @@ summary small { margin-left: auto; font-size: 11px; color: var(--muted) }
 #vectors { padding: 12px 16px; display: grid; gap: 5px; grid-template-columns: 45px 1fr 1fr; align-items: center; color: var(--muted); font-size: 11px }
 #vectors p { grid-column: 1/-1; margin-top: 5px }
 #vectors input { font-size: 12px }
+#vectors.angle { grid-template-columns: 45px 1fr }
+#vectors.angle > :nth-child(3n) { display: none }
 .actions { padding: 14px 15px; gap: 9px; border-top: 1px solid var(--line) }
 .outline, .primary { padding: 8px 15px; border: 1px solid #444951; border-radius: 4px; min-height: 36px }
 .primary { background: var(--accent); color: #24160c; font-weight: 650; border-color: var(--accent) }

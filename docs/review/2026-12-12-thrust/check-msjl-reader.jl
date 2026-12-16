@@ -1,4 +1,4 @@
-# Optional, run explicitly with a local checkout of MSJL f978752.
+# Optional: pass MSJL f978752, then optionally the check-msjl-examples output directory.
 # Only the public example files in this repository are used as inputs.
 module MSJLReaderCheck
 using HybridDifferentialDynamicProgramming, Test, LinearAlgebra, TOML
@@ -18,7 +18,7 @@ function reference_source(name, digest)
     return path, source
 end
 
-length(ARGS) == 1 || error("Pass the root of an MSJL checkout at f978752")
+length(ARGS) in (1, 2) || error("Pass the root of an MSJL checkout at f978752 and optional results")
 let
     controls, impl = reference_source("control_formulation.jl",
         "fd32211fbc6285ef65d530061e11d77082a4d7d427c3ce7bef2f123a12906908")
@@ -113,10 +113,10 @@ function roundtrip(case)
         end
         if case in (:native,:legacy)
             st,t,z = solve(c.problem;c.options...)
-            @test st == :solved
+            @test is_converged(st)
         else
             st,t,z = solve(c.problem;max_minor_iter=0,is_silent=true)
-            @test st == :max_minor_iter
+            @test st == :max_iterations
         end
         files = save_msjl_result(c,st,t,z,joinpath(dir,"output"))
         d = TOML.parsefile(files.supplement)["diagnostics"]
@@ -154,6 +154,38 @@ end
                  :cartesian_back,:native_back)
         @testset "$case" begin
             roundtrip(case)
+        end
+    end
+end
+
+if length(ARGS) == 2
+    include(joinpath(@__DIR__, "../../../scripts/msjl-examples.jl"))
+    @testset "MSJL reads every input and returned guess" begin
+        for e in MSJLExamples.example_catalog
+            @testset "$(e.title)" begin
+                dir = joinpath(ARGS[2], e.id)
+                cfg = TOML.parsefile(joinpath(dir, "config001.toml"))
+                aux = MS.initialize_auxdata(cfg, Vector{Dict{String, Any}}(cfg["phase"]))
+                for path in (dir, joinpath(dir, "result"))
+                    doc = TOML.parsefile(joinpath(path, "iniguess001.toml"))
+                    arcs = MS.build_phase_variables(doc, aux)
+                    MS.validate_phase_variables(arcs)
+                    @test length(arcs) == length(aux)
+                    for (i, arc) in enumerate(arcs), side in ("fwd", "back")
+                        ph = doc["phase"][i]
+                        key = "control_" * side
+                        u = arc[key]
+                        isempty(u) && continue
+                        F = MS.physical_thrust(u, aux[i])
+                        @test vec(permutedims(F)) ≈ ph[key] atol=1e-14
+                        @test arc["tau_" * side] == ph["tau_" * side]
+                        @test arc["tof_" * side] == ph["tof_" * side]
+                        if haskey(ph, "native_" * key)
+                            @test vec(u) == ph["native_" * key]
+                        end
+                    end
+                end
+            end
         end
     end
 end
