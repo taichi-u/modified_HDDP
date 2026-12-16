@@ -3,6 +3,29 @@
 This is an independent development copy of [Naoya Ozaki's HDDP solver](https://github.com/naoyaozaki/HybridDifferentialDynamicProgramming.jl).
 The Julia package name remains `HybridDifferentialDynamicProgramming`.
 
+## HDDP Studio
+
+[公開版を開く](https://hddp-studio.taichi-uchida-offici.chatgpt.site/) · [ローカル版 ZIP](https://github.com/taichi-u/modified_HDDP/releases/download/studio-v1.0.0/HDDP-Studio.zip) · [起動方法](studio/portable/README.md) · [操作ガイド](studio/README.md)
+
+公開版は Julia で計算した 27 ケースの比較と、手元の入力のプレビューに対応します。独自条件での最適化には ZIP を展開し、Julia 1.12 以降を使ってローカル版を起動してください。
+
+公開版の計算結果と ZIP は [studio-v1.0.0](https://github.com/taichi-u/modified_HDDP/releases/tag/studio-v1.0.0) のものです。単相・多相の計算を統一した最新版を使うには、[リポジトリから起動](studio/README.md#リポジトリから起動)してください。
+
+The public viewer compares 27 precomputed cases. To optimize a new trajectory on your computer,
+install Julia 1.12 or later, extract the release ZIP and run `Start-HDDP.cmd` on Windows
+or `sh Start-HDDP.command` on macOS and Linux. The first run downloads the dependencies.
+
+The viewer data and release ZIP use `studio-v1.0.0`. To use the unified solver,
+set up the root project and run the following commands from this directory.
+The first command installs the separate UI dependencies once.
+
+```sh
+julia --project=studio -e 'using Pkg; Pkg.instantiate()'
+julia --project=studio --threads=2,1 --gcthreads=1 studio/start.jl
+```
+
+## Numerical guides
+
 [単相・多相ソルバーの統一と比較結果](docs/review/2026-12-16-unified/README.md)
  · [Marp PDF](docs/review/2026-12-16-unified/unified.pdf)
  · [再現スクリプト](comparison/legacy_hddp/verify.jl)
