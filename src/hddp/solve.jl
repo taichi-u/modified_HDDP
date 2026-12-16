@@ -20,6 +20,8 @@ carry first-phase parameters. Optional variants use scaling = :hessian or
 :affine or safeguards = true. Select acceptance_rule = :symmetric (default),
 :symmetric_filter or :one_sided. A trust_region table or TOML path also works.
 use_filter = true is the compatibility spelling for :symmetric_filter.
+Pass workspace = HDDPWorkspace(storage = :recompute) to regenerate interval
+derivatives on demand. The default :store keeps them across rejected steps.
 """
 function solve(prob::RecursiveHDDP; σ = 1., kσ = 1.1, trust_region = (;), acceptance_rule = nothing,
                Δ_ini = nothing, Δ_min = nothing, Δ_max = nothing, ϵ1 = nothing, ϵ2 = nothing,
@@ -27,7 +29,8 @@ function solve(prob::RecursiveHDDP; σ = 1., kσ = 1.1, trust_region = (;), acce
                tol_optimal = 1e-10, tol_feasible = 1e-9, tol_stationarity = sqrt(tol_optimal),
                cyclic_boundary = :paper, optimality = nothing, quality = (;), scaling = :fixed,
                safeguards::Bool = false, η1 = 10., η2 = 1000., use_filter = nothing,
-               max_minor_iter::Integer = 500, record_policy::Bool = true, policy_file = nothing)
+               max_minor_iter::Integer = 500, record_policy::Bool = true, policy_file = nothing,
+               workspace::HDDPWorkspace = HDDPWorkspace())
     check_policy_destination(record_policy, policy_file)
     t = trust_region_settings(trust_region)
     all(k -> k in TRUST_KEYS, keys(t)) || throw(ArgumentError("unsupported recursive trust_region key"))
@@ -80,7 +83,7 @@ function solve(prob::RecursiveHDDP; σ = 1., kσ = 1.1, trust_region = (;), acce
         audit_only && (isempty(trace) || !last(trace).accepted) && break
         local sweep
         try
-            isnothing(jets) && (jets = expand_trajectory(phases, points, σ, cyclic_boundary))
+            isnothing(jets) && (jets = expand_trajectory(phases, points, σ, cyclic_boundary, workspace))
             sweep = recursive_sweep(phases, points, jets, Δ, options, previous, changes)
             metrics = optimality_metrics(phases, points, current, jets, sweep)
             finite_metrics(metrics) || throw(SweepFailure(:nonfinite_metrics))
@@ -90,7 +93,8 @@ function solve(prob::RecursiveHDDP; σ = 1., kσ = 1.1, trust_region = (;), acce
             metrics = nothing
             break
         end
-        applicable = first_order(metrics, limits) && local_curvature_applicable(jets, limits)
+        applicable = first_order(metrics, limits) &&
+            local_curvature_applicable(jets, limits, current.max_stage_constraint)
         audit_only && break
         # Keep the additional paper sweep guards in the default test.
         # 既定判定では原論文の局所曲率と後退計算の停留性も検査する。

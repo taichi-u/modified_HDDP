@@ -189,15 +189,18 @@ end
 """
     load_msjl_case(config_file, guess_file, supplement_file)
 
-Build one fixed-time forward TwoBodyProblem from an MSJL TOML pair and an
-HDDP supplement. The explicit 1-based phase index also selects the only
-control arc modified on export. See data/msjl/README.md for units and scope.
+Build one fixed-time forward TwoBodyProblem with phase_index, or use
+solver.algorithm = "recursive_hddp" and ordered phase/link tables to build
+a RecursiveHDDP with signed arcs. See data/msjl/README.md for units and scope.
 """
 function load_msjl_case(config_file, guess_file, supplement_file)
     # x (7) [km, km/s, kg], et, tof [s] — MSJL inputs before scaling / 無次元化前の初期状態・時刻・飛行時間
     config = msjl_toml(config_file)
     guess = msjl_toml(guess_file)
     extra = TOML.parsefile(supplement_file)
+    if haskey(extra, "phase") || haskey(extra, "link") || haskey(get(extra, "solver", Dict()), "algorithm")
+        return recursive_msjl_case(config, guess, extra, basename(guess_file))
+    end
     i = extra["phase_index"]
     i isa Integer && !(i isa Bool) && 1 <= i <= length(guess["phase"]) == length(config["phase"]) ||
         throw(ArgumentError("phase_index or number of phases does not match"))
@@ -218,6 +221,12 @@ function load_msjl_case(config_file, guess_file, supplement_file)
         "lagrange_multiplier" => msjl_vector(get(extra, "lagrange_multiplier", zeros(6)), 6, "lagrange_multiplier"),
         "static_param" => msjl_vector(p, length(p), "static_param"))])
     options = msjl_options(get(extra, "solver", Dict()))
+    options = msjl_tolerances(extra, options)
+    return (; problem = HDDP(model, data), options, guess, extra, i, et, tof, formulation, flow,
+        scale, force, tmax, layout, tau_back, control_back, native_back, filename = basename(guess_file))
+end
+
+function msjl_tolerances(extra, options)
     trust = trust_table(extra)
     if !isnothing(trust)
         trust isa AbstractDict || throw(ArgumentError("expected [trust_region]"))
@@ -232,8 +241,7 @@ function load_msjl_case(config_file, guess_file, supplement_file)
         quality = tolerance_table(extra["quality"], :quality, QUALITY_KEYS)
         options = merge(options, (; quality))
     end
-    return (; problem = HDDP(model, data), options, guess, extra, i, et, tof, formulation, flow,
-        scale, force, tmax, layout, tau_back, control_back, native_back, filename = basename(guess_file))
+    return options
 end
 
 function msjl_forces(model, controls, force, tmax)
@@ -404,7 +412,8 @@ end
 function write_msjl_result(diagnostics, c, status, trace, traj, directory)
     # traj.x_all (7 × (N + 1)) — scaled states / 無次元状態
     # traj.u_all (nu × N) — Cartesian or throttle and direction / 直交3成分またはスロットルと方向
-    lowercase(c.filename) in ("hddp-result.toml", "hddp-policy.toml", "thrust.csv") && throw(ArgumentError("reserved guess filename"))
+    lowercase(c.filename) in ("hddp-result.toml", "hddp-policy.toml", "thrust.csv", "states.csv",
+        "convergence.csv", "figures") && throw(ArgumentError("reserved guess filename"))
     guess = msjl_updated_guess(c, traj)
     history = thrust_history(c.problem.model, traj)
     supplement = diagnostics(c, status, trace, traj, history)
@@ -415,6 +424,11 @@ function write_msjl_result(diagnostics, c, status, trace, traj, directory)
         supplement["diagnostics"]["policy_method"] = string(traj.policy.method)
     end
     write_msjl_outputs(directory, files, guess, supplement, history)
+    if diagnostics === msjl_diagnostics
+        times = supplement["trajectory"]["et_s"]
+        write_state_csv(joinpath(directory, "states.csv"), [(; index = c.i, times, states = traj.x_all .* c.scale)])
+        write_convergence(joinpath(directory, "convergence.csv"), trace)
+    end
     isnothing(traj.policy) || save_policy_to_toml(traj, joinpath(directory, "hddp-policy.toml"))
     return files
 end

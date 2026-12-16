@@ -39,7 +39,7 @@ function four_case(i, coordinates; u = nothing, λ = zeros(3), weight = 0.,
     return RecursiveHDDP(phase)
 end
 
-cartesian_controls(u) = reduce(hcat, ([q[1]; q[4] * heading(q)] for q in eachcol(u)))
+cartesian_controls(u) = reduce(hcat, (angle_command(q, k) for (k, q) in enumerate(eachcol(u))))
 
 function four_trial(io, i, label, coordinates; u = nothing, λ = zeros(3), weight = 0.,
                     Δ = .01, cap = 300, step = 0, record = false)

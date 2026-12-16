@@ -61,12 +61,22 @@ function stage_constraint_func_diff(model::LowThrustModel, x, u, t, p, dg)
     return dg
 end
 
+function native_bounds(model)
+    limit = model.params.max_thrust
+    if uses_throttle(model)
+        return (; u_lower = [0., -Inf, -Inf, -Inf], u_upper = [1., Inf, Inf, Inf],
+                inequalities = (x, u, w, k) -> [sum(abs2, u[2:4]) - 1.])
+    end
+    return (; u_lower = fill(-limit, 3), u_upper = fill(limit, 3),
+            inequalities = (x, u, w, k) -> [sum(abs2, u) - limit^2])
+end
+
 # Native directions live in the unit ball. Reapply the physical bound after
 # feedback since Eq. (40) is only a tangent approximation to a curved surface.
 # 方向ベクトルの有効制約は接平面近似なので、前進時に物理上限を再適用する。
 function enforce_native_bounds!(p, u, k)
     F = p.dynamics
-    if F isa TwoBodyMap && F.command === native_command
+    if F isa FixedAngleMap || (F isa TwoBodyMap && F.command === native_command)
         project_control!(F.model, u)
         all(p.u_lower[:, k] .<= u .<= p.u_upper[:, k]) ||
             throw(DomainError(u, "bounded command violates component bounds"))

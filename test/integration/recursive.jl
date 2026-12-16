@@ -148,7 +148,10 @@ end
     points = H.recursive_rollout([p, p])
     jets = H.expand_trajectory([p, p], points, 1.5)
     stage = jets.stages[1][1]
-    @test stage.transition.D2[1, :, :] ≈ [0 1 0 1; 1 2 0 1; 0 0 0 0; 1 1 0 0]
+    @test stage.transition.inputs == [1, 2, 4]
+    @test stage.transition.D2[1, :, :] ≈ [0 1 1; 1 2 1; 1 1 0]
+    @test H.add_curvature!(zeros(4, 4), stage.transition.D2, stage.transition.inputs, [1.]) ≈
+        [0 1 0 1; 1 2 0 1; 0 0 0 0; 1 1 0 0]
     @test stage.cost.H[1, 2] == .25
     b = jets.boundaries[2]
     V = H.Expansion(0., [1., 0., 0., 0.], zeros(4, 4))

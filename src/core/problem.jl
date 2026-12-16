@@ -90,7 +90,7 @@ RecursiveHDDP(phases::HDDPPhase...) = RecursiveHDDP(collect(HDDPPhase, phases))
 # 式 (6) の上下限を直接使用する。固定の p は最適化する w と区別する。
 function RecursiveHDDP(prob::HDDP; u_scale = ones(prob.nᵤ), λ_scale = ones(prob.n_λ))
     m = prob.model
-    m isa TwoBodyProblem && return recursive_twobody(prob, u_scale, λ_scale)
+    m isa LowThrustModel && return recursive_twobody(prob, u_scale, λ_scale)
     m isa LinearModel || throw(ArgumentError("supply differentiable HDDPPhase callbacks for this model"))
     limit = m.params.max_thrust
     return RecursiveHDDP(HDDPPhase(prob.u_all_guess;

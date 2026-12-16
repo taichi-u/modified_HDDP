@@ -15,9 +15,10 @@ function recursive_sweep(phases, points, jets, Δ, options, previous = nothing, 
         C, γ = zeros(nu, nw, N), zeros(nu, nl, N)
         for k in reverse(phase_order(p))
             stage = jets.stages[i][k]
-            Q = compose(stage.cost, stage.transition, V)
-            control = eliminate(Q, z.u[:, k], p.u_scale, Δ, options;
-                                lower = p.u_lower[:, k], upper = p.u_upper[:, k], stage.g, stage.G)
+            Q = compose(stage.cost, stage.transition, V, jets.workspace)
+            control = eliminate(Q, view(z.u, :, k), p.u_scale, Δ, options;
+                                lower = view(p.u_lower, :, k), upper = view(p.u_upper, :, k),
+                                stage.g, stage.G)
             ν[k], box[:, k] = control.ν, control.box
             α[:, k] = control.A
             β[:, :, k] = control.K[:, 1:nx]
@@ -37,7 +38,7 @@ function recursive_sweep(phases, points, jets, Δ, options, previous = nothing, 
         # Boundary saddle point: maximize λ₊, then minimize w₊, then pass V to i−1.
         # 境界の鞍点。λ₊ を最大化し、次に w₊ を最小化して前相へ伝播する。
         boundary = jets.boundaries[i]
-        Q = compose(boundary.L, boundary.F, V)
+        Q = compose(boundary.L, boundary.F, V, jets.workspace)
         dual = eliminate(Q, z.λ, p.λ_scale, Δ, options; maximize = true)
         if i == 1
             add_closing_terms!(dual.V, jets.edge)

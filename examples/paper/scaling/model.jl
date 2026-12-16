@@ -52,10 +52,7 @@ function equivalent_impulse(x, q, throttle, Tmax, dt; amplitude = 1.)
     return [rv; x[7] * exp(-V * dv * throttle / (G0 * 2000))]
 end
 
-function heading(u)
-    θ, ϕ = u[2], u[3]
-    return [sin(θ) * cos(ϕ), cos(θ) * cos(ϕ), sin(ϕ)]
-end
+heading(u) = thrust_heading(u[2], u[3])
 
 include(joinpath(@__DIR__, "..", "propagation", "rtn.jl"))
 

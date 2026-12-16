@@ -16,6 +16,7 @@ function recursive_metrics(phases, points)
     # h = J_raw/M, f = ||[ψ₁; …; ψ_M]||₂/M (58). Track inequalities separately.
     # h は平均費用、f は連結残差の二乗和平方根を相数で割った値。区間違反は別集計。
     cost, dual, violation = 0., 0., 0.
+    max_stage_constraint = -Inf
     residual = Float64[]
     M = length(points)
     for (i, p) in enumerate(phases)
@@ -27,7 +28,8 @@ function recursive_metrics(phases, points)
             cost += p.stage_cost(args...)
             g = p.inequalities(args...)
             all(isfinite, g) || throw(DomainError(k, "nonfinite stage constraint"))
-            violation = max(violation, maximum(g; init = 0.))
+            max_stage_constraint = max(max_stage_constraint, maximum(g; init = -Inf))
+            violation = max(violation, max_stage_constraint)
         end
         j = mod1(i + 1, M)
         args = (phase_end(p, z), z.w, phase_start(phases[j], points[j]), points[j].w)
@@ -40,5 +42,6 @@ function recursive_metrics(phases, points)
     end
     f = norm(residual) / M
     all(isfinite, (cost, dual, f, violation)) || throw(DomainError(f, "nonfinite objective or constraints"))
-    return (; cost, dual, residual, residual_inf = norm(residual, Inf), h = cost / M, f, violation)
+    return (; cost, dual, residual, residual_inf = norm(residual, Inf), h = cost / M, f, violation,
+            max_stage_constraint)
 end

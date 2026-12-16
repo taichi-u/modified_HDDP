@@ -1,0 +1,51 @@
+center_id = 10
+target_frame = "ECLIPJ2000"
+gm_km3_s2 = 132712440041.9393
+cmf = 0.05
+
+[solver]
+algorithm = "recursive_hddp"
+storage = "store"
+max_minor_iter = 100
+sigma = 1.0
+tol_feasible = 1e-10
+tol_stationarity = 1e-8
+
+[dynamics]
+propagation = "continuous_thrust"
+
+[trust_region]
+"Δ_ini" = 10.0
+epsilon_2 = 0.5
+
+[optimality]
+primal_feasibility = 1e-10
+kkt_residual = 1e-8
+expected_reduction = 1e-11
+
+[[phase]]
+direction = "forward"
+free_initial_mass = true
+free_duration = true
+duration_bounds_s = [3000.0, 4200.0]
+mass_bounds_kg = [950.0, 1050.0]
+optimize_controls = false
+w_scale = [0.0001, 0.001]
+
+[[phase]]
+direction = "backward"
+free_terminal_mass = true
+free_duration = true
+duration_bounds_s = [3000.0, 4200.0]
+mass_bounds_kg = [950.0, 1050.0]
+optimize_controls = false
+w_scale = [0.0001, 0.001, 0.0001, 0.0001, 0.0001, 0.00001, 0.00001, 0.00001, 0.001]
+
+[[link]]
+from = 1
+to = 2
+continuity = ["position", "velocity", "mass", "time"]
+position_km = 10000.0
+velocity_km_s = 0.001
+mass_kg = 1.0
+time_s = 100.0

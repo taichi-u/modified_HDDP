@@ -41,6 +41,10 @@ includes commanded throttle or Cartesian smoothing. Fixed-angle arcs reconstruct
 epochs from the initial state. Measured mass changes use the supplied nodes.
 """
 function thrust_history(model::LowThrustModel, traj::Trajectory)
+    return interval_history(model, traj)
+end
+
+function interval_history(model, traj, dt = nothing)
     # F (3 × N) [N] — delivered thrust / 各区間の実推力
     # h (N) [N] — force used for mass flow / 質量流量の計算に使う等価推力
     # dt [s], mass [kg], predicted [kg] — duration, mass drop, predicted use per interval
@@ -61,8 +65,8 @@ function thrust_history(model::LowThrustModel, traj::Trajectory)
     magnitude = norm.(eachcol(F))
     h = native ? p.max_thrust .* scale .* traj.u_all[1, :] :
         sqrt.(magnitude.^2 .+ p.dm_eps * scale^2)
-    dt = stage_durations(model, traj)
-    all(x -> isfinite(x) && x > 0, dt) || throw(ArgumentError("invalid stage duration"))
+    isnothing(dt) && (dt = stage_durations(model, traj))
+    length(dt) == n && all(x -> isfinite(x) && x > 0, dt) || throw(ArgumentError("invalid stage duration"))
     mass = (traj.x_all[7, 1:n] .- traj.x_all[7, 2:n + 1]) .* p.msf
     predicted = dt .* h ./ (1000 * p.g0 * p.isp * p.tsf)
     if propagation_mode(model) == :impulse_kepler

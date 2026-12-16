@@ -85,15 +85,12 @@ function recursive_twobody(prob, u_scale, λ_scale)
     # TwoBodyProblem uses model force units or dimensionless (τ, d).
     # 直交推力はモデル単位、4 変数の大きさ・方向は無次元。
     m = prob.model
-    limit = m.params.max_thrust
-    native = uses_throttle(m)
-    F = TwoBodyMap(m, prob.n_stage; duration_s = prob.n_stage * m.params.Δt * m.params.tsf)
-    lower = native ? [0., -Inf, -Inf, -Inf] : fill(-limit, 3)
-    upper = native ? [1., Inf, Inf, Inf] : fill(limit, 3)
-    g(x, u, w, k) = native ? [sum(abs2, u[2:4]) - 1.] : [sum(abs2, u) - limit^2]
+    F = m isa AngularModel ? FixedAngleMap(m) :
+        TwoBodyMap(m, prob.n_stage; duration_s = prob.n_stage * m.params.Δt * m.params.tsf)
     return RecursiveHDDP(HDDPPhase(prob.u_all_guess;
-        initial = w -> prob.x0, λ = prob.λ, dynamics = F, inequalities = g,
+        initial = w -> prob.x0, λ = prob.λ, dynamics = F, native_bounds(m)...,
+        stage_cost = (x, u, w, k) -> stage_value(m, x, reshape(u, :, 1), 1, prob.p),
         phase_cost = (x, w, xn, wn) -> phase_cost_func(m, x, prob.p),
         equalities = (x, w, xn, wn) -> phase_constraint_func(m, x, prob.p),
-        u_lower = lower, u_upper = upper, u_scale, λ_scale))
+        u_scale, λ_scale))
 end

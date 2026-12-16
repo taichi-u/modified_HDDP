@@ -50,6 +50,8 @@
         @test read(ini) == original
         shared = TOML.parsefile(files.guess)
         @test basename(files.guess) == basename(ini)
+        @test length(readlines(joinpath(out, "states.csv"))) == size(z.x_all, 2) + 1
+        @test length(readlines(joinpath(out, "convergence.csv"))) == length(values(trace, :update)) + 1
         @test shared["title"] == c.guess["title"]
         @test !haskey(shared["phase"][1], "lagrange_multiplier")
         @test !haskey(shared, "diagnostics")
