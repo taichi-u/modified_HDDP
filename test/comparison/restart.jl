@@ -1,5 +1,5 @@
 @testset "Use shooting multipliers as a warm start" begin
-    base=joinpath(@__DIR__,"../..","data","msjl","phases")
+    base=joinpath(@__DIR__,"../..","examples", "missions", "phases")
     cfg,ini,sup=[joinpath(base,f) for f in ("config.toml","iniguess.toml","hddp.toml")]
     c=load_msjl_phases(cfg,ini,sup)
     @test !haskey(c.options,:initial_multipliers)

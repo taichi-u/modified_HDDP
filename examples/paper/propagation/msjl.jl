@@ -3,7 +3,7 @@
 using HybridDifferentialDynamicProgramming, LinearAlgebra, Test, TOML
 
 function compare_msjl(dir)
-    root = joinpath(@__DIR__, "../../../data/msjl")
+    root = joinpath(@__DIR__, "../../missions/two_arc_rendezvous")
     cfg, ini, sup = joinpath.(root, ("config-native001.toml", "iniguess001.toml", "hddp-native001.toml"))
     ispath(dir) && error("choose a new output directory")
     mkpath(dir)

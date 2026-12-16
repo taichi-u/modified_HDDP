@@ -7,7 +7,7 @@ include(joinpath(@__DIR__, "..", "..", "..", "comparison", "Comparison.jl"))
 using .Comparison
 import ..MSJLReaderCheck
 const MS=MSJLReaderCheck.MultipleShooting
-const dir=normpath(joinpath(@__DIR__,"..","..","..","data","msjl","phases"))
+const dir=normpath(joinpath(@__DIR__,"..","..","..","examples", "missions", "phases"))
 
 @testset "MSJL f978752 reads the signed two-phase restart, $name" for name in ("hddp.toml","hddp-free.toml")
     cfg,ini,sup=[joinpath(dir,f) for f in ("config.toml","iniguess.toml",name)]

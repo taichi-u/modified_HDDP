@@ -77,6 +77,25 @@ end
         @test restart["states"][end] ≈ r["states"][end]
         @test call_api("preview",Dict("source"=>Dict("files"=>collect(inputs(request["source"])))))["fields"]==d["fields"]
     end
+    @testset "Fixed-angle coast examples with MSJL restart" begin
+        for id in ("circular_orbit_coast_4", "inclined_ellipse_coast_4")
+            req = Dict("name"=>id, "source"=>Dict("id"=>id))
+            p = call_api("preview",req)
+            @test p["fixed_angle"]["step_rad"] == .1
+            @test isempty(p["fields"]["target_rv"]) && p["fields"]["propagation"] == "sundman"
+            @test p["fields"]["tof_fwd"] == last(p["elapsed_s"])
+            call_api("preview", merge(req,Dict("edits"=>Dict("tof_fwd"=>3600.)));code=400)
+            job = call_api("run",req)
+            @test timedwait(()->isnothing(progress()),120;pollint=.1)==:ok
+            r = call_api("result",Dict("id"=>job["id"]))
+            @test r["diagnostics"]["status"] == "first_order_converged"
+            @test r["diagnostics"]["duration_s"] == last(r["elapsed_s"])
+            @test length(r["diagnostics"]["residual_scaled"]) == (startswith(id,"circular") ? 5 : 1)
+            again = call_api("preview",Dict("source"=>Dict("id"=>job["id"],"restart"=>true)))
+            @test again["elapsed_s"] ≈ r["elapsed_s"]
+            @test again["states"][end] ≈ r["states"][end]
+        end
+    end
     for mode in ("sundman","impulse_kepler")
         d=call_api("preview",Dict("source"=>Dict("id"=>"native"),"edits"=>Dict("propagation"=>mode)))
         @test d["fields"]["propagation"]==mode
@@ -98,5 +117,5 @@ end
     end
     call_api("preview",Dict("source"=>Dict("files"=>["","[","[solver]"]));code=400)
     call_api("preview",Dict("source"=>Dict("id"=>"../foo"));code=400)
-    @test length(call_api("index"))==4
+    @test length(call_api("index"))==6
 end

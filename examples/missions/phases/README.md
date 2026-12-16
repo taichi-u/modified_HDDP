@@ -15,8 +15,8 @@ MSJL の基準点     phase 1                                     phase 2
 [入力設定](config.toml)・[初期推定](iniguess.toml)・[HDDP補足](hddp.toml)を使います。プロジェクト直下で、新しい出力先を指定します。
 
 ```powershell
-julia --project=. --startup-file=no --compiled-modules=no --pkgimages=no comparison/run-phases.jl data/msjl/phases/config.toml data/msjl/phases/iniguess.toml data/msjl/phases/hddp.toml transfer --plot
-julia --project=. --startup-file=no --compiled-modules=no --pkgimages=no comparison/run-phases.jl data/msjl/phases/config.toml transfer/iniguess.toml transfer/hddp-result.toml again
+julia --project=. --startup-file=no --compiled-modules=no --pkgimages=no comparison/run-phases.jl examples/missions/phases/config.toml examples/missions/phases/iniguess.toml examples/missions/phases/hddp.toml transfer --plot
+julia --project=. --startup-file=no --compiled-modules=no --pkgimages=no comparison/run-phases.jl examples/missions/phases/config.toml transfer/iniguess.toml transfer/hddp-result.toml again
 ```
 
 初回は無推力から出発します。例の数値は [物理量と収束履歴](../../../docs/review/2026-12-12-phases/results/transfer/hddp-result.toml) と [検証用の集計](../../../docs/review/2026-12-12-phases/results/transfer.toml) にあります。
@@ -68,8 +68,8 @@ free = { mass = "mass_initial", vx = "vx_initial" }
 [別の補足設定](hddp-free.toml)を用意しました。`config.toml` と `iniguess.toml` は同じです。出発時刻の等式を残し、到着時刻を自由にしました。弧ごとの推力のほか、出発速度のx成分、出発質量、接続点の7成分、到着速度のy成分、到着質量、出発時刻、前後の飛行時間の計14個の静的変数を解きます。
 
 ```powershell
-julia --project=. --startup-file=no --compiled-modules=no --pkgimages=no comparison/run-phases.jl data/msjl/phases/config.toml data/msjl/phases/iniguess.toml data/msjl/phases/hddp-free.toml free --plot
-julia --project=. --startup-file=no --compiled-modules=no --pkgimages=no comparison/run-phases.jl data/msjl/phases/config.toml free/iniguess.toml free/hddp-result.toml free-again
+julia --project=. --startup-file=no --compiled-modules=no --pkgimages=no comparison/run-phases.jl examples/missions/phases/config.toml examples/missions/phases/iniguess.toml examples/missions/phases/hddp-free.toml free --plot
+julia --project=. --startup-file=no --compiled-modules=no --pkgimages=no comparison/run-phases.jl examples/missions/phases/config.toml free/iniguess.toml free/hddp-result.toml free-again
 ```
 
 | 変数 | 初期推定 | 設定範囲 | 解 |

@@ -2,13 +2,9 @@
     H = HybridDifferentialDynamicProgramming
     D = H.Dynamics
     native = "magnitude_relaxed_direction"
-    params = (; μ=1., lsf=1e5, tsf=1e5, msf=1000., isp=.02, Δt=.05, Δν=.05, max_thrust=.1)
+    params = thrust_parameters
     x = [1.,.01,.2,.05,.95,-.2,1.]
     controls = [0. .6 0. .8; 1. .3 0. -.4; 0. .4 0. -.5; 0. 0. 1. 0.]
-    function problem(m, x0, u)
-        z = Trajectory(repeat(x0,1,size(u,2)+1),u,zeros(m.num_phase_constraints),Float64[])
-        return HDDP(m,generate_trjdata(z))
-    end
 
     @testset "Physical forces and bounds" begin
         F = [.1 0. 0.; 0. 0. -.05; 0. 0. 0.]
@@ -36,14 +32,14 @@
             @test legacy.params.control_formulation == "cartesian"
             @test m.num_stage_constraints == 3
             @test legacy.num_stage_constraints == 1
-            @test problem(m,x,F).u_all_guess == q
+            @test thrust_problem(m,x,F).u_all_guess == q
             @test cartesian_thrust(m,q) == F
             @test cartesian_thrust(legacy,F) == F
-            @test problem(m,x,controls).u_all_guess == controls
-            @test_throws DimensionMismatch problem(legacy,x,controls)
-            @test_throws ArgumentError problem(m,x,fill(NaN,4,2))
-            @test_throws ArgumentError problem(m,x,fill(-.1,4,2))
-            @test_throws ArgumentError problem(m,x,ones(4,2))
+            @test thrust_problem(m,x,controls).u_all_guess == controls
+            @test_throws DimensionMismatch thrust_problem(legacy,x,controls)
+            @test_throws ArgumentError thrust_problem(m,x,fill(NaN,4,2))
+            @test_throws ArgumentError thrust_problem(m,x,fill(-.1,4,2))
+            @test_throws ArgumentError thrust_problem(m,x,ones(4,2))
             @test_throws ArgumentError dynamics_func(m,x,[-.1,0.,0.,0.],NaN,[])
             @test_throws DimensionMismatch dynamics_func(m,x,zeros(3),NaN,[])
             @test H.project_control!(m,[-1.,3.,4.,0.]) ≈ [0.,.6,.8,0.]
@@ -63,7 +59,7 @@
         for C in (TwoBodyProblem, TwoBodySundman, DestinySpiral), form in ("cartesian",native)
             m = C(; params..., control_formulation=form)
             F = .1 .* controls[1:1,:] .* controls[2:4,:]
-            p = problem(m,x,form==native ? controls : F)
+            p = thrust_problem(m,x,form==native ? controls : F)
             st,t,z = solve(p; max_minor_iter=0, is_silent=true)
             @test st == :max_iterations
             @test isempty(keys(t))
@@ -109,7 +105,7 @@
         quarter = acos(e) - e*sqrt(1-e^2)
         start = [1-e,0.,0.,0.,sqrt((1+e)/(1-e)),0.,1.]
         m = TwoBodySundman(;params...,Δν=π/2,control_formulation=native)
-        p = problem(m,start,zeros(4,4))
+        p = thrust_problem(m,start,zeros(4,4))
         _,_,z = solve(p;max_minor_iter=0,is_silent=true)
         original = copy(z.x_all)
         t = thrust_history(m,z)
@@ -159,9 +155,6 @@
             m = C(;params..., control_formulation=native)
             for q in ([0.,.3,.5,.2],[.6,.3,.5,.2],[1.,0.,1.,0.])
                 f = dynamics_func_diff(m,x,q,0,[],H.DiffFxup(7,4,0,1))
-                Bw = iszero(q[1]) ? f.duu[:,1,2:4,1] : f.du[:,2:4,1]/q[1]
-                B = hcat(f.dx[:,:,1],f.du[:,1,1]-Bw*q[2:4],Bw)
-                @test Comparison.thrust_jacobian(m,x,q) ≈ B atol=1e-10
                 @test f.duu[:,1,2:4,1] ≈ f.duu[:,2:4,1,1] atol=1e-11
                 if q[1] == .6
                     # Finite differences of the integrated mixed derivatives.
@@ -177,22 +170,7 @@
         end
     end
 
-    @testset "Projection and stationarity" begin
-        for (s, expected) in (([-1.,0.,0.,0.],zeros(4)),
-                ([.7,.1,.3,0.],[.7,.1,.3,0.]),([2.,0.,.5,0.],[1.,0.,.5,0.]),
-                ([0.,0.,1.,0.],[.5,0.,.5,0.]),([1.5,0.,3.,4.],[1.,0.,.6,.8]))
-            a,J = Comparison.project_thrust_cone(s)
-            @test a ≈ expected
-            @test norm(a[2:4]) <= a[1] + 1e-14
-            @test first(Comparison.project_thrust_cone(a)) ≈ a
-            v = [.1,.3,-.2,.5]
-            finite_diff = (first(Comparison.project_thrust_cone(s+1e-5*v))-first(Comparison.project_thrust_cone(s-1e-5*v)))/2e-5
-            @test J*v ≈ finite_diff atol=1e-8
-        end
-        @test Comparison.thrust_gap(zeros(4),[2.,0.,1.,0.]) == 0
-        @test Comparison.thrust_gap(zeros(4),[1.,0.,3.,4.]) == 4
-        @test Comparison.thrust_gap([1.,-.6,-.8,0.],[1.,3.,4.,0.]) ≈ 0 atol=1e-15
-
+    @testset "Bounded step for a nearly singular trust-region problem" begin
         # Numerically positive Cholesky factors can still give an almost
         # singular normal matrix. The trust-region step must stay bounded.
         opt = (; κ_easy=1e-3, λ_max=1e25, max_iter=1000)
@@ -203,31 +181,11 @@
         @test B*step ≈ [0.,-1.]
     end
 
-    @testset "Cold start and independent replay" begin
+    @testset "Zero initial thrust and invalid solver settings" begin
         m = TwoBodyProblem(control_formulation=native)
         path = joinpath(@__DIR__,"../..","data","twobody_traj_iniguess001.toml")
         p = HDDP(m,load_trjdata_from_toml(path))
         @test p.nᵤ == 4 && all(iszero,p.u_all_guess[1,:])
-        st,t,z = solve_projected(p;is_silent=true)
-        @test st == :solved
-        @test last(t,:phase_constraint)[2] < 1e-10
-        @test last(t,:stationarity_gap)[2] < 1e-10
-        @test last(t,:cost)[2] ≈ phase_cost_func(m,z.x_all[:,end],p.p)
-        @test count(values(t,:update)) == length(t[:state_step])
-        @test maximum(stage_constraint_func(m,z.x_all,z.u_all,0,p.p)) < 1e-12
-        @test count(iszero,z.u_all[1,:]) == 17
-        @test z.x_all[7,end] ≈ 603.26413073 atol=1e-5
-        h = thrust_history(m,z)
-        @test maximum(h.magnitude_N) ≈ .5
-        @test maximum(abs,h.magnitude_N-h.flow_equivalent_N) < 1e-10
-        @test h.elapsed_s[end]/86400 ≈ 348.79
-        @test all(iszero,h.mass_used_kg[iszero.(z.u_all[1,:])])
-        @test sum(h.mass_used_kg) ≈ sum(h.predicted_mass_used_kg) atol=1e-9
-        @test all(iszero,p.u_all_guess[1,:])
-        again = HDDP(m,generate_trjdata(z))
-        @test again.u_all_guess == z.u_all
-        _,_,out = solve(again;max_minor_iter=0,is_silent=true)
-        @test out.x_all ≈ z.x_all atol=1e-10
         @test_throws ArgumentError solve(p;is_silent=true,throttle_step="typo")
         @test_throws ArgumentError solve(p;is_silent=true,trust_region=(Δ_ini=0.,))
         @test_throws ArgumentError solve(p;is_silent=true,trust_region=(Δ_ini=-1.,))
@@ -235,34 +193,5 @@
         @test st == :max_iterations
         @test length(t[:update]) == 1
         @test last(t,:phase_constraint)[2] > 1e-10
-    end
-
-    @testset "A nonfinite initial barrier cannot be a solution" begin
-        m = DestinySpiral(control_formulation=native)
-        ini = load_trjdata_from_toml(joinpath(@__DIR__,"../..","data","destiny_spiral_iniguess001.toml"))
-        p = HDDP(m,ini)
-        st,t,z = solve_projected(p;is_silent=true)
-        @test st == :nonfinite_model
-        @test all(isfinite,z.x_all)
-        @test !only(values(t,:update))
-        @test last(t,:cost)[2] == Inf
-        @test last(t,:phase_constraint)[2] == norm(phase_constraint_func(m,z.x_all[:,end],z.p),Inf)
-        @test z.u_all == p.u_all_guess
-        @test all(==(p.x0[7]),z.x_all[7,:])
-    end
-
-    @testset "Sundman and spiral coast targets" begin
-        for C in (TwoBodySundman,DestinySpiral)
-            x0 = C==TwoBodySundman ? [1.,0.,0.,0.,1.,0.,1.] : [1.,0.,0.,0.,.9,.2,1.]
-            target = C==TwoBodySundman ? [1.,1.] : 1.
-            m = C(;params...,control_formulation=native,xf_target=target)
-            for q in (zeros(4,8),repeat([.1,0.,.9,.1],1,8))
-                st,t,z = solve_projected(problem(m,x0,q);is_silent=true)
-                @test st == :solved
-                @test last(t,:phase_constraint)[2] < 1e-10
-                @test last(t,:stationarity_gap)[2] < 1e-10
-                @test abs(x0[7]-z.x_all[7,end]) < 1e-10
-            end
-        end
     end
 end

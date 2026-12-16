@@ -24,6 +24,19 @@ julia --project=studio -e 'using Pkg; Pkg.instantiate()'
 julia --project=studio --threads=2,1 --gcthreads=1 studio/start.jl
 ```
 
+## 数値例と検証
+
+[3手法の比較結果と再現手順](docs/review/2026-12-16-example-layout/README.md) ・ [Marp PDF](docs/review/2026-12-16-example-layout/layout.pdf)
+
+[数値例の一覧](examples/README.md) ・ [解析例](examples/analytical/README.md) ・ [論文の再現](examples/paper/README.md) ・ [MSJL 軌道例](examples/missions/README.md) ・ [手法の比較](comparison/README.md) ・ [テスト](test/README.md)
+
+問題の入力は `examples/` に置きます。通常の実行では `src/` の再帰版 HDDP を使います。比較用のスクリプトを実行すると、同じ問題を従来版 HDDP と多点シューティングでも計算できます。[以前の入力パスとの対応](data/README.md) も参照してください。
+
+```sh
+julia --project=. examples/analytical/run.jl --example lqr lqr-run
+julia --project=. comparison/analytical.jl lqr
+```
+
 ## Numerical guides
 
 [単相・多相ソルバーの統一と比較結果](docs/review/2026-12-16-unified/README.md)
@@ -95,8 +108,8 @@ converted on load.
 
 ```julia
 using HybridDifferentialDynamicProgramming
-c = load_msjl_case("data/msjl/config-native001.toml", "data/msjl/iniguess001.toml",
-                   "data/msjl/hddp-native001.toml")
+c = load_msjl_case("examples/missions/two_arc_rendezvous/config-native001.toml", "examples/missions/two_arc_rendezvous/iniguess001.toml",
+                   "examples/missions/two_arc_rendezvous/hddp-native001.toml")
 model = c.problem.model
 status, trace, traj = solve(c.problem; c.options...)
 @assert is_converged(status)
@@ -132,6 +145,18 @@ for coasting arcs and the exact initial conditions for the two-phase example.
 
 ## MSJL low-thrust TOML files
 
+Select a [named orbital example](docs/review/2026-12-16-msjl-cases/README.md)
+to create a fresh folder with `config001.toml`, `iniguess001.toml`, `hddp001.toml`
+and a restartable `result/`. The 13 examples include fixed time, fixed angle
+and two signed arcs. For a [fixed-angle arc](examples/missions/README.md) the returned
+MSJL time knots come from integrating the clock along the optimized trajectory.
+
+```sh
+julia --project=. scripts/run-msjl.jl --list
+julia --project=. scripts/run-msjl.jl --example circular_orbit_coast_4 circle --plot
+julia --project=. scripts/run-msjl.jl circle/config001.toml circle/result/iniguess001.toml circle/result/hddp-result.toml circle-restart
+```
+
 For recursive HDDP on two signed arcs, see the [case001 supplement](examples/missions/case001/hddp001.toml)
 and the [source guide and numerical checks](docs/review/2026-12-16-framework/README.md)
 ([Marp PDF](docs/review/2026-12-16-framework/framework.pdf)). The example fixes the thrust
@@ -141,13 +166,13 @@ history and estimates the two durations, endpoint masses and shared state.
 julia --project=. scripts/run-msjl.jl examples/missions/case001/config001.toml examples/missions/case001/iniguess001.toml examples/missions/case001/hddp001.toml result-pair --plot
 ```
 
-Use the [MSJL example and HDDP supplement](data/msjl/README.md) to optimize
+Use the [MSJL example and HDDP supplement](examples/missions/README.md) to optimize
 one fixed-time, two-body forward arc. The following command writes the
 updated guess, a restartable HDDP supplement, a thrust CSV and figures to a
 new directory.
 
 ```sh
-julia --project=. scripts/run-msjl.jl data/msjl/config-native001.toml data/msjl/iniguess001.toml data/msjl/hddp-native001.toml result-native --plot
+julia --project=. scripts/run-msjl.jl examples/missions/two_arc_rendezvous/config-native001.toml examples/missions/two_arc_rendezvous/iniguess001.toml examples/missions/two_arc_rendezvous/hddp-native001.toml result-native --plot
 ```
 
 See the [Cartesian example](docs/review/2026-12-12-msjl/hddp-msjl.pdf)
@@ -249,8 +274,10 @@ unconverged. The GTOC4 example checks boundary data only.
 
 ```julia
 using HybridDifferentialDynamicProgramming
-p = HDDP(LQR(), load_trjdata_from_toml("data/lqr_traj_iniguess001.toml"))
-status, trace, traj = solve(p; policy_file="lqr-policy.toml")
+include("examples/analytical/cases.jl")
+c = AnalyticalExamples.load_analytical_case("lqr")
+p = c.problem
+status, trace, traj = solve(p; c.options..., policy_file="lqr-policy.toml")
 s = load_policy_from_toml("lqr-policy.toml")
 u = policy_control(p.model, s, 1, p.x0)
 α, β, γ = traj.policy.α_all, traj.policy.β_all, traj.policy.γ_all

@@ -1,6 +1,6 @@
-@testset "MSJL forward arc and HDDP supplement" begin
+@testset "太陽中心・2区間ランデブー（3 変数） / MSJL forward arc and HDDP supplement" begin
     H = HybridDifferentialDynamicProgramming
-    root = joinpath(@__DIR__, "../..", "data", "msjl")
+    root = joinpath(@__DIR__, "../..", "examples", "missions", "two_arc_rendezvous")
     cfg, ini, sup = [joinpath(root, name * "001.toml") for name in ("config", "iniguess", "hddp")]
     c = H.load_msjl_case(cfg, ini, sup)
     prob = c.problem

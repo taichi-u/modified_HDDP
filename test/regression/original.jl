@@ -1,15 +1,8 @@
 @testset "LQR Problem" begin
 
-    # Load Data
-    current_directory = dirname(abspath(@__FILE__))
-    iniguess = load_trjdata_from_toml(current_directory * "/../../data/lqr_traj_iniguess001.toml")
-    config = load_config_from_toml(current_directory * "/../../data/lqr_config001.toml")
-
-    @testset "Run Linear-Quadratic Regurator Problem" begin
-        # Solve Problem
-        model = LQR()
-        prob = HDDP(model, iniguess)
-        hddp_status, trace, results = solve(prob; config...)
+    @testset "LQR / Minimum energy with fixed endpoints" begin
+        example = load_analytical_case("lqr")
+        hddp_status, trace, results = solve(example.problem; example.options...)
 
         @test hddp_status == :optimal
         # Minimum energy with both terminal equalities / 終端位置・速度を満たす最小エネルギー解
@@ -20,11 +13,10 @@
         @test last(trace, :cost)[2] ≈ sum(abs2, reference) atol = 1e-12
     end
 
-    @testset "Run Constrained Linear-Quadratic Regurator Problem" begin
-        # Solve Problem
-        model = LQR(cxf=[1.0e-1, 1.0e-1], max_thrust=0.8)
-        prob = HDDP(model, iniguess)
-        hddp_status, trace, results = solve(prob, max_minor_iter=1000, trust_region=(; Δ_ini=1.0e+5), forward=(; is_saturated=false))
+    @testset "Bounded LQR / Minimum energy with saturated inputs" begin
+        example = load_analytical_case("bounded_lqr")
+        model = example.problem.model
+        hddp_status, trace, results = solve(example.problem; example.options...)
 
         @test hddp_status == :optimal
         # For the symmetric 39-stage problem, KKT gives u_k = clamp(c*(20-k), -T, T).
@@ -43,13 +35,8 @@ end
 
 @testset "Double Integrator Problem" begin
 
-    # Load Data
-    current_directory = dirname(abspath(@__FILE__))
-    iniguess = load_trjdata_from_toml(current_directory * "/../../data/doubleinteg_traj_iniguess001.toml")
-    config = load_config_from_toml(current_directory * "/../../data/doubleinteg_config001.toml")
-
-    # Load Model
-    model = DoubleIntegrator()
+    example = load_analytical_case("double_integrator")
+    iniguess, model = example.guess, example.problem.model
 
     @testset "Test of model_double_integrator (Stage Cost)" begin
 
@@ -73,10 +60,7 @@ end
     end
 
     @testset "Run Double Integrator Problem" begin
-        # Solve Problem
-        model = DoubleIntegrator()
-        prob = HDDP(model, iniguess)
-        hddp_status, trace, results = solve(prob; config...)
+        hddp_status, trace, results = solve(example.problem; example.options...)
         iniguess_reopt = generate_trjdata(results, title="Reoptimization", comment="N/A")
 
         @test hddp_status == :optimal

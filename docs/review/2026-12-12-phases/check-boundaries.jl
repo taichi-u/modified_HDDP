@@ -3,7 +3,7 @@ module FreeBoundaries
 using HybridDifferentialDynamicProgramming, TOML, Test, LinearAlgebra
 include(joinpath(@__DIR__, "..", "..", "..", "comparison", "Comparison.jl"))
 using .Comparison
-const root=normpath(joinpath(@__DIR__,"..","..","..","data","msjl","phases"))
+const root=normpath(joinpath(@__DIR__,"..","..","..","examples", "missions", "phases"))
 const config=joinpath(root,"config.toml")
 const guess=joinpath(root,"iniguess.toml")
 

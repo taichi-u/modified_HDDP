@@ -8,7 +8,7 @@ const data = normpath(joinpath(@__DIR__,"..","..","..","data"))
 function coast_example()
     report = Dict{String,Any}()
     for suffix in ("","-native")
-        base = joinpath(data,"msjl")
+        base = joinpath(@__DIR__, "../../../examples/missions/two_arc_rendezvous")
         c = load_msjl_case(joinpath(base,"config"*suffix*"001.toml"),
             joinpath(base,"iniguess001.toml"),joinpath(base,"hddp"*suffix*"001.toml"))
         c.problem.u_all_guess .= 0.0

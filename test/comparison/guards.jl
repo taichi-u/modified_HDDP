@@ -1,9 +1,8 @@
 @testset "Propagation guards, linear input shapes and solver tolerances" begin
     H=HybridDifferentialDynamicProgramming
     D=H.Dynamics
-    root=joinpath(@__DIR__,"../..","data")
-    ini=load_trjdata_from_toml(joinpath(root,"lqr_traj_iniguess001.toml"))
-    p=HDDP(LQR(),ini)
+    lqr = load_analytical_case("lqr")
+    ini, p = lqr.guess, lqr.problem
     for opt in ((;max_minor_iter=true),(;tol_feasible=Inf),(;tol_optimal=-1.),
                 (;tol_optimal=NaN),(;forward=(;safe_guard_param=0.)),(;trust_region=(;Δ_ini=0.)),
                 (;trust_region=(;Δ_min=0.)),(;trust_region=(;Δ_min=1.,Δ_max=.1)))

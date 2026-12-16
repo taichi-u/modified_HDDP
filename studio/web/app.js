@@ -22,7 +22,7 @@ const number=(n,digits=6)=>!Number.isFinite(n)?'—':n===0?'0':Math.abs(n)<.001|
 const fixed=(n,k)=>Number.isFinite(n)?n.toFixed(k):'—'
 const stat=(label,value,unit='',cls='')=>'<div class="stat"><span>'+label+'</span><b class="'+cls+'">'+esc(value)+' <small>'+unit+'</small></b></div>'
 const time=s=>s.replace('T',' ').slice(0,19)
-const labels={solar:'太陽周回遷移 01',native:'ランデブー 04',cartesian:'ランデブー 03'}
+const labels=Object.fromEntries([...sample.options].filter(o=>!o.hidden).map(o=>[o.value,o.textContent]))
 const inputFiles=['config.toml','iniguess.toml','hddp.toml']
 function links(id,kind,files){
   return '<div class="filelinks">'+files.map(f=>'<a download href="/download/'+id+'/'+kind+'/'+f+'">↓ '+f+'</a>').join('')+'</div>'
@@ -64,6 +64,17 @@ $('#vectors').innerHTML='<span></span><span>初期状態</span><span>終端目�
   '<p>位置 [km]　速度 [km/s]</p>'
 function fill(d){
   initial=d.fields
+  const angle=d.fixed_angle
+  field('tof_fwd').disabled=field('propagation').disabled=!!angle
+  $('#angle-info').hidden=!angle
+  if(angle){
+    const target=angle.terminal==='equatorial_orbit'
+      ? '赤道面で半径 '+number(angle.radius_km,9)+' km、速さ '+number(angle.speed_km_s,9)+' km/s'
+      : '遠い側の交点半径 '+number(angle.node_radius_km,9)+' km'
+    $('#angle-info').textContent='終端条件は'+target+'。補足設定の角度刻み '+number(angle.step_rad)+' rad から飛行時間を計算します。'
+  }
+  $('#vectors').classList.toggle('angle',!!angle)
+  for(let i=0;i<6;i++) field('target_rv'+i).disabled=!!angle
   unit=initial.tof_fwd>=86400?86400:1
   $('#timeunit').textContent=unit===1?'s':'日'
   for(const [k,v] of Object.entries(initial)){
@@ -88,6 +99,7 @@ function request(){
       if(value.every((x,i)=>v[i]===x)) continue
     } else if(k==='record_policy') value=field(k).checked
     else if(k==='tof_fwd') {
+      if(field(k).disabled) continue
       if(field(k).valueAsNumber===v/unit) continue
       value=field(k).valueAsNumber*unit
     } else value=field(k).type==='number'?field(k).valueAsNumber:field(k).value
@@ -137,7 +149,10 @@ function edit(){
   timer=setTimeout(async()=>{
     try {
       const d=await api('preview',request(),signal)
-      if(!signal.aborted) draft=d
+      if(!signal.aborted){
+        draft=d
+        if(d.fixed_angle) field('tof_fwd').value=d.elapsed_s.at(-1)/unit
+      }
     } catch(e){
       if(!signal.aborted){ draft=null;caught(e) }
     } finally {
@@ -231,8 +246,10 @@ function draw(){
     info=stat('制御区間',d.nodes-1)+stat('終端質量',number(end[6],9),'kg')+
       stat('推進剤消費量',number(d.states[0][6]-end[6]),'kg')+
       stat('推力の最大値',number(rangeMax(d.magnitudes),5),'N')+
-      stat('終端位置誤差',number(Math.hypot(...diff.slice(0,3)),5),'km')+
-      stat('終端速度誤差',number(Math.hypot(...diff.slice(3)),5),'km/s')
+      (d.fixed_angle
+        ? stat('終端制約残差',number(d.residual_inf_scaled))+stat('飛行時間',number(d.elapsed_s.at(-1),8),'s')
+        : stat('終端位置誤差',number(Math.hypot(...diff.slice(0,3)),5),'km')+
+          stat('終端速度誤差',number(Math.hypot(...diff.slice(3)),5),'km/s'))
     status('初期推定を伝播済み　　'+(d.nodes-1)+' 区間　/　'+d.nodes+' 節点　　'+d.frame)
   }
   $('#stats').innerHTML=info
@@ -346,7 +363,7 @@ async function action(cmd){
       if(active){await api('stop',{id:active.info.id}); if(active)active.stopping=true;draw()}
       break
     case 'help':
-      dialog('HDDP Studio の使い方','<p>サンプルを選ぶか、3 つの TOML から設計を開きます。対象は指定フェーズの固定時間・二体問題の前進区間です。軌道図と履歴には実際の HDDP モデルで伝播した節点を表示します。</p>'+
+      dialog('HDDP Studio の使い方','<p>サンプルを選ぶか、3 つの TOML から設計を開きます。指定フェーズの単一前進区間を計算します。等角度の例では飛行時間を積分し、終端条件と刻みは補足 TOML で設定します。</p>'+
         '<h2>図の操作</h2><p>ドラッグで平行移動、3D 表示では回転します。ホイールで拡大・縮小できます。節点やグラフにカーソルを合わせると、経過時間と質量が表示されます。凡例を押すと表示を切り替えられます。</p>'+
         '<p>矢印は慣性系の推力を投影したものです。基準円は初期の中心距離を半径とする XY 平面上の円です。短い軌道は出発点を原点にした相対座標で表示します。</p>'+
         '<h2>計算と再開</h2><p>実行中は無次元の制約残差を対数表示します。最初の実行にはコンパイル時間がかかります。停止は次の反復判定時に反映されます。結果のうち optimal と first_order_converged が収束扱いです。未収束の計算でも有限な軌道は保存します。</p>'+
@@ -357,7 +374,10 @@ async function action(cmd){
       dialog('返却点の診断',stat('ステータス',d.status)+stat('終了理由',d.termination_reason)+stat('詳細',d.failure_reason)+
         stat('解の品質',d.quality)+stat('二次条件',d.second_order)+stat('伝播方式',d.propagation)+
         '<h2>最適性指標</h2>'+Object.entries(metrics).map(([key,v])=>stat(esc(key),number(v))).join('')+
-        '<h2>終端残差</h2>'+d.residual_rv.map((n,i)=>stat(['X','Y','Z','Vx','Vy','Vz'][i],number(n),i<3?'km':'km/s')).join(''))
+        (d.residual_rv
+          ? '<h2>終端残差</h2>'+d.residual_rv.map((n,i)=>stat(['X','Y','Z','Vx','Vy','Vz'][i],number(n),i<3?'km':'km/s')).join('')
+          : '<h2>終端残差（無次元）</h2>'+d.residual_scaled.map((n,i)=>stat(esc(d.residual_names[i]),number(n))).join('')+
+            stat('飛行時間',number(d.duration_s,9),'s')))
       break
     }
   }

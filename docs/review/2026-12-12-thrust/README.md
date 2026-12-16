@@ -2,7 +2,7 @@
 
 > このページは過去の比較実験です。4入力の射影法と多点シューティングは [比較専用](../../../comparison/README.md) に移しました。現行の [HDDP の計算結果](../2026-12-15-theory/README.md) を参照してください。
 
-[推力履歴を操作する（HTML）](thrust-viewer.html)　[スライドを読む（全22枚、PDF）](hddp-thrust.pdf)　[Marp原稿](hddp-thrust.md)　[HTML](hddp-thrust.html)　[MSJLの設定手順](../../../data/msjl/README.md)
+[推力履歴を操作する（HTML）](thrust-viewer.html)　[スライドを読む（全22枚、PDF）](hddp-thrust.pdf)　[Marp原稿](hddp-thrust.md)　[HTML](hddp-thrust.html)　[MSJLの設定手順](../../../examples/missions/README.md)
 
 太陽中心の40区間の例で、全区間の初期推力をゼロにして最適化した。**飛行348.79日のうち17区間、合計148.23575日でスロットルがゼロになり、この間の質量減少は0 kgだった。** 終端質量は603.264131 kg。残りの23区間を含め、指令から計算した消費量と状態の質量差のずれは1区間当たり最大約1.74 × 10⁻¹³ kgだった。
 
@@ -68,7 +68,7 @@ $$
 
 - 4変数形式の既定は `throttle_step="projected"`。ゼロ推力で方向の感度が消えるため、探索時だけ $\mathbf w=\tau\mathbf d$ と置き、$\|\mathbf w\|\leq\tau\leq 1$ へ射影する一次法を使う。伝播と再開用データには元の4変数を使う。二次近似による従来の更新は `solve(problem; throttle_step="hddp")` で選べる。
 - 無次元終端残差の最大絶対値、入力範囲、線形化した制約の残差と一次最適性を調べる。`stationarity_gap` は更新の判定前、目的値と残差は判定後。反復数には最後の収束確認を含む。収束は大域最適性を保証しない。
-- MSJL用の共通設定は [config-native001.toml](../../../data/msjl/config-native001.toml)、初期推定は [iniguess001.toml](../../../data/msjl/iniguess001.toml)、HDDP専用の設定は [hddp-native001.toml](../../../data/msjl/hddp-native001.toml) を使う。共通設定の `[auxdata]` で `nu = 4`、`control_formulation = "magnitude_relaxed_direction"`、`massflow_model = "native"` を指定する。HDDPでは補足の先頭に明示した `control_formulation` が優先される。
+- MSJL用の共通設定は [config-native001.toml](../../../examples/missions/two_arc_rendezvous/config-native001.toml)、初期推定は [iniguess001.toml](../../../examples/missions/two_arc_rendezvous/iniguess001.toml)、HDDP専用の設定は [hddp-native001.toml](../../../examples/missions/two_arc_rendezvous/hddp-native001.toml) を使う。共通設定の `[auxdata]` で `nu = 4`、`control_formulation = "magnitude_relaxed_direction"`、`massflow_model = "native"` を指定する。HDDPでは補足の先頭に明示した `control_formulation` が優先される。
 - MSJLの `control_fwd` は物理推力3成分 [N]、`native_control_fwd` はスロットルと方向の4成分。HDDP独自の `restart.toml` の `control_fwd` はモデル単位の制御列なので、再開時に同じモデルと上限を指定する。Sundman 103は `TwoBodySundman(control_formulation=:magnitude_relaxed_direction, max_thrust=0.07)` を使う。このモデルでは無次元の0.07が0.700 Nに相当する。
 
 ## 数値例と比較条件
@@ -119,7 +119,7 @@ $$
 $j = @('--startup-file=no','--project=.','--compiled-modules=no','--pkgimages=no','--threads=4')
 $d = 'docs/review/2026-12-12-thrust'
 julia @j -e 'using Pkg; Pkg.instantiate(;allow_autoprecomp=false)'
-julia @j scripts/run-msjl.jl data/msjl/config-native001.toml data/msjl/iniguess001.toml data/msjl/hddp-native001.toml native001 --plot
+julia @j scripts/run-msjl.jl examples/missions/two_arc_rendezvous/config-native001.toml examples/missions/two_arc_rendezvous/iniguess001.toml examples/missions/two_arc_rendezvous/hddp-native001.toml native001 --plot
 julia @j scripts/plot-thrust.jl "$d/results/transfer-native/thrust.csv" figures-new
 ```
 

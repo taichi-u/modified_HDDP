@@ -1,0 +1,12 @@
+title = "入力上限付き最小エネルギー制御"
+model = "lqr"
+
+# x[k+1] = A*x[k] + B*u[k]. Rows of A in model units. / 状態遷移行列は行ごとに記述（モデル単位）。
+A = [[1.0, 0.15], [0.0, 1.0]]
+B = [0.0, 0.25]
+xf_target = [0.0, 0.0]
+max_thrust = 0.8
+
+# Running and terminal weights / 区間費用と終端費用の重み
+cu = 1.0
+cxf = [0.1, 0.1]
