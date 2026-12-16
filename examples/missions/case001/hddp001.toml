@@ -16,7 +16,9 @@ tol_stationarity = 1e-8
 propagation = "continuous_thrust"
 
 [trust_region]
-"Δ_ini" = 10.0
+# Duration and mass errors are about 2e-5 to 3e-5 in scaled units.
+# Start near that scale to keep the nearly redundant link from driving both durations to their bounds.
+"Δ_ini" = 0.001
 epsilon_2 = 0.5
 
 [optimality]

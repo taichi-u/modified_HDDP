@@ -82,6 +82,20 @@ end
     end
 end
 
+@testset "Signed transfer remains feasible under small mass perturbations" begin
+    config, extra = TOML.parsefile(cfg), TOML.parsefile(sup)
+    for delta_kg in (-1e-8, 1e-8)
+        guess = TOML.parsefile(ini)
+        guess["phase"][1]["state_node"][7] += delta_kg
+        c = H.recursive_msjl_case(config, guess, extra, basename(ini))
+        st, _, z = solve(c.problem; c.options...)
+        @test is_converged(st)
+        @test z.residual_inf <= 1e-10 && z.optimality.kkt_residual <= 1e-8
+        @test z.cost < 1e-17
+        @test [1e6 * phase.w[1] for phase in z.phases] ≈ [3600., 3600.] atol = 2e-4
+    end
+end
+
 @testset "Link signs, configuration errors and solver isolation" begin
     config = TOML.parsefile(cfg)
     guess = TOML.parsefile(ini)
