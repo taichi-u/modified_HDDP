@@ -201,7 +201,7 @@ using LinearAlgebra
         @test last(t, :phase_constraint)[2] == 10
     end
 
-    @testset "Four returned trajectories and independent costs" begin
+    @testset "LQR, bounded LQR and double integrator / Returned trajectories and restart costs" begin
         for (name, model, data, options) in (
             ("standard", LQR(), init, config),
             ("bounded", LQR(cxf=[.1,.1], max_thrust=.8), init,
@@ -220,7 +220,10 @@ using LinearAlgebra
             if name == "integrator"
                 st2, t2, z2 = solve(HDDP(model, generate_trjdata(z)); is_silent=true)
                 @test st2 == :optimal
-                @test last(t2, :cost)[2] == J
+                # Compare like-for-like totals exactly. The independent array sum above
+                # can round differently from the solver's stage-by-stage accumulation.
+                # 再開前後の逐次和は完全一致を要求。配列の独立総和は上の許容差で検査する。
+                @test last(t2, :cost)[2] == last(t, :cost)[2]
                 @test z.x_all == z2.x_all && z.u_all == z2.u_all
             end
         end
