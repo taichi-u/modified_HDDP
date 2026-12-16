@@ -26,7 +26,7 @@ status, trace, result = solve(prob; trust_region = (
 ```
 
 - `HDDP` と `RecursiveHDDP` の既定は `symmetric`。**変更前の従来版の判定を再現するには `one_sided` を指定する。** 4変数の `TwoBodyProblem` を `HDDP` 経由で解くアダプターの外側の幅は従来どおり0.5、他は0.1。設定表で変更できる。
-- [設定読込](../../../src/core/options.jl#L20-L73) は表、辞書、TOMLパスに対応。旧表記 `ϵ1`、`ϵ2`、`κ` も有効。$0\le\epsilon_1<\epsilon_2<1,\ 0<\kappa<1$。未知の規則、同じ項目を別名で二重指定した表、異なる値の直接指定と表の併用はエラー。既存の再帰版 `use_filter=true` は `symmetric_filter` と同じ意味を持つ。
+- [設定読込](../../../src/core/options.jl#L21-L74) は表、辞書、TOMLパスに対応。旧表記 `ϵ1`、`ϵ2`、`κ` も有効。$0\le\epsilon_1<\epsilon_2<1,\ 0<\kappa<1$。未知の規則、同じ項目を別名で二重指定した表、異なる値の直接指定と表の併用はエラー。既存の再帰版 `use_filter=true` は `symmetric_filter` と同じ意味を持つ。
 - [MSJL補足設定](../../../data/msjl/README.md) は `[trust_region]` と既存の `[solver.trust_region]` のどちらか一方を使う。既存の `hddp-native001.toml` の幅0.5を維持するときは、後者に `acceptance_rule` だけを追記すればよい。
 - MSJLの `hddp-result.toml` には `diagnostics.acceptance_rule` と、`history` 以下に `ratio`、`decision`、`update`、`dj_exp`、`dj_act`、`trust_radius_before`、`trust_radius_after`、`ratio_cancelled` が残る。履歴のない0反復では実行規則の記録もない。設定をコマンドから一時的に上書きした場合、再開時の入力表は元の補足設定を引き継ぐ。
 
@@ -50,7 +50,7 @@ $$
 
 [Filter](../../../src/hddp/variants.jl#L24-L33) には初期点から、拡張項を除いた相平均の費用 $h$ と、連結した境界等式の2ノルムを相数で割った $f$ の非支配点を残す。外帯では全既存点について $h_\mathrm{new}<h_i$ または $f_\mathrm{new}<f_i$ が必要。内帯では支配されていても採択する。支配された点はFilterに残さない。棄却時はFilterも基準軌道も変更しない。区間不等式は別途検査する。
 
-[再帰版](../../../src/hddp/forward_sweep.jl#L63-L79) の比は乗数項・二乗ペナルティ項込みの変化を使い、[従来版](../../../src/hddp/legacy/solve.jl#L206-L228) は従来の費用と乗数項を使う。規則を変えても各版の後退計算と目的関数の定義は同じ。今回の多周回試験はすべて `RecursiveHDDP` のみで解いた。
+[再帰版](../../../src/hddp/forward_sweep.jl#L63-L79) の比は乗数項・二乗ペナルティ項込みの変化を使い、[従来版](../../../comparison/legacy_hddp/solve.jl#L231-L253) は従来の費用と乗数項を使う。規則を変えても各版の後退計算と目的関数の定義は同じ。今回の多周回試験はすべて `RecursiveHDDP` のみで解いた。
 
 - `ER` と `actual` は符号付き変化。予測以上の減少は $\Delta J<ER<0$。両方正のときは比が大きくても拡張目的が増えている。拡張目的の減少だけで燃料消費が改善したとも限らない。
 - 非有限の比は全規則で棄却。再帰版では以前からの丸め相殺処理を維持した。予測と実変化が丸め誤差内で一致し、予測がほぼゼロで、制約違反が半分未満になるときだけ比を1に置く。該当する行は `cancelled=true` で識別できる。

@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="395" viewBox="0 0 1120 395"><title>MSJL推力履歴。慣性系ECLIPJ2000で各区間の指令を一定に保持</title>
+<rect width="100%" height="100%" fill="white"/>
+<text x="304" y="30" text-anchor="middle" font-family="Yu Gothic, Meiryo, sans-serif" font-size="22" font-weight="700" fill="#123450">3入力　平滑化した質量流量</text>
+<text x="63" y="62" text-anchor="end" font-family="Yu Gothic, Meiryo, sans-serif" font-size="17" font-weight="500" fill="#49677b">mN</text>
+<path d="M81,320.0 L527,320.0" stroke="#dde7ef" stroke-width="1" stroke-dasharray="none" fill="none"/>
+<text x="67" y="326.0" text-anchor="end" font-family="Yu Gothic, Meiryo, sans-serif" font-size="17" font-weight="500" fill="#49677b">-20</text>
+<path d="M81,267.5 L527,267.5" stroke="#dde7ef" stroke-width="1" stroke-dasharray="none" fill="none"/>
+<text x="67" y="273.5" text-anchor="end" font-family="Yu Gothic, Meiryo, sans-serif" font-size="17" font-weight="500" fill="#49677b">-10</text>
+<path d="M81,215.0 L527,215.0" stroke="#a9c1cf" stroke-width="1" stroke-dasharray="none" fill="none"/>
+<text x="67" y="221.0" text-anchor="end" font-family="Yu Gothic, Meiryo, sans-serif" font-size="17" font-weight="500" fill="#49677b">0</text>
+<path d="M81,162.5 L527,162.5" stroke="#dde7ef" stroke-width="1" stroke-dasharray="none" fill="none"/>
+<text x="67" y="168.5" text-anchor="end" font-family="Yu Gothic, Meiryo, sans-serif" font-size="17" font-weight="500" fill="#49677b">10</text>
+<path d="M81,110.0 L527,110.0" stroke="#dde7ef" stroke-width="1" stroke-dasharray="none" fill="none"/>
+<text x="67" y="116.0" text-anchor="end" font-family="Yu Gothic, Meiryo, sans-serif" font-size="17" font-weight="500" fill="#49677b">20</text>
+<path d="M81.0,71 L81.0,320.0" stroke="#dce6ec" stroke-width="1" stroke-dasharray="4 5" fill="none"/>
+<text x="81.0" y="348" text-anchor="middle" font-family="Yu Gothic, Meiryo, sans-serif" font-size="18" font-weight="500" fill="#49677b">0</text>
+<path d="M304.0,71 L304.0,320.0" stroke="#dce6ec" stroke-width="1" stroke-dasharray="4 5" fill="none"/>
+<text x="304.0" y="348" text-anchor="middle" font-family="Yu Gothic, Meiryo, sans-serif" font-size="18" font-weight="500" fill="#49677b">30</text>
+<path d="M527.0,71 L527.0,320.0" stroke="#dce6ec" stroke-width="1" stroke-dasharray="4 5" fill="none"/>
+<text x="527.0" y="348" text-anchor="middle" font-family="Yu Gothic, Meiryo, sans-serif" font-size="18" font-weight="500" fill="#49677b">60</text>
+<text x="304" y="382" text-anchor="middle" font-family="Yu Gothic, Meiryo, sans-serif" font-size="19" font-weight="500" fill="#49677b">経過時間 [min]</text>
+<path d="M103,55 L143,55" stroke="#123450" stroke-width="4" stroke-dasharray="none" fill="none"/>
+<text x="153" y="62" text-anchor="start" font-family="Yu Gothic, Meiryo, sans-serif" font-size="19" font-weight="700" fill="#123450">‖F‖</text>
+<path d="M81.0,158.03256896679582 L304.0,158.03256896679582" stroke="#123450" stroke-width="3.5" stroke-dasharray="none" fill="none"/>
+<path d="M304.0,158.02552475342983 L527.0,158.02552475342983" stroke="#123450" stroke-width="3.5" stroke-dasharray="none" fill="none"/>
+<path d="M304.0,158.03256896679582 L304.0,158.02552475342983" stroke="#123450" stroke-width="2" stroke-dasharray="none" fill="none"/>
+<path d="M212,55 L252,55" stroke="#ae461b" stroke-width="4" stroke-dasharray="11 5" fill="none"/>
+<text x="262" y="62" text-anchor="start" font-family="Yu Gothic, Meiryo, sans-serif" font-size="19" font-weight="700" fill="#ae461b">Fx</text>
+<path d="M81.0,249.21222169262842 L304.0,249.21222169262842" stroke="#ae461b" stroke-width="3.5" stroke-dasharray="11 5" fill="none"/>
+<path d="M304.0,249.21921126540184 L527.0,249.21921126540184" stroke="#ae461b" stroke-width="3.5" stroke-dasharray="11 5" fill="none"/>
+<path d="M304.0,249.21222169262842 L304.0,249.21921126540184" stroke="#ae461b" stroke-width="2" stroke-dasharray="11 5" fill="none"/>
+<path d="M321,55 L361,55" stroke="#007573" stroke-width="4" stroke-dasharray="none" fill="none"/>
+<text x="371" y="62" text-anchor="start" font-family="Yu Gothic, Meiryo, sans-serif" font-size="19" font-weight="700" fill="#007573">Fy</text>
+<path d="M81.0,169.44989478211272 L304.0,169.44989478211272" stroke="#007573" stroke-width="3.5" stroke-dasharray="none" fill="none"/>
+<path d="M304.0,169.44633483484395 L527.0,169.44633483484395" stroke="#007573" stroke-width="3.5" stroke-dasharray="none" fill="none"/>
+<path d="M304.0,169.44989478211272 L304.0,169.44633483484395" stroke="#007573" stroke-width="2" stroke-dasharray="none" fill="none"/>
+<path d="M430,55 L470,55" stroke="#235ead" stroke-width="4" stroke-dasharray="3 5" fill="none"/>
+<text x="480" y="62" text-anchor="start" font-family="Yu Gothic, Meiryo, sans-serif" font-size="19" font-weight="700" fill="#235ead">Fz</text>
+<path d="M81.0,214.99987070756498 L304.0,214.99987070756498" stroke="#235ead" stroke-width="3.5" stroke-dasharray="3 5" fill="none"/>
+<path d="M304.0,214.99987084867954 L527.0,214.99987084867954" stroke="#235ead" stroke-width="3.5" stroke-dasharray="3 5" fill="none"/>
+<path d="M304.0,214.99987070756498 L304.0,214.99987084867954" stroke="#235ead" stroke-width="2" stroke-dasharray="3 5" fill="none"/>
+<text x="865" y="30" text-anchor="middle" font-family="Yu Gothic, Meiryo, sans-serif" font-size="22" font-weight="700" fill="#123450">4入力　マスリークなし</text>
+<text x="624" y="62" text-anchor="end" font-family="Yu Gothic, Meiryo, sans-serif" font-size="17" font-weight="500" fill="#49677b">mN</text>
+<path d="M642,320.0 L1088,320.0" stroke="#dde7ef" stroke-width="1" stroke-dasharray="none" fill="none"/>
+<text x="628" y="326.0" text-anchor="end" font-family="Yu Gothic, Meiryo, sans-serif" font-size="17" font-weight="500" fill="#49677b">-20</text>
+<path d="M642,267.5 L1088,267.5" stroke="#dde7ef" stroke-width="1" stroke-dasharray="none" fill="none"/>
+<text x="628" y="273.5" text-anchor="end" font-family="Yu Gothic, Meiryo, sans-serif" font-size="17" font-weight="500" fill="#49677b">-10</text>
+<path d="M642,215.0 L1088,215.0" stroke="#a9c1cf" stroke-width="1" stroke-dasharray="none" fill="none"/>
+<text x="628" y="221.0" text-anchor="end" font-family="Yu Gothic, Meiryo, sans-serif" font-size="17" font-weight="500" fill="#49677b">0</text>
+<path d="M642,162.5 L1088,162.5" stroke="#dde7ef" stroke-width="1" stroke-dasharray="none" fill="none"/>
+<text x="628" y="168.5" text-anchor="end" font-family="Yu Gothic, Meiryo, sans-serif" font-size="17" font-weight="500" fill="#49677b">10</text>
+<path d="M642,110.0 L1088,110.0" stroke="#dde7ef" stroke-width="1" stroke-dasharray="none" fill="none"/>
+<text x="628" y="116.0" text-anchor="end" font-family="Yu Gothic, Meiryo, sans-serif" font-size="17" font-weight="500" fill="#49677b">20</text>
+<path d="M642.0,71 L642.0,320.0" stroke="#dce6ec" stroke-width="1" stroke-dasharray="4 5" fill="none"/>
+<text x="642.0" y="348" text-anchor="middle" font-family="Yu Gothic, Meiryo, sans-serif" font-size="18" font-weight="500" fill="#49677b">0</text>
+<path d="M865.0,71 L865.0,320.0" stroke="#dce6ec" stroke-width="1" stroke-dasharray="4 5" fill="none"/>
+<text x="865.0" y="348" text-anchor="middle" font-family="Yu Gothic, Meiryo, sans-serif" font-size="18" font-weight="500" fill="#49677b">30</text>
+<path d="M1088.0,71 L1088.0,320.0" stroke="#dce6ec" stroke-width="1" stroke-dasharray="4 5" fill="none"/>
+<text x="1088.0" y="348" text-anchor="middle" font-family="Yu Gothic, Meiryo, sans-serif" font-size="18" font-weight="500" fill="#49677b">60</text>
+<text x="865" y="382" text-anchor="middle" font-family="Yu Gothic, Meiryo, sans-serif" font-size="19" font-weight="500" fill="#49677b">経過時間 [min]</text>
+<path d="M664,55 L704,55" stroke="#123450" stroke-width="4" stroke-dasharray="none" fill="none"/>
+<text x="714" y="62" text-anchor="start" font-family="Yu Gothic, Meiryo, sans-serif" font-size="19" font-weight="700" fill="#123450">‖F‖</text>
+<path d="M642.0,180.89803115227014 L865.0,180.89803115227014" stroke="#123450" stroke-width="3.5" stroke-dasharray="none" fill="none"/>
+<path d="M865.0,89.97854203829148 L1088.0,89.97854203829148" stroke="#123450" stroke-width="3.5" stroke-dasharray="none" fill="none"/>
+<path d="M865.0,180.89803115227014 L865.0,89.97854203829148" stroke="#123450" stroke-width="2" stroke-dasharray="none" fill="none"/>
+<path d="M773,55 L813,55" stroke="#ae461b" stroke-width="4" stroke-dasharray="11 5" fill="none"/>
+<text x="823" y="62" text-anchor="start" font-family="Yu Gothic, Meiryo, sans-serif" font-size="19" font-weight="700" fill="#ae461b">Fx</text>
+<path d="M642.0,184.4875271645009 L865.0,184.4875271645009" stroke="#ae461b" stroke-width="3.5" stroke-dasharray="11 5" fill="none"/>
+<path d="M865.0,314.15675470595534 L1088.0,314.15675470595534" stroke="#ae461b" stroke-width="3.5" stroke-dasharray="11 5" fill="none"/>
+<path d="M865.0,184.4875271645009 L865.0,314.15675470595534" stroke="#ae461b" stroke-width="2" stroke-dasharray="11 5" fill="none"/>
+<path d="M882,55 L922,55" stroke="#007573" stroke-width="4" stroke-dasharray="none" fill="none"/>
+<text x="932" y="62" text-anchor="start" font-family="Yu Gothic, Meiryo, sans-serif" font-size="19" font-weight="700" fill="#007573">Fy</text>
+<path d="M642.0,199.77064411229196 L865.0,199.77064411229196" stroke="#007573" stroke-width="3.5" stroke-dasharray="none" fill="none"/>
+<path d="M865.0,138.85341145491645 L1088.0,138.85341145491645" stroke="#007573" stroke-width="3.5" stroke-dasharray="none" fill="none"/>
+<path d="M865.0,199.77064411229196 L865.0,138.85341145491645" stroke="#007573" stroke-width="2" stroke-dasharray="none" fill="none"/>
+<path d="M991,55 L1031,55" stroke="#235ead" stroke-width="4" stroke-dasharray="3 5" fill="none"/>
+<text x="1041" y="62" text-anchor="start" font-family="Yu Gothic, Meiryo, sans-serif" font-size="19" font-weight="700" fill="#235ead">Fz</text>
+<path d="M642.0,215.0000008795871 L865.0,215.0000008795871" stroke="#235ead" stroke-width="3.5" stroke-dasharray="3 5" fill="none"/>
+<path d="M865.0,214.99999859962506 L1088.0,214.99999859962506" stroke="#235ead" stroke-width="3.5" stroke-dasharray="3 5" fill="none"/>
+<path d="M865.0,215.0000008795871 L865.0,214.99999859962506" stroke="#235ead" stroke-width="2" stroke-dasharray="3 5" fill="none"/>
+</svg>

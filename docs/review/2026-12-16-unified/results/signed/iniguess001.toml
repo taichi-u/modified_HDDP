@@ -1,0 +1,30 @@
+title = "Two-hour solar transfer, perturbed masses and durations"
+
+[[phase]]
+control_back = []
+control_formulation = "magnitude_relaxed_direction"
+control_fwd = [0.1, 0.23000000000000004, 0.2, 0.13999999999999999, 0.009999999999999998, -0.06999999999999999]
+effective_dm_eps = 0.0
+et_node = 8.0e8
+massflow_model = "native"
+native_control_back = []
+native_control_fwd = [0.44766058571198786, 0.4467670516087703, 0.8935341032175406, 0.044676705160877024, 0.5564171097297422, 0.8267179278930279, 0.5032196082827126, -0.2516098041413563]
+state_node = [1.0e8, 0.0, 0.0, 0.0, 36.43, 0.0, 999.9999999999987]
+tau_back = []
+tau_fwd = [0.0, 0.5, 1.0]
+tof_back = 0.0
+tof_fwd = 3599.9999999462243
+[[phase]]
+control_back = [0.21, 0.05, -0.04, -0.19000000000000003, 0.25, 0.07999999999999999]
+control_formulation = "magnitude_relaxed_direction"
+control_fwd = []
+effective_dm_eps = 0.0
+et_node = 8.000072e8
+massflow_model = "native"
+native_control_back = [0.657875368135941, 0.6384187953260057, -0.12160358006209633, 0.760022375388102, 0.42426406871192857, 0.23570226039551584, -0.8956685895029601, 0.3771236166328253]
+native_control_fwd = []
+state_node = [9.999965958986706e7, 262298.11304337543, 0.3402346735577752, -0.09449079390044247, 36.43007267036773, 0.0004860403198349441, 999.904301966409]
+tau_back = [0.0, 0.5, 1.0]
+tau_fwd = []
+tof_back = -3599.9999999460188
+tof_fwd = 0.0

@@ -53,7 +53,7 @@ minimum_reduced_eigenvalue = 0.0
 | `kkt_residual` | 主実行可能性・双対実行可能性・停留性・相補性の最大値 | ≤ 上限 |
 | `minimum_reduced_eigenvalue` | 局所の最小化ブロックと符号反転した乗数ブロックの最小固有値の最小値 | **> 下限** |
 
-[読み込み・判定](../../../src/core/options.jl#L87) ・ [再帰版](../../../src/hddp/solve.jl#L104) ・ [単相版](../../../src/hddp/legacy/solve.jl#L178) ・ [符号と閾値の単体試験](../../../test/unit/paper_audit.jl#L59) ・ [MSJL往復](../../../test/unit/paper_audit.jl#L167)
+[読み込み・判定](../../../src/core/options.jl#L88) ・ [再帰版](../../../src/hddp/solve.jl#L111) ・ [比較用の旧単相版](../../../comparison/legacy_hddp/solve.jl#L203) ・ [符号と閾値の単体試験](../../../test/unit/paper_audit.jl#L60) ・ [MSJL往復](../../../test/unit/paper_audit.jl#L172)
 
 Part 1 §5.4.3 の3条件は ER、$f=\|[\psi_1;\ldots;\psi_M]\|_2/M$、局所の正定値性・負定値性。明示設定の主実行可能性は最大ノルムであり $f$ とは異なる。KKTの詳細検査は拡張機能。再帰版の既定判定では $|ER|$、$f$、最大不等式違反、曲率に加え後退計算中の `sweep_stationarity` を使う。単相の従来版では従来の費用・終端残差・制御実行可能性を使う。
 

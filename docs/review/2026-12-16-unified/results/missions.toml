@@ -1,0 +1,58 @@
+[fuel]
+checks = 100
+kkt = 3.156229035729251e8
+residual = 0.1704595911320439
+status = "max_iterations"
+
+[[multirevolution]]
+case = 1
+checks = 1
+kkt = 2.493538708847609e-11
+mass_kg = 655.9012029391346
+max_scaled_change = 0.0
+primal = 2.493538708847609e-11
+status = "first_order_converged"
+[[multirevolution]]
+case = 2
+checks = 1
+kkt = 1.833600439885008e-9
+mass_kg = 656.0956989435477
+max_scaled_change = 0.0
+primal = 9.895591505920958e-11
+status = "first_order_converged"
+[[multirevolution]]
+case = 3
+checks = 1
+kkt = 9.448276900442254e-10
+mass_kg = 654.5598661067573
+max_scaled_change = 0.0
+primal = 7.274967476683749e-11
+status = "first_order_converged"
+[[multirevolution]]
+case = 4
+checks = 1
+kkt = 1.016122990767478e-8
+mass_kg = 651.4912233601564
+max_scaled_change = 0.0
+primal = 9.040654829136267e-11
+status = "first_order_converged"
+
+[reference]
+checks = 0
+mass_gap_kg = 9.254108590539545e-11
+mass_kg = 603.264130729545
+position_gap_km = 9.636041838014377e-6
+scaled = 9.254108590539544e-14
+velocity_gap_km_s = 1.1847006781950267e-12
+
+[rk4]
+link_m_kg = 2.2737367544323206e-13
+link_r_km = 3.9261034269025245e-6
+link_t_s = 0.0
+link_v_km_s = 1.4142011627616286e-12
+max_m_kg = 7.503331289626658e-12
+max_r_km = 3.9259321056633656e-6
+max_v_km_s = 1.4147107706738425e-12
+recompute_checks = 10
+recompute_kkt = 3.946149817182003e-11
+restart_max_scaled = 0.0

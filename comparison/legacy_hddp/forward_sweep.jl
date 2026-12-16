@@ -1,7 +1,3 @@
-terminal_cost_diff(model, xf, p, dϕ, dψ) = phase_cost_func_diff(model, xf, p, dϕ)
-
-stage_value(model, x, u, k, p) = stage_cost_func(model, x[:, k], u[:, k], NaN, p)[1]
-
 """
 Propagate the trial controls in traj_new and evaluate costs in model units.
 Use policy = nothing for an open-loop rollout. Otherwise the caller has

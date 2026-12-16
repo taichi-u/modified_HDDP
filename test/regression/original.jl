@@ -12,8 +12,12 @@
         hddp_status, trace, results = solve(prob; config...)
 
         @test hddp_status == :optimal
-        @test (length(trace[:cost]) - 1) == 1 # LQR must be solved by 1 iteration
-        @test last(trace, :cost)[2] ≈ 14.393071762466771 atol = 1.0e-12
+        # Minimum energy with both terminal equalities / 終端位置・速度を満たす最小エネルギー解
+        k = 19:-1:-19
+        reference = (10 / (0.15 * 0.25 * sum(abs2, k))) .* k
+        @test norm(results.x_all[:, end], Inf) < 1e-10
+        @test vec(results.u_all) ≈ reference atol = 1e-10
+        @test last(trace, :cost)[2] ≈ sum(abs2, reference) atol = 1e-12
     end
 
     @testset "Run Constrained Linear-Quadratic Regurator Problem" begin

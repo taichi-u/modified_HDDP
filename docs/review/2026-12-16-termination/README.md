@@ -138,9 +138,9 @@ minimum_reduced_eigenvalue = 1e-13
 |---|---|---|
 | 停止と品質の分類、数値失敗 | [optimality.jl](../../../src/hddp/optimality.jl#L13) | [5項目の許容値ちょうどと1刻み超過](../../../test/unit/termination.jl#L11) |
 | 残差と随伴 | [kkt.jl](../../../src/diagnostics/kkt.jl#L33) | [混合制約と乗数の符号](../../../test/unit/paper_audit.jl#L85) |
-| 再帰版の返却点 | [solve.jl](../../../src/hddp/solve.jl#L89) | [反復上限、固定成分、非有限値](../../../test/unit/termination.jl#L41) |
-| 単相従来版の返却点 | [solve.jl](../../../src/hddp/legacy/solve.jl#L271) | [最終採択と制御則](../../../test/integration/policy.jl#L8) |
-| 4変数・MSJL出力 | [single.jl](../../../src/hddp/single.jl#L53) 、[msjl.jl](../../../src/io/msjl.jl#L325) | [再読込と誤ったステータスの拒否](../../../test/unit/termination.jl#L91) |
+| 再帰版の返却点 | [solve.jl](../../../src/hddp/solve.jl#L93) | [反復上限、固定成分、非有限値](../../../test/unit/termination.jl#L41) |
+| 単相従来版の返却点 | [solve.jl](../../../comparison/legacy_hddp/solve.jl#L296) | [最終採択と制御則](../../../test/integration/policy.jl#L8) |
+| モデル入力・MSJL出力 | [single.jl](../../../src/hddp/single.jl#L95) 、[msjl.jl](../../../src/io/msjl.jl#L325) | [再読込と誤ったステータスの拒否](../../../test/unit/termination.jl#L91) |
 
 リポジトリ直下から空の出力先へ実行する。以下はパッケージキャッシュを使わない Windows での例。図を描くときは `extended.csv` と `integrator.csv` を同じ入力ディレクトリに置く。
 

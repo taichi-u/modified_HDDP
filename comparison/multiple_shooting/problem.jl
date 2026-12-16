@@ -80,7 +80,7 @@ struct ShootingPhase{M}
         new{typeof(model)}(model, Matrix{Float64}(controls), direction, dt, optimize_controls)
     end
 end
-ShootingPhase(p::HDDP; kwargs...) = ShootingPhase(p.model, p.u_all_guess; kwargs...)
+ShootingPhase(p::ModelHDDP; kwargs...) = ShootingPhase(p.model, p.u_all_guess; kwargs...)
 
 """
     MultiPhaseProblem(phases, nodes; epoch_s=0, parameters=[],

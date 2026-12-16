@@ -2,8 +2,6 @@ module HybridDifferentialDynamicProgramming
 using ValueHistories
 using ForwardDiff
 using Printf
-using OSQP
-using TensorOperations
 using Dates
 using TOML
 using NamedTupleTools
@@ -63,12 +61,8 @@ include("diagnostics/curvature.jl")
 include("hddp/optimality.jl")
 include("hddp/solve.jl")
 
-# Single-phase API and compatibility / 単相 API と従来版
+# Single-phase input and result adapters / 単相の入力・出力変換
 include("hddp/single.jl")
-include("hddp/legacy/diagnostics.jl")
-include("hddp/legacy/forward_sweep.jl")
-include("hddp/legacy/backward_sweep.jl")
-include("hddp/legacy/solve.jl")
 include("hddp/dispatch.jl")
 
 include("io/hddp.jl")

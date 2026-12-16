@@ -40,7 +40,7 @@
         st2,t2,z2 = solve(p;cfg...,is_silent=true)
         @test st2 == :optimal && z2.policy.outcome == :converged
         @test z2.policy.x_ref == z2.x_all
-        @test z2.policy.iteration == 2 && z2.policy.λ_ref == z2.λ
+        @test z2.policy.iteration == length(t2[:update]) && z2.policy.λ_ref == z2.λ
         plain = last(solve(p;cfg...,is_silent=true,record_policy=false))
         @test isnothing(plain.policy)
         @test plain.u_all == z2.u_all && plain.x_all == z2.x_all && plain.λ == z2.λ

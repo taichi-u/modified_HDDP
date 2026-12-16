@@ -355,6 +355,7 @@ function msjl_diagnostics(c, status, trace, traj, history = thrust_history(c.pro
         "hddp_dm_eps" => model.params.dm_eps,
         "hddp_control_formulation" => model.params.control_formulation,
         "hddp_massflow_model" => native ? "native" : "physical_norm",
+        "method" => string(traj.method),
         "step_method" => isempty(keys(trace)) ? "none" : "hddp",
         "mass_used_kg" => mass,
         "predicted_mass_used_kg" => predicted,
@@ -377,7 +378,7 @@ function msjl_diagnostics(c, status, trace, traj, history = thrust_history(c.pro
         out["diagnostics"]["acceptance_rule"] = last(trace, :acceptance_rule)[2]
     end
     if haskey(trace, :stationarity)
-        out["diagnostics"]["recursion"] = haskey(trace, :sweep_stationarity) ? "part1" : "legacy"
+        out["diagnostics"]["recursion"] = traj.method == :recursive_hddp ? "part1" : "legacy"
         out["diagnostics"]["last_stationarity"] = last(trace, :stationarity)[2]
         out["diagnostics"]["tested_iteration"] = last(trace, :stationarity)[1]
         out["diagnostics"]["optimality_reference"] = "before_trial"

@@ -1,9 +1,11 @@
 # The thrust law stays fixed. Only the search step and initial controls change.
 using HybridDifferentialDynamicProgramming, LinearAlgebra, Test, TOML
 
+include(joinpath(@__DIR__, "..", "..", "..", "comparison", "Comparison.jl"))
+
 function quadratic_test(p, tolerance, iterations; restart)
     # Reproduce the pre-recursion HDDP sweep used in this historical table.
-    st,t,z = HybridDifferentialDynamicProgramming.solve_hddp(p, true; max_minor_iter=iterations,
+    st,t,z = Comparison.solve_legacy(p; max_minor_iter=iterations,
                    tol_feasible=tolerance,is_silent=true)
     m = p.model
     r = norm(phase_constraint_func(m,z.x_all[:,end],z.p),Inf)
@@ -12,10 +14,10 @@ function quadratic_test(p, tolerance, iterations; restart)
     @test maximum(stage_constraint_func(m,z.x_all,z.u_all,NaN,z.p)) < 1e-12
     @test all(iszero,h.mass_used_kg[iszero.(z.u_all[1,:])])
     @test maximum(abs,h.mass_used_kg-h.predicted_mass_used_kg) < 1e-9
-    @test st != :solved || r < tolerance
+    @test !is_converged(st) || r < tolerance
     @test last(t,:phase_constraint)[2] == r
     if restart
-        @test st == :solved
+        @test is_converged(st)
         @test !any(values(t,:update))
         @test z.u_all ≈ p.u_all_guess atol=1e-14
     end

@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="357" viewBox="0 0 1120 357"><title>再帰版と従来版の所要時間・累積割当量の比。1は同じ値</title>
+<rect width="100%" height="100%" fill="white"/>
+<text x="397" y="29" text-anchor="middle" font-family="Yu Gothic, Meiryo, sans-serif" font-size="24" font-weight="700" fill="#123450">実行時間の比</text>
+<path d="M212,63 L212,300" stroke="#d3e1e8" stroke-width="1" stroke-dasharray="none" fill="none"/>
+<text x="212" y="333" text-anchor="middle" font-family="Yu Gothic, Meiryo, sans-serif" font-size="19" font-weight="500" fill="#49677b">0</text>
+<path d="M304.5,63 L304.5,300" stroke="#d3e1e8" stroke-width="1" stroke-dasharray="none" fill="none"/>
+<text x="304.5" y="333" text-anchor="middle" font-family="Yu Gothic, Meiryo, sans-serif" font-size="19" font-weight="500" fill="#49677b">0.5</text>
+<path d="M397,63 L397,300" stroke="#557080" stroke-width="2" stroke-dasharray="none" fill="none"/>
+<text x="397" y="333" text-anchor="middle" font-family="Yu Gothic, Meiryo, sans-serif" font-size="19" font-weight="500" fill="#49677b">1</text>
+<path d="M489.5,63 L489.5,300" stroke="#d3e1e8" stroke-width="1" stroke-dasharray="none" fill="none"/>
+<text x="489.5" y="333" text-anchor="middle" font-family="Yu Gothic, Meiryo, sans-serif" font-size="19" font-weight="500" fill="#49677b">1.5</text>
+<path d="M582,63 L582,300" stroke="#d3e1e8" stroke-width="1" stroke-dasharray="none" fill="none"/>
+<text x="582" y="333" text-anchor="middle" font-family="Yu Gothic, Meiryo, sans-serif" font-size="19" font-weight="500" fill="#49677b">2</text>
+<text x="189" y="98" text-anchor="end" font-family="Yu Gothic, Meiryo, sans-serif" font-size="19" font-weight="700" fill="#123450">LQR</text>
+<path d="M397,91 L471.1714811757983,91" stroke="#ae461b" stroke-width="10" stroke-dasharray="none" fill="none"/>
+<circle cx="471.1714811757983" cy="91" r="8" fill="#ae461b"/>
+<text x="486.1714811757983" y="98" text-anchor="start" font-family="Yu Gothic, Meiryo, sans-serif" font-size="20" font-weight="700" fill="#ae461b">1.40</text>
+<text x="189" y="159" text-anchor="end" font-family="Yu Gothic, Meiryo, sans-serif" font-size="19" font-weight="700" fill="#123450">上限制約付きLQR</text>
+<path d="M397,152 L290.38907784058637,152" stroke="#007573" stroke-width="10" stroke-dasharray="none" fill="none"/>
+<circle cx="290.38907784058637" cy="152" r="8" fill="#007573"/>
+<text x="275.38907784058637" y="159" text-anchor="end" font-family="Yu Gothic, Meiryo, sans-serif" font-size="20" font-weight="700" fill="#007573">0.42</text>
+<text x="189" y="220" text-anchor="end" font-family="Yu Gothic, Meiryo, sans-serif" font-size="19" font-weight="700" fill="#123450">DoubleIntegrator</text>
+<path d="M397,213 L328.8825162618663,213" stroke="#007573" stroke-width="10" stroke-dasharray="none" fill="none"/>
+<circle cx="328.8825162618663" cy="213" r="8" fill="#007573"/>
+<text x="313.8825162618663" y="220" text-anchor="end" font-family="Yu Gothic, Meiryo, sans-serif" font-size="20" font-weight="700" fill="#007573">0.63</text>
+<text x="189" y="281" text-anchor="end" font-family="Yu Gothic, Meiryo, sans-serif" font-size="19" font-weight="700" fill="#123450">MSJL 3入力</text>
+<path d="M397,274 L567.7089303711493,274" stroke="#ae461b" stroke-width="10" stroke-dasharray="none" fill="none"/>
+<circle cx="567.7089303711493" cy="274" r="8" fill="#ae461b"/>
+<text x="582.7089303711493" y="281" text-anchor="start" font-family="Yu Gothic, Meiryo, sans-serif" font-size="20" font-weight="700" fill="#ae461b">1.92</text>
+<text x="863" y="29" text-anchor="middle" font-family="Yu Gothic, Meiryo, sans-serif" font-size="24" font-weight="700" fill="#123450">累積割当量の比</text>
+<path d="M678,63 L678,300" stroke="#d3e1e8" stroke-width="1" stroke-dasharray="none" fill="none"/>
+<text x="678" y="333" text-anchor="middle" font-family="Yu Gothic, Meiryo, sans-serif" font-size="19" font-weight="500" fill="#49677b">0</text>
+<path d="M770.5,63 L770.5,300" stroke="#d3e1e8" stroke-width="1" stroke-dasharray="none" fill="none"/>
+<text x="770.5" y="333" text-anchor="middle" font-family="Yu Gothic, Meiryo, sans-serif" font-size="19" font-weight="500" fill="#49677b">0.5</text>
+<path d="M863,63 L863,300" stroke="#557080" stroke-width="2" stroke-dasharray="none" fill="none"/>
+<text x="863" y="333" text-anchor="middle" font-family="Yu Gothic, Meiryo, sans-serif" font-size="19" font-weight="500" fill="#49677b">1</text>
+<path d="M955.5,63 L955.5,300" stroke="#d3e1e8" stroke-width="1" stroke-dasharray="none" fill="none"/>
+<text x="955.5" y="333" text-anchor="middle" font-family="Yu Gothic, Meiryo, sans-serif" font-size="19" font-weight="500" fill="#49677b">1.5</text>
+<path d="M1048,63 L1048,300" stroke="#d3e1e8" stroke-width="1" stroke-dasharray="none" fill="none"/>
+<text x="1048" y="333" text-anchor="middle" font-family="Yu Gothic, Meiryo, sans-serif" font-size="19" font-weight="500" fill="#49677b">2</text>
+<path d="M863,91 L1005.543293440637,91" stroke="#ae461b" stroke-width="10" stroke-dasharray="none" fill="none"/>
+<circle cx="1005.543293440637" cy="91" r="8" fill="#ae461b"/>
+<text x="1020.543293440637" y="98" text-anchor="start" font-family="Yu Gothic, Meiryo, sans-serif" font-size="20" font-weight="700" fill="#ae461b">1.77</text>
+<path d="M863,152 L792.0130538561237,152" stroke="#007573" stroke-width="10" stroke-dasharray="none" fill="none"/>
+<circle cx="792.0130538561237" cy="152" r="8" fill="#007573"/>
+<text x="777.0130538561237" y="159" text-anchor="end" font-family="Yu Gothic, Meiryo, sans-serif" font-size="20" font-weight="700" fill="#007573">0.62</text>
+<path d="M863,213 L835.307687543117,213" stroke="#007573" stroke-width="10" stroke-dasharray="none" fill="none"/>
+<circle cx="835.307687543117" cy="213" r="8" fill="#007573"/>
+<text x="820.307687543117" y="220" text-anchor="end" font-family="Yu Gothic, Meiryo, sans-serif" font-size="20" font-weight="700" fill="#007573">0.85</text>
+<path d="M863,274 L927.6869293588084,274" stroke="#ae461b" stroke-width="10" stroke-dasharray="none" fill="none"/>
+<circle cx="927.6869293588084" cy="274" r="8" fill="#ae461b"/>
+<text x="942.6869293588084" y="281" text-anchor="start" font-family="Yu Gothic, Meiryo, sans-serif" font-size="20" font-weight="700" fill="#ae461b">1.35</text>
+</svg>

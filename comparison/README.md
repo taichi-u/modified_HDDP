@@ -3,6 +3,7 @@
 このディレクトリは検証用です。Julia パッケージの `src` からは一切読み込みません。
 `solve` に別解法を追加する拡張もありません。コマンドはリポジトリのルートから実行します。
 
+- `solve_legacy(p; ...)` は [従来の単相 HDDP](legacy_hddp/solve.jl) を明示的に実行します。旧LQRの設定もこのフォルダーに保存しています。`julia --project=. comparison/legacy_hddp/verify.jl new-results` で[比較表](../docs/review/2026-12-16-unified/README.md)を再計算できます。出力先には未使用のディレクトリ名を指定します。
 - `solve_projected` は旧版の4入力用射影法です。[旧設定](hddp-native001.toml)で過去の出力を再現します。
 - `solve_shooting` は旧版の射影型多点シューティングです。下の例に限って利用します。
 - `solve_reference` は過去の混合ベンチマーク専用です。結果の `linearized` は解の周りで作った補助制御則です。評価には `reference_control` を使います。
