@@ -65,6 +65,7 @@ function stage_cost_func(model::LQR, x_all, u_all, t_all, p)
     l = model.params.cu * u_all .^ 2
     return l
 end
+stage_value(m::LQR, x, u, k, p) = m.params.cu * u[1,k]^2
 
 """
 Derivatives of Stage Cost Function of Linear-Quadratic Regulator Problem
@@ -140,18 +141,16 @@ Dynamics Function of Linear-Quadratic Regulator Problem
 # Returns
 - `x_next_all`: All next state vectors along trajectory.
 """
-function dynamics_func(model::LQR, x_all::Array{Float64,2}, u_all::Array{Float64,2}, t_all, p)
-
-    x_next_all = model.params.a_mat * x_all + model.params.b_mat * u_all
-
-    return x_next_all
+function dynamics_func(model::LQR, x::AbstractMatrix, u::AbstractMatrix, t, p)
+    n=size(u,2)
+    n>0 && size(u,1)==1 && size(x,1)==2 && size(x,2) in (n,n+1) ||
+        throw(DimensionMismatch("expected two states, one control and N or N+1 state columns"))
+    return model.params.a_mat * view(x,:,1:n) + vec(model.params.b_mat) * u
 end
 
-function dynamics_func(model::LQR, x::Array{Float64,1}, u::Array{Float64,1}, t, p)
-
-    x_next = model.params.a_mat * x + model.params.b_mat * u[1] # TODO: 1次元にのみ対応している状態
-
-    return x_next
+function dynamics_func(model::LQR, x::AbstractVector, u::AbstractVector, t, p)
+    length(x)==2 && length(u)==1 || throw(DimensionMismatch("expected two states and one scalar control"))
+    return model.params.a_mat * x + vec(model.params.b_mat) * u[1]
 end
 
 """
@@ -169,10 +168,8 @@ Derivatives of Dynamics Function of Linear-Quadratic Regulator Problem
 """
 function dynamics_func_diff(model::LQR, x_all, u_all, t_all, p, df)
 
-    n_stage = size(u_all, 2)
-
-    df.dx[:, :, :] = repeat(model.params.a_mat, outer=(1, 1, n_stage))
-    df.du[:, :, :] = repeat(model.params.b_mat, outer=(1, 1, n_stage))
+    df.dx .= model.params.a_mat
+    df.du .= vec(model.params.b_mat)
     df.dp .= 0.0
     df.dxx .= 0.0
     df.duu .= 0.0

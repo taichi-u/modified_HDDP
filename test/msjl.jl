@@ -43,7 +43,9 @@
     mktempdir() do dir
         original = read(ini)
         out = joinpath(dir, "solution")
+        initial_inputs = deepcopy((c.guess,c.extra))
         files = H.save_msjl_result(c, st, trace, z, out)
+        @test isequal(initial_inputs,(c.guess,c.extra))
         @test_throws Base.IOError H.save_msjl_result(c, st, trace, z, out)
         @test read(ini) == original
         shared = TOML.parsefile(files.guess)

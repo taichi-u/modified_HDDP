@@ -1,0 +1,36 @@
+[result]
+gamma_shape = [3, 6, 2]
+iterations = 41
+max_position_error_m = 39.94662378659086
+method = "hddp"
+replay_max_delta = 0.0
+residual = 3.994662378659086e-10
+restart_iterations = 16
+restart_mass_delta_kg = -0.00045784082647326585
+restart_max_delta = 4.5784082647326585e-7
+restart_max_position_error_m = 1.1102230246251565e-5
+restart_residual = 7.304812137121086e-15
+status = "solved"
+third_iterations = 1
+
+[result-native]
+gamma_shape = [4, 6, 2]
+iterations = 5
+max_position_error_m = 2.168404344971009e-8
+method = "linearized"
+replay_max_delta = 0.0
+residual = 2.168404344971009e-19
+restart_iterations = 1
+restart_mass_delta_kg = 0.0
+restart_max_delta = 0.0
+restart_max_position_error_m = 2.168404344971009e-8
+restart_residual = 2.168404344971009e-19
+status = "solved"
+third_iterations = 1
+
+[tight]
+iterations = 74
+mass_kg = 999.9934064727669
+max_position_error_m = 1.1102230246251565e-5
+residual = 4.270672357420402e-16
+tol_feasible = 1.0e-11

@@ -1,0 +1,12 @@
+constraints = 16
+control_gap = 2.4637848428099574e-9
+gradient_perturbation = 6.661338147750939e-16
+gradient_refinement = 2.013944566670034e-12
+independent_gap = 2.4637848428099574e-9
+objective = 19.83679346351808
+residual_inf = 6.87805368215777e-11
+reversed_multiplier_gap = 1.7696432240182434
+rk4_subdivisions = 256
+saved_gap = 2.4637745177358283e-9
+static_gap = 1.6631140908884845e-12
+variables = 170

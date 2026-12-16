@@ -36,9 +36,9 @@ end
 # three-row inputs but write a flat Float64 vector in the phase's axis order.
 msjl_flat(u, layout) = layout == "column_major" ? vec(u) : vec(permutedims(u))
 
-function msjl_control_pair(phase, key, n, tmax; native, preserve_slack=false)
+function msjl_control_pair(phase, key, n, tmax; native, preserve_slack = false)
     u, layout = msjl_cartesian(phase, key, n)
-    all(v -> norm(v) <= tmax * (1 + 8eps()), eachcol(u)) ||
+    all(v -> norm(v) <= tmax * (1 + 8 * eps()), eachcol(u)) ||
         throw(ArgumentError("initial thrust exceeds Tmax"))
     form = get(phase, "control_formulation", Dynamics.CARTESIAN)
     native_key = "native_" * key
@@ -46,12 +46,12 @@ function msjl_control_pair(phase, key, n, tmax; native, preserve_slack=false)
         haskey(phase, native_key) || throw(ArgumentError("missing $native_key"))
         q = reshape(msjl_vector(phase[native_key], 4n, native_key), 4, n)
         for (a, b) in zip(eachcol(q), eachcol(u))
-            throttle_feasible(a, 8eps()) && 0 <= a[1] <= 1 ||
+            throttle_feasible(a, 8 * eps()) && 0 <= a[1] <= 1 ||
                 throw(ArgumentError("invalid native throttle or direction"))
-            if !native && !preserve_slack && !iszero(a[1]) && !isapprox(norm(a[2:4]), 1; atol=1e-9)
+            if !native && !preserve_slack && !iszero(a[1]) && !isapprox(norm(a[2:4]), 1; atol = 1e-9)
                 throw(ArgumentError("select magnitude_relaxed_direction to retain a slack direction"))
             end
-            isapprox(tmax * a[1] * a[2:4], b; rtol=1e-10, atol=1e-14*tmax) ||
+            isapprox(tmax * a[1] * a[2:4], b; rtol = 1e-10, atol = 1e-14 * tmax) ||
                 throw(ArgumentError("native and physical thrust disagree in $key"))
         end
         return u, q, layout
@@ -61,7 +61,7 @@ function msjl_control_pair(phase, key, n, tmax; native, preserve_slack=false)
     return u, native ? throttle_controls(u, tmax) : Float64[], layout
 end
 
-function msjl_thrust(phase, n, tmax; native=false, key="control_fwd")
+function msjl_thrust(phase, n, tmax; native = false, key = "control_fwd")
     u, q, layout = msjl_control_pair(phase, key, n, tmax; native)
     return native ? q : u, layout
 end
@@ -84,15 +84,15 @@ function msjl_backward(phase, tmax, native)
             throw(ArgumentError("native backward controls without a grid"))
         return Float64[], Float64[], Float64[]
     end
-    n = length(grid)-1
+    n = length(grid) - 1
     n > 0 && !isempty(back) || throw(ArgumentError("invalid backward grid or controls"))
-    tau = msjl_vector(grid, n+1, "tau_back")
+    tau = msjl_vector(grid, n + 1, "tau_back")
     first(tau) == 0 && last(tau) == 1 && all(>(0), diff(tau)) ||
         throw(ArgumentError("tau_back must increase strictly from 0 to 1"))
     # MSJL reads native_control_back preferentially even when HDDP solves a
     # Cartesian forward arc. Validate both fields without normalizing the
     # backward direction, since that arc is preserved and never optimized.
-    u, q, layout = msjl_control_pair(phase, "control_back", n, tmax; native, preserve_slack=true)
+    u, q, layout = msjl_control_pair(phase, "control_back", n, tmax; native, preserve_slack = true)
     return tau, msjl_flat(u, layout), vec(q)
 end
 
@@ -106,31 +106,32 @@ end
 
 function msjl_options(d)
     allowed = ("max_minor_iter", "tol_feasible", "tol_optimal", "is_silent",
-        "trust_region", "forward", "backward", "throttle_step")
+        "trust_region", "forward", "backward", "throttle_step", "record_policy")
     all(k -> k in allowed, keys(d)) || throw(ArgumentError("unknown HDDP solver option"))
     for k in ("tol_feasible", "tol_optimal")
         haskey(d, k) && msjl_positive(d[k], k)
     end
     n = get(d, "max_minor_iter", 1)
     n isa Integer && !(n isa Bool) && n >= 0 || throw(ArgumentError("invalid max_minor_iter"))
+    get(d, "record_policy", true) isa Bool || throw(ArgumentError("record_policy must be boolean"))
     return dict2namedtuple(d)
 end
 
-"""
-    load_msjl_case(config_file, guess_file, supplement_file)
+function msjl_grid(phase, key)
+    get(phase, key, nothing) isa AbstractVector ||
+        throw(ArgumentError("expected an array for $key"))
+    n = length(phase[key]) - 1
+    n >= 1 || throw(ArgumentError("a control grid is required"))
+    tau = msjl_vector(phase[key], n + 1, key)
+    first(tau) == 0 && last(tau) == 1 &&
+        all(t -> isapprox(t, 1 / n; rtol = 1e-9), diff(tau)) ||
+        throw(ArgumentError("$key must be uniform from 0 to 1"))
+    return n
+end
 
-Build one fixed-time forward TwoBodyProblem from an MSJL TOML pair and an
-HDDP supplement. The explicit 1-based phase index also selects the only
-control arc modified on export. See data/msjl/README.md for units and scope.
-"""
-function load_msjl_case(config_file, guess_file, supplement_file)
-    config = msjl_toml(config_file)
-    guess = msjl_toml(guess_file)
-    extra = TOML.parsefile(supplement_file)
-    i = extra["phase_index"]
-    i isa Integer && !(i isa Bool) && 1 <= i <= length(guess["phase"]) == length(config["phase"]) ||
-        throw(ArgumentError("phase_index or number of phases does not match"))
-    cfg, phase = config["phase"][i], guess["phase"][i]
+function msjl_model(config, cfg, extra, tof, n, target)
+    # lsf [km], tsf [s], msf [kg] — model scales / 長さ・時間・質量の基準量
+    # force [N] — 1000 converts km to m / km から m への換算を含む力の基準量
     aux = merge_recursive(dict2namedtuple(get(config, "auxdata", Dict())),
                           dict2namedtuple(get(cfg, "auxdata", Dict())))
     get(aux, :nx, 6) == 7 || throw(ArgumentError("expected a seven-state low-thrust phase"))
@@ -160,65 +161,85 @@ function load_msjl_case(config_file, guess_file, supplement_file)
         throw(ArgumentError("only two-body gravity about id_center is supported"))
     !haskey(dyn, "flyby") || get(dyn["flyby"], "state", "") == "rv_inertial" ||
         throw(ArgumentError("flyby state must be inertial position and velocity"))
+    lsf = msjl_positive(aux.scaling.lsf, "lsf")
+    tsf = msjl_positive(aux.scaling.tsf, "tsf")
+    msf = msjl_positive(aux.scaling.msf, "msf")
+    scale = [fill(lsf, 3); fill(lsf / tsf, 3); msf]
+    force = msjl_positive(1000 * msf * lsf / tsf^2, "force scale")
+    tmax = msjl_positive(aux.engine.Tmax, "Tmax")
+    model = TwoBodyProblem(; lsf, tsf, msf, Δt = tof / n / tsf,
+        μ = msjl_positive(extra["gm_km3_s2"], "gm_km3_s2") * tsf^2 / lsf^3,
+        g0 = msjl_positive(aux.g0, "g0"), isp = msjl_positive(aux.engine.Isp, "Isp") / tsf,
+        control_formulation, dm_eps = get(aux, :dm_eps, 1e-7),
+        max_thrust = tmax / force, xf_target = target ./ scale[1:6],
+        cxf = msjl_vector(get(extra, "cxf", [10, 10, 10, 100, 100, 100]), 6, "cxf"),
+        cmf = only(msjl_vector([get(extra, "cmf", 0.05)], 1, "cmf")))
+    return (; model, scale, force, tmax, formulation, flow)
+end
+
+"""
+    load_msjl_case(config_file, guess_file, supplement_file)
+
+Build one fixed-time forward TwoBodyProblem from an MSJL TOML pair and an
+HDDP supplement. The explicit 1-based phase index also selects the only
+control arc modified on export. See data/msjl/README.md for units and scope.
+"""
+function load_msjl_case(config_file, guess_file, supplement_file)
+    # x (7) [km, km/s, kg], et, tof [s] — MSJL inputs before scaling / 無次元化前の初期状態・時刻・飛行時間
+    config = msjl_toml(config_file)
+    guess = msjl_toml(guess_file)
+    extra = TOML.parsefile(supplement_file)
+    i = extra["phase_index"]
+    i isa Integer && !(i isa Bool) && 1 <= i <= length(guess["phase"]) == length(config["phase"]) ||
+        throw(ArgumentError("phase_index or number of phases does not match"))
+    cfg, phase = config["phase"][i], guess["phase"][i]
     x = msjl_vector(phase["state_node"], 7, "state_node")
     x[7] > 0 && norm(x[1:3]) > 0 || throw(ArgumentError("invalid mass or position"))
     et = only(msjl_vector([phase["et_node"]], 1, "et_node"))
     tof = msjl_positive(phase["tof_fwd"], "tof_fwd")
-    get(phase, "tau_fwd", nothing) isa AbstractVector ||
-        throw(ArgumentError("expected an array for tau_fwd"))
-    n = length(phase["tau_fwd"]) - 1
-    n >= 1 || throw(ArgumentError("a forward control grid is required"))
-    tau = msjl_vector(phase["tau_fwd"], n+1, "tau_fwd")
-    first(tau) == 0 && last(tau) == 1 &&
-        all(t -> isapprox(t, 1/n; rtol=1e-9), diff(tau)) ||
-        throw(ArgumentError("tau_fwd must be uniform from 0 to 1"))
-
-    lsf = msjl_positive(aux.scaling.lsf, "lsf")
-    tsf = msjl_positive(aux.scaling.tsf, "tsf")
-    msf = msjl_positive(aux.scaling.msf, "msf")
-    scale = [fill(lsf, 3); fill(lsf/tsf, 3); msf]
-    force = msjl_positive(1000 * msf * lsf / tsf^2, "force scale")
-    tmax = msjl_positive(aux.engine.Tmax, "Tmax")
+    n = msjl_grid(phase, "tau_fwd")
+    target = msjl_vector(extra["target_rv"], 6, "target_rv")
+    (; model, scale, force, tmax, formulation, flow) = msjl_model(config, cfg, extra, tof, n, target)
+    native = uses_throttle(model)
     thrust, layout = msjl_thrust(phase, n, tmax; native)
     tau_back, control_back, native_back = msjl_backward(phase, tmax, native)
-    target = msjl_vector(extra["target_rv"], 6, "target_rv")
-    model = TwoBodyProblem(; lsf, tsf, msf, Δt=tof/n/tsf,
-        μ=msjl_positive(extra["gm_km3_s2"], "gm_km3_s2") * tsf^2 / lsf^3,
-        g0=msjl_positive(aux.g0, "g0"), isp=msjl_positive(aux.engine.Isp, "Isp")/tsf,
-        control_formulation, dm_eps=get(aux, :dm_eps, 1e-7),
-        max_thrust=tmax/force, xf_target=target ./ scale[1:6],
-        cxf=msjl_vector(get(extra, "cxf", [10,10,10,100,100,100]), 6, "cxf"),
-        cmf=only(msjl_vector([get(extra, "cmf", 0.05)], 1, "cmf")))
     p = get(extra, "static_param", Float64[])
     data = Dict("phase" => [Dict("state_node" => x ./ scale,
         "control_fwd" => collect(eachrow(native ? thrust : thrust ./ force)),
         "lagrange_multiplier" => msjl_vector(get(extra, "lagrange_multiplier", zeros(6)), 6, "lagrange_multiplier"),
         "static_param" => msjl_vector(p, length(p), "static_param"))])
     options = msjl_options(get(extra, "solver", Dict()))
-    return (; problem=HDDP(model, data), options, guess, extra, i, et, tof, formulation, flow,
-        scale, force, tmax, layout, tau_back, control_back, native_back, filename=basename(guess_file))
+    return (; problem = HDDP(model, data), options, guess, extra, i, et, tof, formulation, flow,
+        scale, force, tmax, layout, tau_back, control_back, native_back, filename = basename(guess_file))
+end
+
+function msjl_forces(model, controls, force, tmax)
+    # controls (nu × N) — model commands / モデル単位の指令
+    # Return physical thrust (3 × N) [N] / 戻り値は各区間の物理推力3成分
+    if uses_throttle(model)
+        all(a -> 0 <= a[1] <= 1 && throttle_feasible(a, 8 * eps()), eachcol(controls)) ||
+            throw(ArgumentError("invalid output throttle or direction"))
+    end
+    u = cartesian_thrust(model, controls) .* force
+    all(v -> norm(v) <= tmax * (1 + 8 * eps()), eachcol(u)) ||
+        throw(ArgumentError("nonfinite or out-of-bounds output thrust"))
+    # Leave headroom for roundoff in the MSJL reader's strict Tmax check.
+    for v in eachcol(u)
+        norm(v) > tmax && (v .*= prevfloat(tmax) / norm(v))
+    end
+    return u
 end
 
 # Patch only the selected forward arc. Recompute both representations when
 # MSJL stores native controls, as MSJL preferentially reads the native values.
-function msjl_updated_guess(c, z)
+function msjl_updated_guess(c, traj)
     model = c.problem.model
-    size(z.u_all) == (c.problem.nᵤ, c.problem.n_stage) &&
-        size(z.x_all) == (7, c.problem.n_stage + 1) && z.x_all[:, 1] == c.problem.x0 ||
+    size(traj.u_all) == (c.problem.nᵤ, c.problem.n_stage) &&
+        size(traj.x_all) == (7, c.problem.n_stage + 1) && traj.x_all[:, 1] == c.problem.x0 ||
         throw(ArgumentError("result grid or initial state does not match the selected phase"))
-    all(isfinite, z.x_all) && all(>(0), z.x_all[7, :]) ||
+    all(isfinite, traj.x_all) && all(>(0), traj.x_all[7, :]) ||
         throw(ArgumentError("invalid trajectory or mass"))
-    if uses_throttle(model)
-        all(a -> 0 <= a[1] <= 1 && throttle_feasible(a, 8eps()), eachcol(z.u_all)) ||
-            throw(ArgumentError("invalid output throttle or direction"))
-    end
-    u = cartesian_thrust(model, z.u_all) .* c.force
-    all(v -> norm(v) <= c.tmax * (1 + 8eps()), eachcol(u)) ||
-        throw(ArgumentError("nonfinite or out-of-bounds output thrust"))
-    # Leave headroom for roundoff in the MSJL reader's strict Tmax check.
-    for v in eachcol(u)
-        norm(v) > c.tmax && (v .*= prevfloat(c.tmax) / norm(v))
-    end
+    u = msjl_forces(model, traj.u_all, c.force, c.tmax)
     result = deepcopy(c.guess)
     phase = result["phase"][c.i]
     phase["control_fwd"] = msjl_flat(u, c.layout)
@@ -232,7 +253,7 @@ function msjl_updated_guess(c, z)
         phase["control_formulation"] = Dynamics.RELAXED
         phase["massflow_model"] = "native"
         phase["effective_dm_eps"] = 0.0
-        phase["native_control_fwd"] = vec(copy(z.u_all))
+        phase["native_control_fwd"] = vec(copy(traj.u_all))
         phase["native_control_back"] = copy(c.native_back)
     elseif haskey(phase, "native_control_fwd")
         q = reshape(Float64.(phase["native_control_fwd"]), 4, :)
@@ -248,23 +269,23 @@ function msjl_updated_guess(c, z)
     return result
 end
 
-function msjl_diagnostics(c, status, trace, z)
+function msjl_diagnostics(c, status, trace, traj, history = thrust_history(c.problem.model, traj))
     model = c.problem.model
-    out = deepcopy(c.extra)
-    out["lagrange_multiplier"] = msjl_vector(z.λ, 6, "lagrange_multiplier")
-    out["static_param"] = msjl_vector(z.p, c.problem.nₚ, "static_param")
-    r = phase_constraint_func(model, z.x_all[:, end], z.p)
+    # A restart may contain all previous histories. Only replace top-level keys.
+    out = copy(c.extra)
+    out["lagrange_multiplier"] = msjl_vector(traj.λ, 6, "lagrange_multiplier")
+    out["static_param"] = msjl_vector(traj.p, c.problem.nₚ, "static_param")
+    r = phase_constraint_func(model, traj.x_all[:, end], traj.p)
     native = uses_throttle(model)
     out["control_formulation"] = model.params.control_formulation
-    history = thrust_history(model, z)
     magnitudes = history.magnitude_N
     h = history.flow_equivalent_N
     used = history.mass_used_kg
-    mass = (z.x_all[7,1]-z.x_all[7,end]) * model.params.msf
+    mass = (traj.x_all[7, 1] - traj.x_all[7, end]) * model.params.msf
     predicted = sum(history.predicted_mass_used_kg)
-    coast = native ? iszero.(z.u_all[1,:]) : iszero.(magnitudes)
-    factor = (c.tof/length(h)) / (1000 * model.params.g0 * model.params.isp * model.params.tsf)
-    out["thrust"] = Dict{String,Any}(
+    coast = native ? iszero.(traj.u_all[1, :]) : iszero.(magnitudes)
+    factor = (c.tof / length(h)) / (1000 * model.params.g0 * model.params.isp * model.params.tsf)
+    out["thrust"] = Dict{String, Any}(
         "frame" => c.extra["target_frame"],
         "center_id" => c.extra["center_id"],
         "elapsed_s" => history.elapsed_s,
@@ -274,8 +295,8 @@ function msjl_diagnostics(c, status, trace, z)
         "mass_used_kg" => used,
         "predicted_mass_used_kg" => history.predicted_mass_used_kg)
     if native
-        out["thrust"]["throttle"] = z.u_all[1,:]
-        out["thrust"]["direction_norm"] = norm.(eachcol(z.u_all[2:4,:]))
+        out["thrust"]["throttle"] = traj.u_all[1, :]
+        out["thrust"]["direction_norm"] = norm.(eachcol(traj.u_all[2:4, :]))
     end
     projected = haskey(trace, :stationarity_gap) || status == :nonfinite_model
     # TwoBodyProblem has zero running cost. Compute from the actual returned
@@ -291,10 +312,10 @@ function msjl_diagnostics(c, status, trace, z)
         "step_method" => isempty(keys(trace)) ? "none" : projected ? "projected" : "hddp",
         "mass_used_kg" => mass,
         "predicted_mass_used_kg" => predicted,
-        "mass_balance_error_kg" => mass-predicted,
+        "mass_balance_error_kg" => mass - predicted,
         "coast_mass_loss_kg" => sum(used[coast]),
-        "relaxation_gap_kg" => native ? factor*sum(max.(0, h .- magnitudes)) : 0.0,
-        "cost" => phase_cost_func(model, z.x_all[:, end], z.p),
+        "relaxation_gap_kg" => native ? factor * sum(max.(0, h .- magnitudes)) : 0.0,
+        "cost" => phase_cost_func(model, traj.x_all[:, end], traj.p),
         "residual_inf_scaled" => norm(r, Inf),
         "residual_rv" => r .* c.scale[1:6],
         "max_thrust_N" => maximum(magnitudes),
@@ -305,7 +326,7 @@ function msjl_diagnostics(c, status, trace, z)
     out["trajectory"] = Dict(
         "et_s" => c.et .+ c.tof .* c.guess["phase"][c.i]["tau_fwd"],
         "state_units" => ["km", "km", "km", "km/s", "km/s", "km/s", "kg"],
-        "state_by_node" => [x .* c.scale for x in eachcol(z.x_all)])
+        "state_by_node" => [x .* c.scale for x in eachcol(traj.x_all)])
     out["history"] = Dict(string(k) => Dict("iteration" => it, "value" => v)
         for k in keys(trace) for (it, v) in (get(trace, k),))
     return out
@@ -319,15 +340,30 @@ Write the MSJL guess under its original basename and a restartable
 to a **new** directory.
 The status refers to the selected arc only, not to the full MSJL mission.
 """
-function save_msjl_result(c, status, trace, z::Trajectory, directory)
-    lowercase(c.filename) in ("hddp-result.toml", "thrust.csv") && throw(ArgumentError("reserved guess filename"))
-    guess = msjl_updated_guess(c, z)
-    supplement = msjl_diagnostics(c, status, trace, z)
-    files = (; guess=joinpath(directory, c.filename), supplement=joinpath(directory, "hddp-result.toml"))
-    texts = [sprint(io -> TOML.print(io, d; sorted=true)) for d in (guess, supplement)]
-    mkdir(directory)
-    write(files.guess, texts[1])
-    write(files.supplement, texts[2])
-    save_thrust_history(c.problem.model, z, joinpath(directory, "thrust.csv"))
+function save_msjl_result(c, status, trace, traj::Trajectory, directory)
+    # traj.x_all (7 × (N + 1)) — scaled states / 無次元状態
+    # traj.u_all (nu × N) — Cartesian or throttle and direction / 直交3成分またはスロットルと方向
+    lowercase(c.filename) in ("hddp-result.toml", "hddp-policy.toml", "thrust.csv") && throw(ArgumentError("reserved guess filename"))
+    guess = msjl_updated_guess(c, traj)
+    history = thrust_history(c.problem.model, traj)
+    supplement = msjl_diagnostics(c, status, trace, traj, history)
+    files = (; guess = joinpath(directory, c.filename), supplement = joinpath(directory, "hddp-result.toml"))
+    if !isnothing(traj.policy)
+        validate_policy(traj.policy)
+        supplement["diagnostics"]["policy_file"] = "hddp-policy.toml"
+        supplement["diagnostics"]["policy_method"] = string(traj.policy.method)
+    end
+    write_msjl_outputs(directory, files, guess, supplement, history)
+    isnothing(traj.policy) || save_policy_to_toml(traj, joinpath(directory, "hddp-policy.toml"))
     return files
+end
+
+# Stream each record directly. Do not retain another pair of serialized
+# trajectory strings in memory alongside the output data.
+function write_msjl_outputs(directory, files, guess, supplement, history)
+    mkdir(directory)
+    for (file, data) in ((files.guess, guess), (files.supplement, supplement))
+        open(io -> TOML.print(io, data; sorted = true), file, "w")
+    end
+    write_thrust_history(history, joinpath(directory, "thrust.csv"))
 end

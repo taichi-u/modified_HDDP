@@ -1,0 +1,19 @@
+constraints = 15
+control_gap = 3.6705725126040534e-9
+gradient_perturbation = 8.881784197001252e-16
+gradient_refinement = 2.05746530923534e-12
+independent_gap = 3.6705725126040534e-9
+objective = 13.231739799206805
+residual_inf = 4.8203219193965197e-11
+reversed_multiplier_gap = 2.4711501565756215
+rk4_subdivisions = 256
+saved_gap = 3.6705694594907357e-9
+static_gap = 6.981082378842984e-13
+variables = 174
+
+[active_gradients]
+leg_one = -1.3514422566707065
+leg_two = -1.3470201044899843
+mass_initial = 0.722808676937614
+vx_initial = -0.08177090399395345
+vy_final = -0.2211816316554664

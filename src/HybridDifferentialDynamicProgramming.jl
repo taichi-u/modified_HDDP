@@ -32,17 +32,16 @@ include("model/model_destiny_spiral.jl")
 include("model/low_thrust.jl")
 include("util/thrust_history.jl")
 include("throttle_sweep.jl")
+include("util/policy.jl")
 
 initial_controls(model, x0, controls, λ) = controls
 
-"""
-Initialization function of the HybridDifferentialDynamicProgramming module, 
-    which is called immediately after the module is loaded (e.g., by import, 
-    using, or require) at runtime for the first time (i.e., __init__ is only 
-    called once, and only after all statements in the module have been executed).
-"""
-function __init__()
-    # Initialization
+function initial_controls(::Union{LQR, DoubleIntegrator}, x0, controls, λ)
+    length(x0) == length(λ) == 2 && size(controls, 1) == 1 && size(controls, 2) > 0 ||
+        throw(DimensionMismatch("expected two states, one control per interval and two multipliers"))
+    all(isfinite, x0) && all(isfinite, controls) && all(isfinite, λ) ||
+        throw(ArgumentError("initial state, controls and multipliers must be finite"))
+    return controls
 end
 
 """
@@ -64,17 +63,17 @@ end
 struct HDDP
     # Fields
     model # Model of the problem
-    nₓ::Integer # Dimension of the state vector
-    nᵤ::Integer # Dimension of the control vector
-    nₚ::Integer # Dimension of the static parameter vector
-    n_g::Integer # Number of stage constraints
-    n_λ::Integer # Number of phase constraints
-    n_stage::Integer # Number of stages
-    m_phase::Integer # Number of phases
-    x0::Array{Float64,1} # Initial state
-    u_all_guess::Array{Float64,2} # Initial guess of control inputs
-    λ::Array{Float64,1} # Lagrange multiplier
-    p::Array{Float64,1} # Static parameters
+    nₓ::Integer # State dimension / 状態次元
+    nᵤ::Integer # Control dimension / 制御次元
+    nₚ::Integer # Static parameter count / 静的パラメータ数
+    n_g::Integer # Stage inequalities / 区間ごとの不等式数
+    n_λ::Integer # Terminal equalities / 終端等式数
+    n_stage::Integer # Intervals / 区間数
+    m_phase::Integer # Phases / フェーズ数
+    x0::Array{Float64, 1} # Initial state / 初期状態
+    u_all_guess::Array{Float64, 2} # Initial controls / 初期制御履歴
+    λ::Array{Float64, 1} # Terminal multipliers / 終端乗数
+    p::Array{Float64, 1} # Static parameters / 静的パラメータ
 
     # Constructor of the Struct
     function HDDP(model::T, iniguess) where {T<:HDDPModel}
@@ -85,6 +84,7 @@ struct HDDP
         λ_ = iniguess["phase"][1]["lagrange_multiplier"]
         p_ = iniguess["phase"][1]["static_param"]
         u_all_guess_ = initial_controls(model, x0_, u_all_guess_, λ_)
+        all(isfinite, p_) || throw(ArgumentError("static parameters must be finite"))
 
         # Calculate the dimensions of the state/control vector and the number of time steps
         nₓ_ = length(x0_)
@@ -124,19 +124,19 @@ Solve Hybrid Differential Dynamic Programming (HDDP) problem.
 - `prob`: HDDP definition
 
 # Keyword Arguments
-- `max_major_iter`: maximum major iterations (default value is 300)
 - `throttle_step`: `"projected"` for a cone-constrained first-order sweep in
   four-control models, or `"hddp"` for the quadratic HDDP policy.
+- `record_policy`: attach the last accepted or converged HDDP sweep or a
+  post-solve linearized feedback for projected controls (default true).
+- `policy_file`: optional new TOML path. Written if a policy is available.
 - `max_minor_iter`: maximum minor iterations (default value is 300)
 - `tol_optimal` : Tolerance of optimality (default value is 1.0e-10)
 - `tol_feasible` : Tolerance of feasibility (default value is 1.0e-10)
-- `reltol`: Relative Tolerance (default value is 1.0e-10)
-- `abstol`: Absolute Tolerance (default value is 1.0e-10)
 - `is_silent`: Silent mode (default value is false)
 - `trust_region.Δ_ini` : Initial value of trust region radius (default value is 1.0e-1)
 - `trust_region.Δ_max` : Maximum value of trust region radius (default value is 1.0e+1)
 - `trust_region.Δ_min` : Minimum value of trust region radius (default value is 1.0e-8)
-- `trust_region.scaling_for_λ` : Scaling parameter of trust-region raduis for λ (default value is 1.0e+1)
+- `trust_region.scaling_for_λ` : Scaling parameter of trust-region radius for λ (default value is 1.0e+1)
 - `trust_region.ϵ1` : Tolerance of trust region (p.34, Eq.(56) of HDDP paper) (default value is 1.0e-2)
 - `trust_region.ϵ2` : Tolerance of trust region (p.34, Eq.(56) of HDDP paper) (default value is 1.0e-1)
 - `trust_region.κ` : Trust region parameter (p.34, Eq.(56) of HDDP paper) (default value is 0.25)
@@ -144,143 +144,135 @@ Solve Hybrid Differential Dynamic Programming (HDDP) problem.
 - `trust_region.κ_easy` : Value for termination, κ_easy∈(0,1) (default value is 1.0e-3)
 - `trust_region.λ₁⁺` : legacy keyword, ignored by the spectral solver
 - `trust_region.nearly_zero` : Value to consider as zero (default value is 1.0e-15)
-- `trust_region.λ_max` : Maximum Value of λ (return status = :max_lambda) (default value is 1.0e+25)
+- `trust_region.λ_max` : Upper bound on the Hessian shift / ヘッセ行列の対角シフト上限 (default value is 1.0e+25)
 - `trust_region.max_iter` : maximum iterations (default value is 1000)
-- `backward.is_silent_quadprog` : Verbose mode of quadprog (print output) (default value is true)
-- `backward.near_zero_s` : Near zero value smaller (quadprog) (default value is 1.0e-20)
-- `backward.near_zero_l` : Near zero value larger (quadprog) (default value is 1.0e-15)
-- `backward.safe_guard_param` : Safe guarding parameter 1 (default value is 1.0e+3)
-- `forward.safe_guard_param` : Safe guarding parameter 2 (default value is 1.0e+3)
+- `backward.is_silent_quadprog` : Suppress OSQP output / OSQP ログを抑制 (default value is true)
+- `backward.near_zero_s` : Offset added to the constraint Jacobian / 制約ヤコビ行列への加算値 (default value is 1.0e-20)
+- `backward.near_zero_l` : Unused legacy setting / 互換用の未使用設定 (default value is 1.0e-15)
+- `backward.safe_guard_param` : State feedback cap factor / 状態フィードバック上限の係数 (default value is 1.0e+3)
+- `forward.safe_guard_param` : Control step cap factor / 制御増分上限の係数 (default value is 1.0e+3)
 
 # Return
 - `hddp_status`: `:solved`, `:max_minor_iter`, `:trust_region_failed`, or
   `:nonfinite_model` if the projected sweep finds nonfinite data
 - `trace`: `:phase_constraint` is the infinity norm, `:update` marks accepted steps,
   and `:state_step` records the Frobenius norm of each accepted state change.
-- `Trajectory`: HDDP results includings
+- `Trajectory`: HDDP results including
     - `x_all`: State trajectory
     - `u_all`: Control on trajectory
     - `λ`: Lagrange multiplier
     - `p`: Static parameters
+    - `policy`: Coefficients and their reference, including the step limit.
 
 """
-function solve(prob::HDDP; kwargs...)
+function solve(prob::HDDP; record_policy::Bool = true, policy_file = nothing, kwargs...)
+    check_policy_destination(record_policy, policy_file)
+    status, trace, traj = solve_hddp(prob, record_policy; kwargs...)
+    if !isnothing(policy_file) && !isnothing(traj.policy)
+        save_policy_to_toml(traj, policy_file)
+    end
+    return status, trace, traj
+end
 
-    # Merge keyword argments
+function solve_hddp(prob, record_policy; kwargs...)
+    # N = prob.n_stage — intervals / 制御区間数。状態は N + 1 節点。
+    # traj, traj_new — reference and trial in model units / モデル単位の基準軌道と試行軌道
+    # δx_all (nx × (N + 1)), δλ (nc) — accepted state changes and multiplier step
+    # 採択した状態変化と乗数の更新量。nc は終端等式数、乗数は目的関数 / 残差の単位。
+
+    # Merge keyword arguments / キーワード引数で既定値を上書き
     defaults = (;
-        throttle_step="projected",
-        max_major_iter=300, # maximum major iterations
-        max_minor_iter=300, # maximum minor iterations
-        tol_optimal=1.0e-10, # Tolerance of optimality
-        tol_feasible=1.0e-10, # Tolerance of feasibility
-        is_silent=false, # Silent mode
-        # reltol=1.0e-10, # Relative Tolerance
-        # abstol=1.0e-10, # Absolute Tolerance
-        trust_region=(;
-            Δ_ini=1.0e-1, # Initial value of trust region radius
-            Δ_max=1.0e+1, # Maximum value of trust region radius
-            Δ_min=1.0e-8, # Minimum value of trust region radius
-            scaling_for_λ=1.0e+1, # Scaling parameter of trust-region raduis for λ
-            ϵ1=1.0e-2, # Tolerance of trust region (p.34, Eq.(56) of HDDP paper)
-            ϵ2=1.0e-1, # Tolerance of trust region (p.34, Eq.(56) of HDDP paper)
-            κ=0.25, # Trust region parameter (p.34, Eq.(56) of HDDP paper)
-            ϵ_svd=1.0e-8, # Tolerance to compute inverse in trust region computation (p.26, Eq.(39) of HDDP paper)
+        throttle_step = "projected",
+        max_minor_iter = 300, # Iteration limit / 反復上限
+        tol_optimal = 1.0e-10, # Optimality tolerance / 最適性許容値
+        tol_feasible = 1.0e-10, # Feasibility tolerance / 制約許容値
+        is_silent = false, # Suppress log / ログを抑制
+        trust_region = (;
+            Δ_ini = 1.0e-1, # Initial trust radius / 信頼領域の初期半径
+            Δ_max = 1.0e+1, # Maximum radius / 最大半径
+            Δ_min = 1.0e-8, # Minimum radius / 最小半径
+            scaling_for_λ = 1.0e+1, # Multiplier radius scale / 乗数側の半径倍率
+            ϵ1 = 1.0e-2, # Expand radius if ρ ≥ 1 − ϵ1 / 半径拡大の条件 (Eq. 56)
+            ϵ2 = 1.0e-1, # Accept step if ρ ≥ 1 − ϵ2 / 更新採択の条件 (Eq. 56)
+            κ = 0.25, # Radius change factor / 半径の増減率 (Eq. 56)
+            ϵ_svd = 1.0e-8, # Eigenvalue cutoff / 逆行列計算の固有値閾値 (Eq. 39)
             # For Trust Regions Quadratic Programming
-            κ_easy=1.0e-3, # Value for termination, κ_easy∈(0,1)
-            nearly_zero=1.0e-15, # Value to consider as zero
-            λ_max=1.0e+25, # Maximum Value of λ (return status = :max_lambda)
-            max_iter=1000 # maximum iterations
+            κ_easy = 1.0e-3, # Relative radius tolerance / 半径の相対許容差
+            nearly_zero = 1.0e-15, # Absolute zero tolerance / ゼロ判定の絶対許容差
+            λ_max = 1.0e+25, # Upper bound on the Hessian shift / ヘッセ行列の対角シフト上限
+            max_iter = 1000 # QP iteration limit / QP 反復上限
         ),
-        backward=(;
-            is_silent_quadprog=true, # Verbose mode of quadprog (print output)
-            near_zero_s=1.0e-20, # Near zero value smaller (quadprog)
-            near_zero_l=1.0e-15, # Near zero value larger (quadprog)
-            safe_guard_param=1.0e+3 # Safe guarding parameter 1
+        backward = (;
+            is_silent_quadprog = true, # Suppress OSQP output / OSQP ログを抑制
+            near_zero_s = 1.0e-20, # Offset added to the constraint Jacobian / 制約ヤコビ行列への加算値
+            near_zero_l = 1.0e-15, # Unused legacy setting / 互換用の未使用設定
+            safe_guard_param = 1.0e+3 # State feedback cap factor / 状態フィードバック上限の係数
         ),
-        forward=(;
-            is_saturated=true, # Saturate control input in forward sweep
-            safe_guard_param=1.0e+3 # Safe guarding parameter 2
+        forward = (;
+            is_saturated = true, # Cap controls / 前進計算で入力を制限
+            safe_guard_param = 1.0e+3 # Control step cap factor / 制御増分上限の係数
         )
     )
-    option = NamedTuple(merge_recursive(defaults, NamedTuple(kwargs)))
+    options = NamedTuple(merge_recursive(defaults, NamedTuple(kwargs)))
 
-    if !option.is_silent
+    options.max_minor_iter isa Integer && !(options.max_minor_iter isa Bool) && options.max_minor_iter >= 0 ||
+        throw(ArgumentError("max_minor_iter must be a nonnegative integer"))
+    trust = options.trust_region
+    all(x -> x isa Real && !(x isa Bool) && 0 < x < Inf,
+        (options.tol_optimal, options.tol_feasible, trust.Δ_ini, trust.Δ_min, trust.Δ_max,
+         options.forward.safe_guard_param)) || throw(ArgumentError("invalid solver tolerance, radius or step cap"))
+    # Some legacy examples explicitly start above Δ_max on their first sweep.
+    trust.Δ_min <= min(trust.Δ_ini, trust.Δ_max) || throw(ArgumentError("invalid trust region bounds"))
+    if !options.is_silent
         @printf("======================================================================================\n")
         @printf("               Hybrid Differential Dynamic Programming (HDDP) - v0.0.0                \n")
         @printf("======================================================================================\n")
     end
 
     # Initialization
-    trace = MVHistory() # Trace of optimization steps
-    traj = Trajectory(
-        zeros(prob.nₓ, prob.n_stage + 1), # x_all, State trajectory
-        copy(prob.u_all_guess), # u_all, Control on trajectory
-        copy(prob.λ), # λ, Lagrange multiplier
-        copy(prob.p) # p, Static parameters
-    )
-    traj.x_all[:, 1] .= prob.x0 # Initial state
-    traj_new = Trajectory(
-        zeros(prob.nₓ, prob.n_stage + 1), # x_all_new, State trajectory
-        copy(prob.u_all_guess), # u_all_new, Control on trajectory
-        copy(prob.λ), # λ_new, Lagrange multiplier
-        copy(prob.p) # p_new, Static parameters
-    )
-    costs = CostConstraints(
-        zeros(prob.n_stage), # l_cost_all, Cost on trajectory
-        0.0, # ϕ_cost, Phase cost
-        zeros(prob.n_λ), # ψ_constr, Phase constraint
-    )
-    costs_new = CostConstraints(
-        zeros(prob.n_stage), # l_cost_all_new, Cost on trajectory
-        0.0, # ϕ_cost_new, Phase cost
-        zeros(prob.n_λ), # ψ_constr_new, Phase constraint
-    )
-
+    trace = MVHistory() # Iteration history / 反復履歴
     if uses_throttle(prob.model)
-        if option.throttle_step in ("projected", :projected)
-            forward_sweep_propagate(prob, traj, nothing, option.trust_region.Δ_ini, traj_new, costs, option)
-            return solve_throttle(prob, traj_new, traj, costs, costs_new, trace, option)
-        end
-        option.throttle_step in ("hddp", :hddp) ||
+        options.throttle_step in ("projected", :projected, "hddp", :hddp) ||
             throw(ArgumentError("throttle_step must be projected or hddp"))
     end
+    new_trajectory() = Trajectory(zeros(prob.nₓ, prob.n_stage + 1), copy(prob.u_all_guess),
+                                  copy(prob.λ), copy(prob.p))
+    new_costs() = CostConstraints(zeros(prob.n_stage), 0., zeros(prob.n_λ))
+    traj, costs = new_trajectory(), new_costs()
+    # The initial rollout has no feedback. It can write directly to the
+    # nominal arrays, and replay-only runs never need trial buffers.
+    forward_sweep_propagate(prob, traj, nothing, options.trust_region.Δ_ini, traj, costs, options)
+    options.max_minor_iter == 0 && return :max_minor_iter, trace, traj
+    traj_new, costs_new = new_trajectory(), new_costs()
+    if uses_throttle(prob.model) && options.throttle_step in ("projected", :projected)
+        return solve_throttle(prob, traj, traj_new, costs, costs_new, trace, options, record_policy)
+    end
 
-    Δx_all = zeros(prob.nₓ, prob.n_stage + 1) # Change in state trajectory
-    Δλ = zeros(prob.n_λ) # Change in Lagrange multiplier
-    policy = ControlPolicy(
-        zeros(prob.nᵤ, prob.n_stage), # α_all, Open loop control policy
-        zeros(prob.nᵤ, prob.nₓ, prob.n_stage), # β_all, Linear closed loop control policy with respect to the state
-        zeros(prob.nᵤ, prob.n_λ, prob.n_stage), # γ_all, Closed loop control policy with respect to phase constraints
-    )
+    δx_all = zeros(prob.nₓ, prob.n_stage + 1) # State changes / 状態変化
+    δλ = zeros(prob.n_λ) # Multiplier step / 乗数増分
+    policy = ControlPolicy(prob.nᵤ, prob.nₓ, prob.n_λ, prob.n_stage)
     diffs = Differentials(
-        DiffFxup(prob.nₓ, prob.nᵤ, prob.nₚ, prob.n_stage), # df, Derivative of dynamics along trajectory
-        DiffLxup(prob.nₓ, prob.nᵤ, prob.nₚ, prob.n_stage), # dl, Derivative of stage cost along trajectory
-        Diffϕx(prob.nₓ), # dϕ, Derivative of phase cost
-        DiffGxup(prob.nₓ, prob.nᵤ, prob.nₚ, prob.n_g, prob.n_stage), # dg, Derivative of terminal cost
-        Diffψx(prob.n_λ, prob.nₓ), # dψ, Derivative of phase constraint
+        DiffFxup(prob.nₓ, prob.nᵤ, prob.nₚ, prob.n_stage), # df, Dynamics / 状態遷移
+        DiffLxup(prob.nₓ, prob.nᵤ, prob.nₚ, prob.n_stage), # dl, Stage cost / 区間費用
+        Diffϕx(prob.nₓ), # dϕ, Terminal cost / 終端費用
+        DiffGxup(prob.nₓ, prob.nᵤ, prob.nₚ, prob.n_g, prob.n_stage), # dg, Stage constraints / 区間制約
+        Diffψx(prob.n_λ, prob.nₓ), # dψ, Terminal constraints / 終端制約
     )
 
     expected_reduction = zeros(2, prob.n_stage + 1)
-    dv = DiffVxλ(prob.nₓ, prob.n_λ, prob.n_stage) # Derivative of cost-to-go function
+    dv = DiffVxλ(prob.nₓ, prob.n_λ, prob.n_stage) # Value derivatives / 価値関数の微分
 
-    is_updated = true # Update flag
-    hddp_status = :initial # HDDP initial status
-    Δ_trust_region = option.trust_region.Δ_ini # Trust region radius
-
-    model_quadprog = OSQP.Model() # Quadratic Programming Model
-
-    # Step 0: Forward sweep propagate trajectory
-    traj_new, costs = forward_sweep_propagate(prob, traj, policy, Δ_trust_region, traj_new, costs, option)
-    traj.x_all .= traj_new.x_all
-    traj.u_all .= traj_new.u_all
+    is_updated = true # Recompute derivatives / 微分を再計算
+    hddp_status = :initial # Initial status / 初期状態
+    Δ_trust_region = options.trust_region.Δ_ini # Trust radius / 信頼領域半径
 
     attempts = 0
     accepted = 0
-    elapsed_time = @elapsed for iter = 1:option.max_minor_iter
+    elapsed_time = @elapsed for iter = 1:options.max_minor_iter
 
         ΔJ_actual = NaN # No actual reduction until a trial has been propagated.
 
-        if !option.is_silent
+        if !options.is_silent
             if ((iter - 1) % 10) == 0
                 @printf("+--------+---------+-----------+-----------+-----------+-----------+-----------+-----+\n")
                 @printf("|  iter  | update  |  cost J   |  exp. ΔJ  |  act. ΔJ  | ψ_constr  | log10(Δ)  | aux |\n")
@@ -290,20 +282,26 @@ function solve(prob::HDDP; kwargs...)
 
         # Step 1: Forward sweep = Differentiate dynamics and cost along new trajectory
         if is_updated
-            diffs = forward_sweep_diff(prob, traj, diffs, option) #=t_all=#
+            diffs = forward_sweep_diff(prob, traj, diffs, options)
             is_updated = false
         end
 
         # Step 2: Backward sweep = Compute optimal control law and cost-to-go function
-        hddp_status, expected_reduction, dv, policy, Δλ = backward_sweep(prob, model_quadprog, traj, Δx_all, diffs, Δ_trust_region, expected_reduction, dv, policy, Δλ, option)
+        hddp_status, expected_reduction, dv, policy, δλ = backward_sweep(
+            prob, nothing, traj, δx_all, diffs, Δ_trust_region,
+            expected_reduction, dv, policy, δλ, options
+        )
 
+        step_limit = options.forward.safe_guard_param * Δ_trust_region
         # Step 3: Convergence test
         ΔJ_expected = sum(expected_reduction[1, :] + expected_reduction[2, :])
         residual = norm(costs.ψ_constr, Inf)
-        if hddp_status == :backward_success && abs(ΔJ_expected) < option.tol_optimal &&
-                isfinite(residual) && residual < option.tol_feasible &&
-                controls_feasible(prob.model, traj.u_all, option.tol_feasible)
+        is_converged = hddp_status == :backward_success && abs(ΔJ_expected) < options.tol_optimal &&
+                isfinite(residual) && residual < options.tol_feasible &&
+                controls_feasible(prob.model, traj.u_all, options.tol_feasible)
+        if is_converged
             hddp_status = :solved
+            record_policy && record_sweep!(traj, policy, δλ, iter, :converged, step_limit, options)
 
             # Update Trace
             push!(trace, :update, iter, false) # Convergence check only
@@ -320,17 +318,21 @@ function solve(prob::HDDP; kwargs...)
         # Step 4: Forward-sweep and trust-region update
         if hddp_status == :backward_success
 
-            @tensor traj_new.u_all[i, k] = traj.u_all[i, k] + policy.α_all[i, k] + policy.γ_all[i, j, k] * Δλ[j]
+            # Preload α + γδλ. The forward sweep adds βδx at each new state.
+            # α + γδλ を先に加え、前進計算で各節点の βδx を反映する。
+            @tensor traj_new.u_all[i, k] = traj.u_all[i, k] + policy.α_all[i, k] + policy.γ_all[i, j, k] * δλ[j]
             try
-                traj_new, costs_new = forward_sweep_propagate(prob, traj, policy, Δ_trust_region, traj_new, costs_new, option)
-                ΔJ_actual = sum(costs_new.l_cost_all) + costs_new.ϕ_cost + (traj.λ + Δλ)' * costs_new.ψ_constr - sum(costs.l_cost_all) - costs.ϕ_cost - traj.λ' * costs.ψ_constr
+                traj_new, costs_new = forward_sweep_propagate(prob, traj, policy, Δ_trust_region, traj_new, costs_new, options)
+                ΔJ_actual = sum(costs_new.l_cost_all) + costs_new.ϕ_cost +
+                    (traj.λ + δλ)' * costs_new.ψ_constr - sum(costs.l_cost_all) -
+                    costs.ϕ_cost - traj.λ' * costs.ψ_constr
                 ρ_rate = ΔJ_actual / ΔJ_expected
 
                 # Trust Region Update
-                if isfinite(ρ_rate) && ρ_rate >= 1.0 - option.trust_region.ϵ1
-                    Δ_trust_region = minimum([(1.0 + option.trust_region.κ) * Δ_trust_region, option.trust_region.Δ_max])
+                if isfinite(ρ_rate) && ρ_rate >= 1.0 - options.trust_region.ϵ1
+                    Δ_trust_region = minimum([(1.0 + options.trust_region.κ) * Δ_trust_region, options.trust_region.Δ_max])
                 end
-                if isfinite(ρ_rate) && ρ_rate >= 1.0 - option.trust_region.ϵ2
+                if isfinite(ρ_rate) && ρ_rate >= 1.0 - options.trust_region.ϵ2
                     hddp_status = :forward_success
                 else
                     hddp_status = :forward_failure
@@ -345,7 +347,7 @@ function solve(prob::HDDP; kwargs...)
         end
 
         # Check the trust region radius
-        if hddp_status != :forward_success && Δ_trust_region <= option.trust_region.Δ_min
+        if hddp_status != :forward_success && Δ_trust_region <= options.trust_region.Δ_min
             hddp_status = :trust_region_failed
             @warn "Trust region radius is too small (Δ_trust_region = " * string(Δ_trust_region) * ")"
             break
@@ -353,27 +355,27 @@ function solve(prob::HDDP; kwargs...)
 
         # Step 5: Accept (or reject) and update reference trajectory, draw graphics
         if hddp_status == :forward_success
-            # Update Penalty (if needed)
+            # Capture the operating point before acceptance overwrites it.
+            record_policy && record_sweep!(traj, policy, δλ, iter, :accepted, step_limit, options)
 
-            # Update trajectory
-            accept_states!(traj.x_all, traj_new.x_all, Δx_all)
+            accept_states!(traj.x_all, traj_new.x_all, δx_all)
             accepted += 1
-            push!(trace, :state_step, iter, norm(Δx_all))
+            push!(trace, :state_step, iter, norm(δx_all))
             traj.u_all .= traj_new.u_all
             costs.l_cost_all .= costs_new.l_cost_all
             costs.ϕ_cost = costs_new.ϕ_cost
-            costs.ψ_constr = costs_new.ψ_constr
-            traj.λ += Δλ
+            costs.ψ_constr .= costs_new.ψ_constr
+            traj.λ .+= δλ
             is_updated = true
 
         else
-            Δ_trust_region = max((1.0 - option.trust_region.κ) * Δ_trust_region, option.trust_region.Δ_min)
+            Δ_trust_region = max((1.0 - options.trust_region.κ) * Δ_trust_region, options.trust_region.Δ_min)
         end
 
         updated = hddp_status == :forward_success
         cost = sum(costs.l_cost_all) + costs.ϕ_cost
         residual = norm(costs.ψ_constr, Inf)
-        if !option.is_silent
+        if !options.is_silent
             @printf("| %6d | %s | %+.2e | %+.2e | %+.2e | %+.2e | %+.2e | %s |\n",
                     iter, updated ? "UPDATED" : "Oops...", cost, ΔJ_expected, ΔJ_actual,
                     residual, log10(Δ_trust_region), string(hddp_status)[1:3])
@@ -391,7 +393,7 @@ function solve(prob::HDDP; kwargs...)
     end
 
     # Print Final Results
-    if !option.is_silent
+    if !options.is_silent
         (minutes, seconds) = fldmod(elapsed_time, 60)
         (hours, minutes) = fldmod(minutes, 60)
 
@@ -413,5 +415,9 @@ function solve(prob::HDDP; kwargs...)
 end
 
 include("util/msjl.jl")
+include("shooting/problem.jl")
+include("shooting/rollout.jl")
+include("shooting/optimizer.jl")
+include("shooting/msjl_phases.jl")
 
-end # module DifferentialDynamicProgramming
+end # module HybridDifferentialDynamicProgramming

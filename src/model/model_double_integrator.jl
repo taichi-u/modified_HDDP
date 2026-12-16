@@ -39,6 +39,9 @@ struct DoubleIntegrator{K} <: HDDPModel
         )
         params = NamedTuple(merge_recursive(defaults, NamedTuple(kwargs)))
 
+        params.eps isa Real && !(params.eps isa Bool) && 0 < params.eps < Inf ||
+            throw(ArgumentError("DoubleIntegrator requires positive smoothing"))
+
         # Number of stage and phase constraints
         _num_stage_constraints = 1
         _num_phase_constraints = 2
@@ -67,6 +70,7 @@ function stage_cost_func(model::DoubleIntegrator, x_all, u_all, t_all, p)
     l = model.params.cu * sqrt.(u_all .^ 2 .+ model.params.eps)
     return l
 end
+stage_value(m::DoubleIntegrator, x, u, k, p) = m.params.cu * sqrt(u[1,k]^2 + m.params.eps)
 
 """
 Derivatives of Stage Cost Function of Double Integrator Problem

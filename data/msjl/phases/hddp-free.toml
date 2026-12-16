@@ -1,0 +1,63 @@
+# Same MSJL inputs as hddp.toml. Allow the departure mass, two velocity
+# components and both durations to move. The arrival epoch is now free.
+# These bounds illustrate a sensitivity study, not a fixed rendezvous.
+format = "hddp-shooting-v1"
+center_id = 10
+target_frame = "ECLIPJ2000"
+gm_km3_s2 = 132712440041.9393
+control_formulation = "magnitude_relaxed_direction"
+cmf = 0.05
+epoch_s = 800100000.0
+epoch_parameter = "launch"
+
+[solver]
+tol_feasible = 1.0e-9
+tol_optimal = 1.0e-8
+max_minor_iter = 200
+record_policy = true
+is_silent = true
+
+# All values and bounds refer to physical units. Names may be shared.
+[parameter]
+launch = { lower = 799000000.0, upper = 801000000.0, scale = 100000.0 }
+leg_one = { lower = 12054182.4, upper = 16574500.8, scale = 1000000.0 }
+leg_two = { lower = 13000000.0, upper = 16500000.0, scale = 1000000.0 }
+mass_initial = { lower = 950.0, upper = 1050.0, scale = 50.0 }
+vx_initial = { lower = 9.7, upper = 9.9, scale = 0.1 }
+vy_final = { lower = -14.9, upper = -14.8, scale = 0.1 }
+rx = { scale = 1.0e8 }
+ry = { scale = 1.0e8 }
+rz = { scale = 1.0e8 }
+ux = { scale = 100.0 }
+uy = { scale = 100.0 }
+uz = { scale = 100.0 }
+mass_match = { lower = 100.0, upper = 1100.0, scale = 100.0 }
+mass_final = { lower = 100.0, upper = 1100.0, scale = 100.0 }
+
+[[node]]
+free = { mass = "mass_initial", vx = "vx_initial" }
+
+[[node]]
+# A perturbed interior guess in km, km/s and kg, shared by the two arcs.
+state = [135182733.1502569, 89083587.7290024, 4555274.81069443, -5.557949032484801, 35.41220518459807, 5.898614513036764, 738.2017754838041]
+free = { x = "rx", y = "ry", z = "rz", vx = "ux", vy = "uy", vz = "uz", mass = "mass_match" }
+
+[[node]]
+free = { mass = "mass_final", vy = "vy_final" }
+
+[[arc]]
+phase_index = 1
+direction = "forward"
+duration_parameter = "leg_one"
+
+[[arc]]
+phase_index = 2
+direction = "backward"
+# Duration bounds are positive. The MSJL exporter gives tof_back its sign.
+duration_parameter = "leg_two"
+
+# Autonomous gravity with a prescribed launch time and a free arrival time.
+[[epoch_target]]
+node = 1
+et_s = 800000000.0
+scale_s = 100000.0

@@ -1,0 +1,132 @@
+[bounded-velocities]
+controls = [0.6, 0.6]
+cost = 1.12
+initial_velocity = 0.2
+iterations = 3
+residual_inf = 0.0
+terminal_velocity = 1.4
+
+[duration-backward-bounded]
+cost = 2.870000000000014
+final_kg = 6.14999999999999
+initial_kg = 8.199999999999985
+iterations = 4
+residual_inf = 5.329070518200751e-15
+stationarity = 1.5543122344752192e-15
+time_s = 4.1
+upper_s = 4.1
+x_km = 1.5615105088431005
+
+[duration-backward-free]
+cost = 2.7187500000000027
+final_kg = 6.562499997797266
+initial_kg = 8.749999997063027
+iterations = 6
+residual_inf = 3.552713678800501e-15
+stationarity = 1.693312712269801e-9
+time_s = 4.374999998531516
+upper_s = 6.0
+x_km = 1.5991727988692668
+
+[duration-forward-bounded]
+cost = 2.8700000008492745
+final_kg = 6.149999999056369
+initial_kg = 8.199999999056363
+iterations = 4
+residual_inf = 6.740452640485728e-11
+stationarity = 4.526982538832769e-10
+time_s = 4.1
+upper_s = 4.1
+x_km = 1.561510508846795
+
+[duration-forward-free]
+cost = 2.7187499999999836
+final_kg = 6.5624999999341025
+initial_kg = 8.74999999991213
+iterations = 6
+residual_inf = 2.6645352591003757e-15
+stationarity = 5.0669690665472444e-11
+time_s = 4.374999999956053
+upper_s = 6.0
+x_km = 1.5991727990643443
+
+[integrator-backward]
+cost = 17.714080848615307
+iterations = 6
+max_delta_control = 1.5406705988763036e-6
+residual_inf = 3.907985046680551e-14
+stationarity = 1.1465760563211802e-9
+
+[integrator-forward]
+cost = 17.714080848615307
+iterations = 6
+max_delta_control = 1.5406705988763036e-6
+residual_inf = 4.3280656836230944e-14
+stationarity = 1.1465761673434827e-9
+
+[integrator-legacy]
+cost = 17.71408084869576
+iterations = 216
+residual_inf = 6.841749389252527e-16
+
+[integrator-split]
+cost = 17.71408084861532
+iterations = 6
+max_delta_control = 1.5406698599118585e-6
+residual_inf = 4.813927034774679e-13
+stationarity = 1.0968650432374716e-9
+
+[lqr-backward]
+cost = 14.394961763381596
+interface = []
+iterations = 2
+max_delta_control = 9.42801392511683e-13
+residual_inf = 2.2737367544323206e-13
+stationarity = 9.85878045867139e-14
+
+[lqr-forward]
+cost = 14.394961763381934
+interface = []
+iterations = 2
+max_delta_control = 9.414691248821327e-13
+residual_inf = 1.5452226393018137e-13
+stationarity = 7.416289804496046e-14
+
+[lqr-legacy]
+cost = 14.39307176246679
+residual_inf = 0.00041018524538138923
+
+[lqr-split]
+cost = 14.394961763382817
+interface = [-4.999999999999915, 2.5641025641021065]
+iterations = 8
+max_delta_control = 1.13420384195706e-12
+residual_inf = 2.6645352591003757e-15
+stationarity = 7.931433287922118e-13
+
+[lqr-tight]
+cost = 14.394961763382803
+residual_inf = 1.5585111548888642e-15
+
+[policy]
+alpha_norm = 289.8292787615532
+beta_norm = 31.64158976120023
+control_delta = 0.0
+dlambda = [-3.310998071309911e-6, 9.43595738762415e-6]
+gamma_norm = 0.0014687833224344595
+state_delta = 0.0
+
+[three-phase]
+controls = [0.5714285713991718, 0.2857142857337104, 0.14285714286728524]
+cost = 0.5714285714287627
+interface_velocities = [0.571428571399182, 0.8571428571328004]
+iterations = 10
+residual_inf = 9.203748874142548e-14
+
+[velocities]
+controls = [0.5, 0.5]
+cost = 1.0
+initial_velocity = 0.5
+iterations = 3
+residual_inf = 0.0
+terminal_velocity = 1.5

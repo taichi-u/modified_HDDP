@@ -1,0 +1,118 @@
+[both]
+arrival_s = 8.301354560000001e8
+coasts = 19
+decision_count = 173
+equalities = 16
+final_mass_kg = 582.4098887170368
+final_vy_km_s = -14.8
+flight_s = [1.5067728000000164e7, 1.5067728e7]
+fuel_kg = 367.59011128294503
+initial_vx_km_s = 9.9
+iterations = 26
+launch_mass_kg = 950.0
+match_mass_kg = 699.3987587741736
+residual_inf = 3.433342499192804e-11
+restart_iterations = 1
+stationarity = 1.4561687411429602e-9
+
+[departure]
+arrival_s = 8.301354560000001e8
+coasts = 19
+decision_count = 172
+equalities = 16
+final_mass_kg = 579.1581470909334
+final_vy_km_s = -14.860506
+flight_s = [1.5067728000000106e7, 1.5067728e7]
+fuel_kg = 370.8418529090608
+initial_vx_km_s = 9.9
+iterations = 20
+launch_mass_kg = 950.0
+match_mass_kg = 698.9140402736612
+residual_inf = 4.320099833421409e-12
+restart_iterations = 1
+stationarity = 7.074948404905967e-10
+
+[durations]
+arrival_s = 8.330745008e8
+coasts = 24
+decision_count = 171
+equalities = 15
+final_mass_kg = 715.8289449254898
+final_vy_km_s = -14.860506
+flight_s = [1.65745008e7, 1.65e7]
+fuel_kg = 284.17105507445683
+initial_vx_km_s = 9.774596
+iterations = 33
+launch_mass_kg = 1000.0
+match_mass_kg = 801.3861363402292
+residual_inf = 1.1050360626541078e-10
+restart_iterations = 1
+stationarity = 5.597268398771504e-9
+
+[endpoints_and_first]
+arrival_s = 8.316422288e8
+coasts = 23
+decision_count = 173
+equalities = 15
+final_mass_kg = 642.9514171531442
+final_vy_km_s = -14.8
+flight_s = [1.65745008e7, 1.5067728e7]
+fuel_kg = 307.0485828468519
+initial_vx_km_s = 9.9
+iterations = 19
+launch_mass_kg = 950.0
+match_mass_kg = 740.0360248473075
+residual_inf = 3.296918293926865e-12
+restart_iterations = 1
+stationarity = 8.965971853847066e-10
+
+[first]
+arrival_s = 8.316422288e8
+coasts = 21
+decision_count = 170
+equalities = 15
+final_mass_kg = 669.6365249759559
+final_vy_km_s = -14.860506
+flight_s = [1.65745008e7, 1.5067728e7]
+fuel_kg = 330.36347502404226
+initial_vx_km_s = 9.774596
+iterations = 22
+launch_mass_kg = 1000.0
+match_mass_kg = 775.1498278772597
+residual_inf = 2.8421709430404007e-12
+restart_iterations = 1
+stationarity = 4.336955322647995e-9
+
+[free]
+arrival_s = 8.330745008e8
+coasts = 25
+decision_count = 174
+equalities = 15
+final_mass_kg = 685.365204015837
+final_vy_km_s = -14.8
+flight_s = [1.65745008e7, 1.65e7]
+fuel_kg = 264.6347959841363
+initial_vx_km_s = 9.9
+iterations = 56
+launch_mass_kg = 950.0
+match_mass_kg = 764.414005172618
+residual_inf = 4.8203219193965197e-11
+restart_iterations = 1
+stationarity = 3.6705694594907357e-9
+
+[mass]
+arrival_s = 8.301354560000001e8
+coasts = 19
+decision_count = 171
+equalities = 16
+final_mass_kg = 577.0567156647242
+final_vy_km_s = -14.860506
+flight_s = [1.5067728000000063e7, 1.5067728e7]
+fuel_kg = 372.94328433527414
+initial_vx_km_s = 9.774596
+iterations = 18
+launch_mass_kg = 950.0
+match_mass_kg = 697.752463573745
+residual_inf = 1.4779288903810084e-12
+restart_iterations = 1
+stationarity = 3.446714066934753e-9

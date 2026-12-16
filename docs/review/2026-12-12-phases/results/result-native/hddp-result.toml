@@ -1,0 +1,90 @@
+center_id = 10
+control_formulation = "magnitude_relaxed_direction"
+gm_km3_s2 = 1.327124400419393e11
+lagrange_multiplier = [-238.96477019319323, 23.00426922462896, 9.619098654003547e-15, 0.41718739613787215, -0.17591939807970586, -2.53411064181581e-17]
+phase_index = 1
+static_param = [10.0]
+target_frame = "ECLIPJ2000"
+target_rv = [9.9999914e7, 131148.0, 0.0, -0.0478, 36.43, 0.0]
+
+[diagnostics]
+accepted_updates = 4
+coast_mass_loss_kg = 0.0
+cost = -0.0499998609667516
+hddp_control_formulation = "magnitude_relaxed_direction"
+hddp_dm_eps = 0.0
+hddp_massflow_model = "native"
+last_checked_gap = 8.984865357469585e-18
+mass_balance_error_kg = 5.2200865158225085e-14
+mass_used_kg = 0.00278066496806062
+max_thrust_N = 0.0238136348702932
+msjl_control_formulation = "magnitude_relaxed_direction"
+msjl_massflow_model = "native"
+policy_file = "hddp-policy.toml"
+policy_method = "linearized"
+predicted_mass_used_kg = 0.002780664968008419
+relaxation_gap_kg = 0.0
+residual_inf_scaled = 2.168404344971009e-19
+residual_rv = [0.0, 2.168404344971009e-11, -2.1302276129992403e-16, -5.421010862427522e-18, 0.0, -2.404806192772501e-19]
+scope = "selected_forward_arc"
+status = "solved"
+step_method = "projected"
+
+[history.cost]
+iteration = [1, 2, 3, 4, 5]
+value = [-0.049998800837660784, -0.0499992506728193, -0.049999860969907724, -0.0499998609667516, -0.0499998609667516]
+
+[history.dj_act]
+iteration = [1, 2, 3, 4, 5]
+value = [-2.252106901384776e-7, -4.498351585183191e-7, -6.102970884214187e-7, 3.1561211977226833e-12, nan]
+
+[history.dj_exp]
+iteration = [1, 2, 3, 4, 5]
+value = [-2.2530794480778806e-7, -4.5022417256244127e-7, -6.110160765645929e-7, 3.1561222743864333e-12, 4.965447013805174e-18]
+
+[history.phase_constraint]
+iteration = [1, 2, 3, 4, 5]
+value = [4.650045735485743e-6, 2.679279878351837e-6, 1.7167717063486937e-11, 2.168404344971009e-19, 2.168404344971009e-19]
+
+[history.state_step]
+iteration = [1, 2, 3, 4]
+value = [4.86503336349414e-6, 9.730013287336838e-6, 1.3227844561487628e-5, 6.544321842638453e-11]
+
+[history.stationarity_gap]
+iteration = [1, 2, 3, 4, 5]
+value = [2.0512155567252415e-6, 1.6378574348233925e-6, 8.869281680725567e-7, 3.006559494107164e-12, 8.984865357469585e-18]
+
+[history.step_fraction]
+iteration = [1, 2, 3, 4, 5]
+value = [0.17485594976441737, 0.4238184435192095, 1.0, 1.0, 0.0]
+
+[history."trust_region_Δ"]
+iteration = [1, 2, 3, 4, 5]
+value = [0.1, 0.2, 0.4, 0.8, 1.6]
+
+[history.update]
+iteration = [1, 2, 3, 4, 5]
+value = [true, true, true, true, false]
+
+[solver]
+is_silent = true
+max_minor_iter = 150
+throttle_step = "projected"
+tol_feasible = 1.0e-12
+
+[thrust]
+center_id = 10
+components_N = [[0.005811899384341831, 0.0029008304746351585, 1.0523838430430397e-18], [-0.01888702852018008, 0.014504115257869002, -1.3465250998766088e-16]]
+direction_norm = [1.0, 1.0]
+elapsed_s = [0.0, 1800.0, 3600.0]
+flow_equivalent_N = [0.006495613280998569, 0.0238136348702932]
+frame = "ECLIPJ2000"
+magnitude_N = [0.006495613280998569, 0.0238136348702932]
+mass_used_kg = [0.0005959278239764387, 0.002184737144084181]
+predicted_mass_used_kg = [0.0005959278239448229, 0.002184737144063596]
+throttle = [0.012991226561997138, 0.0476272697405864]
+
+[trajectory]
+et_s = [8.0e8, 8.000018e8, 8.000036e8]
+state_by_node = [[1.0e8, 0.0, 0.0, 0.0, 36.43, 0.0, 1000.0], [9.999997851000077e7, 65574.00000000406, 1.704862103298797e-18, -0.02387777607201695, 36.42999738925933, 1.8942913461541868e-21, 999.999404072176], [9.9999914e7, 131148.00000000003, -2.1302276129992403e-16, -0.04780000000000001, 36.43, -2.404806192772501e-19, 999.9972193350319]]
+state_units = ["km", "km", "km", "km/s", "km/s", "km/s", "kg"]

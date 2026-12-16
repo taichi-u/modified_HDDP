@@ -45,6 +45,7 @@ struct DestinySpiral{K} <: HDDPModel
         )
         params = low_thrust_parameters(merge_recursive(defaults, NamedTuple(kwargs)))
 
+        params.μ > 0 || throw(ArgumentError("a node constraint requires positive μ"))
         # Number of stage and phase constraints
         _num_stage_constraints = params.control_formulation == Dynamics.RELAXED ? 3 : 1
         _num_phase_constraints = 1 # Flyby Problem
@@ -55,6 +56,22 @@ struct DestinySpiral{K} <: HDDPModel
             _num_phase_constraints,
             params)
     end
+end
+
+barrier_weight(p, radius) = exp(-(radius-p.r_min)/p.barrier_param)
+
+function add_barrier_gradient!(out, p, x)
+    radius = sqrt(x[1]^2 + x[2]^2 + x[3]^2)
+    w = barrier_weight(p, radius)
+    for i in 1:3
+        out[i] -= w*x[i]/radius
+    end
+end
+
+# A stage is charged at its initial node, never at x[N+1].
+function spiral_barrier(p, x)
+    radius = sqrt(x[1]^2 + x[2]^2 + x[3]^2)
+    return p.barrier_param * barrier_weight(p, radius)
 end
 
 """
@@ -70,8 +87,8 @@ Stage Cost Function of Kepler Motion
 - `l`: Stage cost values.
 """
 function stage_cost_func(model::DestinySpiral, x_all, u_all, t_all, p)
-    l = model.params.barrier_param * exp.( -(sqrt.(x_all[1, :] .^ 2 .+ x_all[2, :] .^ 2 .+ x_all[3, :] .^ 2) .- model.params.r_min)./model.params.barrier_param )
-    return l
+    n = check_stages(x_all, u_all)
+    return [spiral_barrier(model.params, view(x_all,:,k)) for k in 1:n]
 end
 
 """
@@ -88,11 +105,7 @@ Derivatives of Stage Cost Function of Kepler Motion
 - `dl`: Derivatives of stage cost (For output).
 """
 function stage_cost_func_diff(model::DestinySpiral, x_all, u_all, t_all, p, dl)
-    # Precalculation
-    r = x_all[1:3, :]
-    r_norm = sqrt.(x_all[1, :] .^ 2 .+ x_all[2, :] .^ 2 .+ x_all[3, :] .^ 2)
-    exp_r = exp.( -(r_norm .- model.params.r_min)./model.params.barrier_param )
-    n_stage = size(u_all, 2)
+    n_stage = check_stages(x_all, u_all)
 
     dl.dx .= 0.0
     dl.du .= 0.0
@@ -105,56 +118,17 @@ function stage_cost_func_diff(model::DestinySpiral, x_all, u_all, t_all, p, dl)
     dl.dup .= 0.0
 
     for k=1:n_stage
-        dl.dx[1:3,k] = -exp_r[k]*r[:,k]./r_norm[k]
-        dl.dxx[1:3,1:3,k] = (1.0/model.params.barrier_param)*exp_r[k]*(r[:,k]*r[:,k]')/(r_norm[k]^2) - exp_r[k]*(r_norm[k]^2*Matrix{Float64}(I,3,3) - r[:,k]*r[:,k]')/(r_norm[k]^3)
+        r = view(x_all, 1:3, k)
+        add_barrier_gradient!(view(dl.dx,1:3,k), model.params, r)
+        radius = norm(r)
+        w = barrier_weight(model.params,radius)
+        for i in 1:3, j in 1:3
+            normal = r[i]*r[j]/radius^2
+            dl.dxx[i,j,k] = w*(normal/model.params.barrier_param - ((i==j)-normal)/radius)
+        end
     end
 
     return dl
-end
-
-"""
-Phase Cost Function of Two Body Problem with Sundman Transformation
-
-# Arguments
-- `xf`: Final state vectors on trajectory.
-- `p`: Static parameters.
-
-# Returns
-- `ϕ`: Phase cost values.
-"""
-function phase_cost_func(model::DestinySpiral, xf, p)
-    # Calculation of Phase Constraints
-    ψ = phase_constraint_func(model, xf, p)
-
-    # Calculation of Phase Cost
-    ϕ = -model.params.cmf * xf[7] + ψ' * diagm(model.params.cxf) * ψ
-    return ϕ
-end
-
-"""
-Derivatives of Phase Cost Function of Two Body Problem with Sundman Transformation
-
-# Arguments
-- `xf`: Final state vectors on trajectory.
-- `p`: Static parameters.
-- `dϕ`: Derivatives of phase cost (For output).
-
-# Returns
-- `dϕ`: Derivatives of phase cost (For output).
-"""
-function phase_cost_func_diff(model::DestinySpiral, xf, p, dϕ)
-    # Calculation of Phase Constraints
-    ψ = phase_constraint_func(model, xf, p; differentiating=true)
-    dψ_dx_auto = ForwardDiff.jacobian((x) -> phase_constraint_func(model, x, p), xf[1:6])
-    d2ψ_dx2_auto = reshape(ForwardDiff.jacobian(xf -> ForwardDiff.jacobian((x) -> phase_constraint_func(model, x, p), xf[1:6]), xf[1:6]), 1, 6, 6)
-
-    # Calculate Derivatives of the Phase Cost
-    dϕ.dx .= 0.0
-    dϕ.dxx .= 0.0
-    dϕ.dx[1:6] = 2.0 * ψ' * diagm(model.params.cxf) * dψ_dx_auto
-    dϕ.dx[7] = -model.params.cmf
-    dϕ.dxx[1:6, 1:6] = 2.0 * dψ_dx_auto' * diagm(model.params.cxf) * dψ_dx_auto + 2.0 * ψ[1] * model.params.cxf[1] * d2ψ_dx2_auto[1, :, :]
-    return dϕ
 end
 
 """

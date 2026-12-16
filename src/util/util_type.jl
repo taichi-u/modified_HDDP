@@ -1,5 +1,32 @@
 
-export Trajectory, CostConstraints, ControlPolicy, DiffTrajectory, Differentials
+export Trajectory, CostConstraints, ControlPolicy, Differentials, PolicySnapshot
+
+"""
+One policy, including its operating point. The last dimension always indexes
+physical intervals. With direction=:backward, interval k starts at node k+1
+in the propagation order. Coordinates are native or (τ, τ*d) for :cone.
+"""
+struct PolicySnapshot
+    # δu = α + βδx + γδλ — model or cone coordinates / モデル座標または円錐座標
+    # α (nu × N), β (nu × nx × N), γ (nu × nc × N) — N intervals / N 区間
+    α_all::Matrix{Float64}
+    β_all::Array{Float64, 3}
+    γ_all::Array{Float64, 3}
+    x_ref::Matrix{Float64}
+    u_ref::Matrix{Float64}
+    λ_ref::Vector{Float64}
+    Δλ::Vector{Float64}
+    p::Vector{Float64}
+    iteration::Int
+    method::Symbol
+    outcome::Symbol
+    direction::Symbol
+    coordinates::Symbol
+    max_step::Float64
+    saturated::Bool
+    regularization::Float64
+end
+
 
 """
 Struct defines the variables on trajectory.
@@ -9,17 +36,21 @@ Struct defines the variables on trajectory.
 - `u_all`: Control on trajectory
 - `λ`: Lagrange multiplier
 - `p`: Static parameters
+- `policy`: Final policy snapshot, or nothing when unavailable or disabled
 """
 mutable struct Trajectory
-    x_all::Array{Float64,2}
-    u_all::Array{Float64,2}
-    λ::Array{Float64,1}
-    p::Array{Float64,1}
+    # Model units / モデル単位。N intervals / N 区間、N + 1 nodes / N + 1 節点
+    # x_all (nx × (N + 1)), u_all (nu × N), λ (nc), p (np)
+    x_all::Array{Float64, 2}
+    u_all::Array{Float64, 2}
+    λ::Array{Float64, 1}
+    p::Array{Float64, 1}
+    policy::Union{Nothing, PolicySnapshot}
     """
     Constructor of Trajectory.
     """
     function Trajectory(x_all, u_all, λ, p)
-        new(x_all, u_all, λ, p)
+        new(x_all, u_all, λ, p, nothing)
     end
 end
 
@@ -32,9 +63,9 @@ Struct defines the cost and constraints value.
 - `ψ_constr`: Phase constraint
 """
 mutable struct CostConstraints
-    l_cost_all::Array{Float64,1}
+    l_cost_all::Array{Float64, 1}
     ϕ_cost::Float64
-    ψ_constr::Array{Float64,1}
+    ψ_constr::Array{Float64, 1}
     """
     Constructor of CostConstraints.
     """
@@ -47,14 +78,14 @@ end
 Struct defines the update control policy
 
 # Attributes
-- `α_all`: Open loop control policy
-- `β_all`: Linear closed loop control policy with respect to the state
-- `γ_all`: Closed loop control policy with respect to phase constraints
+- `α_all`: Feedforward / フィードフォワード
+- `β_all`: State feedback / 状態フィードバック
+- `γ_all`: Multiplier feedback / 乗数フィードバック
 """
 struct ControlPolicy
-    α_all::Array{Float64,2}
-    β_all::Array{Float64,3}
-    γ_all::Array{Float64,3}
+    α_all::Array{Float64, 2}
+    β_all::Array{Float64, 3}
+    γ_all::Array{Float64, 3}
     """
     Constructor of ControlPolicy.
     """
@@ -70,7 +101,7 @@ Struct defines the differentials of the dynamics, cost, and constraints.
 - `df`: Differentiation of the dynamics
 - `dl`: Differentiation of the stage cost function L
 - `dϕ`: Differentiation of the phase cost function ϕ
-- `dg`: Differentiation of the stage constraint function V
+- `dg`: Differentiation of the stage constraint function g
 - `dψ`: Differentiation of the phase constraint function ψ
 """
 mutable struct Differentials

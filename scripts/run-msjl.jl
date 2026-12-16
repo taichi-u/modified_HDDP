@@ -16,6 +16,7 @@ function main(args)
     println("Mass used     ", d["mass_used_kg"], " kg   coast loss=", d["coast_mass_loss_kg"], " kg")
     println("MSJL guess    ", files.guess)
     println("HDDP result   ", files.supplement)
+    haskey(d, "policy_file") && println("Policy        ", joinpath(directory,d["policy_file"]), " (", d["policy_method"], ")")
     csv = joinpath(directory, "thrust.csv")
     println("Thrust CSV    ", csv)
     if plots
