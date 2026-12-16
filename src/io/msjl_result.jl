@@ -85,8 +85,15 @@ function write_convergence(path, trace::MVHistory)
     open(path, "w") do io
         println(io, "iteration,cost_after,residual_after,primal_before,kkt_before,expected_reduction,radius_before,radius_after,ratio,accepted,decision")
         haskey(trace, :update) || return
-        field(key, j) = haskey(trace, key) ? values(trace, key)[j] : NaN
-        for j in eachindex(values(trace, :update))
+        # Failed sweeps can omit KKT metrics. Match their iteration numbers,
+        # otherwise later measurements move to earlier trials in the CSV.
+        function field(key, j)
+            haskey(trace, key) || return NaN
+            iterations, samples = get(trace, key)
+            pos = searchsortedfirst(iterations, j)
+            return pos <= length(iterations) && iterations[pos] == j ? samples[pos] : NaN
+        end
+        for j in first(get(trace, :update))
             println(io, join((j, field(:cost, j), field(:phase_constraint, j), field(:primal_feasibility, j),
                 field(:kkt_residual, j), abs(field(:dj_exp, j)), field(:trust_radius_before, j),
                 field(:trust_radius_after, j), field(:ratio, j), field(:update, j), field(:decision, j)), ','))

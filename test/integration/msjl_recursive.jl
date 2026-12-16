@@ -4,6 +4,23 @@ const H = HybridDifferentialDynamicProgramming
 const root = joinpath(@__DIR__, "../../examples/missions/case001")
 const cfg, ini, sup = joinpath.(root, ("config001.toml", "iniguess001.toml", "hddp001.toml"))
 
+@testset "An unsuccessful sweep leaves a gap in the single-phase metrics" begin
+    trace = H.MVHistory()
+    for i in 1:3
+        push!(trace, :update, i, i == 3)
+        push!(trace, :cost, i, 10.0 - i)
+        i == 2 || push!(trace, :kkt_residual, i, i / 10)
+    end
+    mktempdir() do dir
+        path = joinpath(dir, "convergence.csv")
+        H.write_convergence(path, trace)
+        rows = split.(readlines(path)[2:end], ',')
+        @test first.(rows) == ["1", "2", "3"]
+        @test [r[5] for r in rows] == ["0.1", "NaN", "0.3"]
+        @test [r[10] for r in rows] == ["false", "false", "true"]
+    end
+end
+
 @testset "Signed MSJL phases via recursive HDDP only" begin
     c = load_msjl_case(cfg, ini, sup)
     @test c.problem isa RecursiveHDDP
