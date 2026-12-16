@@ -79,6 +79,25 @@ $$
 
 単位スケールでは旧版は29、29、30判定の後に分解失敗。再帰版は150回で反復上限に達した。両版の等式残差は $3.13\times10^{-7}$ で許容値 $10^{-12}$ を満たさない。`preset` は4入力の付属設定で、同じ初期推定から44判定・30採択で `first_order_converged`。等式残差 $5.01\times10^{-13}$、KKT残差 $2.54\times10^{-12}$、二次条件は `unverified`。複数の数値設定を同時に変更している。推力上限は全試行共通。
 
+#### 反復上限を増やすと収束するか
+
+[追試コード](iteration_limits.jl)と[20条件の結果](results/iteration_limits.csv)。毎回同じ初期推定から開始し、外側の `max_minor_iter` だけを変えた。信頼領域の内部反復上限は150、終端許容値は $10^{-12}$、初期半径は0.2、採択は両側判定のまま。4入力・マスリークなし、制御・乗数の単位スケールと初期罰則1を使った。
+
+| 外側の上限 | 採択数 | 終端残差の最大絶対値 | 乗数の最大絶対値 |
+|---:|---:|---:|---:|
+| 2 | 2 | 3.13e−7 | 0.183 |
+| 150 | 150 | 3.13e−7 | 6.70e7 |
+| 500 | 500 | 3.13e−7 | 3.47e8 |
+| 1,000 | 1,000 | 3.13e−7 | 7.47e8 |
+| 5,000 | 5,000 | 3.13e−7 | 3.94e9 |
+| 10,000 | 10,000 | 3.13e−7 | 7.94e9 |
+
+2回目の更新で両区間が $\tau=0$ となり、以降9,998回の状態変化はすべてゼロ。終端位置差の2ノルムは37.67 m、速度差は0.03918 m/s。状態と費用が変わらない場合、[拡張ラグランジアンの実変化](../../../src/hddp/forward_sweep.jl#L63)は $\Delta L=\delta\lambda^\mathsf{T}\psi$ となる。3回目は実変化と予測変化がともに $+9.80\times 10^{-8}$。比 $\rho=1$ で[採択・拡大](../../../src/hddp/acceptance.jl#L15)され、主制約は改善しなかった。推力率ゼロのままでは方向を変えても推力は変わらない。
+
+別に、外側上限150・停留性許容値 $10^{-5}$ で $S_\tau\in\{1,0.1\}$、$S_\lambda\in\{I,\operatorname{diag}(10^4 I_3,10 I_3)\}$、$\sigma_0\in\{1,10^5\}$ の8通りを比較。一次収束したのは3項目をすべて[付属設定](../../../data/msjl/hddp-native001.toml)にした場合で、停留性許容値を $10^{-10}$ に厳しくしても同じ44判定だった。二次条件は未確認。推力率だけを0.1にスケールすると上限延長で残差は1.16e−8から1.61e−10まで改善したが、629判定で半径下限に達した。さらに初期罰則だけを $10^5$ にすると1,193判定後に内部反復上限で数値計算が停止した。
+
+惰行の2例も上限150と10,000を比較した。どちらも下表と同じ108判定・121判定で半径下限に達した。これらの追試でソルバーの既定値は変更していない。
+
 ![慣性系の各成分と大きさ](assets/thrust.svg)
 
 [3入力出力](results/msjl3)は質量流量を平滑化したモデル、[4入力出力](results/msjl4)は $\dot m=-T_{\max}\tau/(g_0 I_{\rm sp})$ で惰行時のマスリークなし。1時間の消費量はそれぞれ6.134 gと2.781 g。モデルと終端許容値が異なるため、消費量だけで解法の優劣は判断できない。
@@ -124,6 +143,7 @@ Windows x64、Julia 1.12.6、CPU znver4、Julia 4スレッド、BLAS 1スレッ�
 ```sh
 julia --project=. scripts/test-windows.jl
 julia --project=. comparison/legacy_hddp/verify.jl check-comparison
+julia --project=. docs/review/2026-12-16-unified/iteration_limits.jl check-limits
 julia --project=. docs/review/2026-12-15-theory/verify.jl check-theory
 julia --project=. scripts/run-msjl.jl data/msjl/config001.toml data/msjl/iniguess001.toml data/msjl/hddp001.toml check-msjl3
 julia --project=. scripts/run-msjl.jl data/msjl/config-native001.toml data/msjl/iniguess001.toml data/msjl/hddp-native001.toml check-msjl4
