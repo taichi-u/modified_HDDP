@@ -17,7 +17,7 @@ function basic_cases(out)
     results=Dict{String,Any}()
     @testset "User-facing MSJL files and policy reuse" begin
         for suffix in ("","-native")
-            dir=joinpath(data,"msjl")
+            dir=joinpath(@__DIR__, "../../../examples/missions/two_arc_rendezvous")
             cfg=joinpath(dir,"config"*suffix*"001.toml")
             c=load_msjl_case(cfg,joinpath(dir,"iniguess001.toml"),isempty(suffix) ? joinpath(dir,"hddp001.toml") :
                 joinpath(@__DIR__,"..","..","..","comparison","hddp-native001.toml"))
@@ -129,8 +129,8 @@ function analytic_tests(out)
         end
     end
     @testset "Original LQR, 39 intervals, and gain replay" begin
-        p=HDDP(LQR(),load_trjdata_from_toml(joinpath(data,"lqr_traj_iniguess001.toml")))
-        opts=load_config_from_toml(joinpath(data,"lqr_config001.toml"))
+        p=HDDP(LQR(),load_trjdata_from_toml(joinpath(@__DIR__, "../../../examples/analytical/lqr/iniguess001.toml")))
+        opts=load_config_from_toml(joinpath(@__DIR__, "../../../examples/analytical/lqr/hddp001.toml"))
         st,t,z=solve_reference(p;opts...,is_silent=true)
         @test st==:solved
         @test last(t,:cost)[2] ≈ 14.393071762466771 atol=1e-12
@@ -173,7 +173,7 @@ function analytic_tests(out)
         end
     end
     @testset "Smoothed double integrator, 39 intervals" begin
-        p=HDDP(DoubleIntegrator(),load_trjdata_from_toml(joinpath(data,"doubleinteg_traj_iniguess001.toml")))
+        p=HDDP(DoubleIntegrator(),load_trjdata_from_toml(joinpath(@__DIR__, "../../../examples/analytical/double_integrator/iniguess001.toml")))
         st,t,ref=solve_reference(p;max_minor_iter=1000,is_silent=true)
         @test st==:solved
         @test last(t,:cost)[2] ≈ 17.714080848623343 atol=1e-10
@@ -255,7 +255,7 @@ function signed_sweep()
 end
 
 function phase_case(out)
-    d=joinpath(data,"msjl","phases")
+    d=joinpath(@__DIR__, "../../../examples/missions/phases")
     cfg,ini,sup=[joinpath(d,f) for f in ("config.toml","iniguess.toml","hddp.toml")]
     c=load_msjl_phases(cfg,ini,sup)
     p=c.problem

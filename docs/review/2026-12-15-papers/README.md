@@ -118,7 +118,7 @@ $$
 \Delta H_{yy} = K^\top H_{aa}^{(1)}K+H_{ay}^\top K+K^\top H_{ay}.
 $$
 
-[独自の2相問題](../../../examples/paper/cycle.jl) で [全8変数の鞍点系](../../../test/integration/recursive.jl#L56) と照合。$J^*=8$、$w^*=(-1,1)/14$、$\lambda^*=(-4,-6)$。Δ 初期値100、KKT上限 $10^{-8}$、局所曲率下限0を共通にした。
+[独自の2相問題](../../../examples/paper/cycle.jl) で [全8変数の鞍点系](../../../test/integration/recursive.jl#L32) と照合。$J^*=8$、$w^*=(-1,1)/14$、$\lambda^*=(-4,-6)$。Δ 初期値100、KKT上限 $10^{-8}$、局所曲率下限0を共通にした。
 
 | 境界 | 採択 / 判定 | 目的値 | KKT 残差 | 連結残差 f |
 |---|---:|---:|---:|---:|

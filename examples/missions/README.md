@@ -4,9 +4,9 @@
 
 | ファイル | 役割 |
 | --- | --- |
-| [`config001.toml`](config001.toml) | MSJL共通のモデル、中心天体、慣性系、推進系、単位設定。フェーズ別の設定を優先します。 |
-| [`iniguess001.toml`](iniguess001.toml) | MSJL共通の初期状態、基準時刻、飛行時間、分割点、推力履歴。 |
-| [`hddp001.toml`](hddp001.toml) | HDDP専用の対象フェーズ、重力定数、終端目標、初期乗数、重み、収束条件。 |
+| [`config001.toml`](two_arc_rendezvous/config001.toml) | MSJL共通のモデル、中心天体、慣性系、推進系、単位設定。フェーズ別の設定を優先します。 |
+| [`iniguess001.toml`](two_arc_rendezvous/iniguess001.toml) | MSJL共通の初期状態、基準時刻、飛行時間、分割点、推力履歴。 |
+| [`hddp001.toml`](two_arc_rendezvous/hddp001.toml) | HDDP専用の対象フェーズ、重力定数、終端目標、初期乗数、重み、収束条件。 |
 | [`result/iniguess001.toml`](../../docs/review/2026-12-12-phases/results/result/iniguess001.toml) | MSJLに戻せる更新済みの初期推定。入力と同じファイル名で別のフォルダーに保存します。 |
 | [`result/hddp-result.toml`](../../docs/review/2026-12-12-phases/results/result/hddp-result.toml) | HDDP用の再開設定、対象区間の全節点状態、残差、反復履歴、静的パラメーター、最終乗数。 |
 
@@ -119,15 +119,15 @@ kappa = 0.25
 プロジェクト直下で実行します。出力先には親フォルダーが存在する新しい名前を指定します。Windowsの例ではJuliaのパッケージキャッシュを無効にしています。
 
 ```powershell
-julia --project=. --startup-file=no --compiled-modules=no --pkgimages=no scripts/run-msjl.jl data/msjl/config001.toml data/msjl/iniguess001.toml data/msjl/hddp001.toml result
-julia --project=. --startup-file=no --compiled-modules=no --pkgimages=no scripts/run-msjl.jl data/msjl/config001.toml result/iniguess001.toml result/hddp-result.toml result-again
+julia --project=. --startup-file=no --compiled-modules=no --pkgimages=no scripts/run-msjl.jl examples/missions/two_arc_rendezvous/config001.toml examples/missions/two_arc_rendezvous/iniguess001.toml examples/missions/two_arc_rendezvous/hddp001.toml result
+julia --project=. --startup-file=no --compiled-modules=no --pkgimages=no scripts/run-msjl.jl examples/missions/two_arc_rendezvous/config001.toml result/iniguess001.toml result/hddp-result.toml result-again
 ```
 
 1回目は同梱の二体問題、2回目は保存した推力と乗数を初期値にした再最適化です。信頼領域半径や反復カウンターは初期化されます。3変数例は同じ初期推定を再伝播すると全状態が一致し、再最適化するとさらに16回の判定で終端精度が上がります。収束した場合の終了コードは0です。未収束でも有限で出力可能な結果なら保存し、終了コード2を返します。ファイルや設定のエラーは例外として通知します。
 
 ```julia
 using HybridDifferentialDynamicProgramming
-c = load_msjl_case("data/msjl/config001.toml", "data/msjl/iniguess001.toml", "data/msjl/hddp001.toml")
+c = load_msjl_case("examples/missions/two_arc_rendezvous/config001.toml", "examples/missions/two_arc_rendezvous/iniguess001.toml", "examples/missions/two_arc_rendezvous/hddp001.toml")
 status, trace, traj = solve(c.problem; c.options...)
 files = save_msjl_result(c, status, trace, traj, "result-julia")
 ```
@@ -137,11 +137,11 @@ files = save_msjl_result(c, status, trace, traj, "result-julia")
 プロジェクトの既定は3変数です。4変数の実行例は次のとおりです。最後の `--plot` を指定すると、プロジェクトのCairoMakieで推力履歴も描きます。
 
 ```powershell
-julia --project=. --startup-file=no --compiled-modules=no --pkgimages=no scripts/run-msjl.jl data/msjl/config-native001.toml data/msjl/iniguess001.toml data/msjl/hddp-native001.toml native001 --plot
-julia --project=. --startup-file=no --compiled-modules=no --pkgimages=no scripts/run-msjl.jl data/msjl/config-native001.toml native001/iniguess001.toml native001/hddp-result.toml native002
+julia --project=. --startup-file=no --compiled-modules=no --pkgimages=no scripts/run-msjl.jl examples/missions/two_arc_rendezvous/config-native001.toml examples/missions/two_arc_rendezvous/iniguess001.toml examples/missions/two_arc_rendezvous/hddp-native001.toml native001 --plot
+julia --project=. --startup-file=no --compiled-modules=no --pkgimages=no scripts/run-msjl.jl examples/missions/two_arc_rendezvous/config-native001.toml native001/iniguess001.toml native001/hddp-result.toml native002
 ```
 
-[共通設定](config-native001.toml)の `[auxdata]` に次の値を指定します。[補足設定](hddp-native001.toml)の先頭に同じ `control_formulation` を書くとHDDP側の選択が優先されます。MSJL側で再伝播するときも共通設定をそろえてください。
+[共通設定](two_arc_rendezvous/config-native001.toml)の `[auxdata]` に次の値を指定します。[補足設定](two_arc_rendezvous/hddp-native001.toml)の先頭に同じ `control_formulation` を書くとHDDP側の選択が優先されます。MSJL側で再伝播するときも共通設定をそろえてください。
 
 ```toml
 nx = 7

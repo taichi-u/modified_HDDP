@@ -4,7 +4,8 @@ using HybridDifferentialDynamicProgramming, LinearAlgebra, Test
 include("../linear_quadratic.jl")
 include("../cycle.jl")
 
-const data = joinpath(@__DIR__, "..", "..", "..", "data")
+include("../../analytical/cases.jl")
+using .AnalyticalExamples
 
 function record(io, name, result, expected)
     st, t, z = result
@@ -43,15 +44,10 @@ function checks(out)
             record(io, name, result, expected)
         end
 
-        for (name, model, file, expected) in (
-                ("lqr", LQR(), "lqr", :optimal),
-                ("bounded", LQR(cxf = [.1,.1], max_thrust = .8), "lqr", :optimal),
-                ("integrator", DoubleIntegrator(), "doubleinteg", :optimal))
-            model_data = load_trjdata_from_toml(joinpath(data, "$(file)_traj_iniguess001.toml"))
-            options = name == "bounded" ? (; max_minor_iter = 1000, trust_region = (; Δ_ini = 1e5),
-                forward = (; is_saturated = false)) : load_config_from_toml(joinpath(data, "$(file)_config001.toml"))
-            result = solve(HDDP(model, model_data); options..., is_silent = true)
-            z = record(io, name, result, expected)
+        for (name, id) in (("lqr", "lqr"), ("bounded", "bounded_lqr"), ("integrator", "double_integrator"))
+            c = load_analytical_case(id)
+            result = solve(c.problem; c.options..., is_silent = true)
+            z = record(io, name, result, :optimal)
             name == "integrator" || continue
             _, t, _ = result
             # Use actual check indices. Failed sweeps can leave gaps.
@@ -71,11 +67,11 @@ function checks(out)
                 end
             end
         end
-        dir = joinpath(data, "msjl")
-        for suffix in ("", "-native")
+        dir = joinpath(@__DIR__, "../../missions/two_arc_rendezvous")
+        for (suffix, expected) in (("", :optimal), ("-native", :first_order_converged))
             c = load_msjl_case(joinpath(dir, "config$(suffix)001.toml"), joinpath(dir, "iniguess001.toml"),
                                joinpath(dir, "hddp$(suffix)001.toml"))
-            record(io, "msjl" * suffix, solve(c.problem; c.options...), :first_order_converged)
+            record(io, "msjl" * suffix, solve(c.problem; c.options...), expected)
         end
     end
 end

@@ -5,8 +5,8 @@ using HybridDifferentialDynamicProgramming, LinearAlgebra, TOML, Test
 const H = HybridDifferentialDynamicProgramming
 const D = H.Dynamics
 const root = normpath(joinpath(@__DIR__, "..", "..", ".."))
-const lqr = load_trjdata_from_toml(joinpath(root, "data", "lqr_traj_iniguess001.toml"))
-const cfg = load_config_from_toml(joinpath(root, "data", "lqr_config001.toml"))
+const lqr = load_trjdata_from_toml(joinpath(@__DIR__, "../../../examples/analytical/lqr/iniguess001.toml"))
+const cfg = load_config_from_toml(joinpath(@__DIR__, "../../../examples/analytical/lqr/hddp001.toml"))
 const report = Dict{String, Any}("runtime"=>string(VERSION), "base"=>"d4c3f39b46ebbae1fe200df75eb555cbf0e2043c")
 const opt = (; λ₁⁺=1e-3, λ_max=1e25, κ_easy=1e-3, nearly_zero=1e-15, max_iter=1000)
 function record(id; kwargs...)

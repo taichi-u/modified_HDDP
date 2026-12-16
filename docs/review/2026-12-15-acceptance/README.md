@@ -27,7 +27,7 @@ status, trace, result = solve(prob; trust_region = (
 
 - `HDDP` と `RecursiveHDDP` の既定は `symmetric`。**変更前の従来版の判定を再現するには `one_sided` を指定する。** 4変数の `TwoBodyProblem` を `HDDP` 経由で解くアダプターの外側の幅は従来どおり0.5、他は0.1。設定表で変更できる。
 - [設定読込](../../../src/core/options.jl#L21-L74) は表、辞書、TOMLパスに対応。旧表記 `ϵ1`、`ϵ2`、`κ` も有効。$0\le\epsilon_1<\epsilon_2<1,\ 0<\kappa<1$。未知の規則、同じ項目を別名で二重指定した表、異なる値の直接指定と表の併用はエラー。既存の再帰版 `use_filter=true` は `symmetric_filter` と同じ意味を持つ。
-- [MSJL補足設定](../../../data/msjl/README.md) は `[trust_region]` と既存の `[solver.trust_region]` のどちらか一方を使う。既存の `hddp-native001.toml` の幅0.5を維持するときは、後者に `acceptance_rule` だけを追記すればよい。
+- [MSJL補足設定](../../../examples/missions/README.md) は `[trust_region]` と既存の `[solver.trust_region]` のどちらか一方を使う。既存の `hddp-native001.toml` の幅0.5を維持するときは、後者に `acceptance_rule` だけを追記すればよい。
 - MSJLの `hddp-result.toml` には `diagnostics.acceptance_rule` と、`history` 以下に `ratio`、`decision`、`update`、`dj_exp`、`dj_act`、`trust_radius_before`、`trust_radius_after`、`ratio_cancelled` が残る。履歴のない0反復では実行規則の記録もない。設定をコマンドから一時的に上書きした場合、再開時の入力表は元の補足設定を引き継ぐ。
 
 ## どの判定を選ぶか
@@ -133,4 +133,4 @@ node examples/paper/scaling/figures.mjs acceptance-results/one_sided-0.5 accepta
 - [試験コード](../../../examples/paper/acceptance/run.jl) は各規則の判定、採択前後の半径とFilterの判定を全採択点から検算する。反復CSVは判定前の基準点を記録し、`trial_h` と `trial_f` が試行点を表す。最終集計で返却点をまだ検査できていないときは `kkt` などを `NaN` とし、直前の値を流用しない。
 - [独立検算](../../../examples/paper/acceptance/verify.py) は前回の両側直接計算8件と照合し、延長試験の最初の300回を全列で比較する。さらに慣性系の推力から二分法でKepler伝播をやり直す。3解でJuliaとの差は長半径で最大1.35 mm未満。目標長半径からの誤差とは区別する。
 - [テスト集計](results/test-summary.txt) はJuliaのパッケージ2,282件と数値試験70,612件を別に集計した。テスト数は個別の検査数であり、最適化が収束した件数とは異なる。独立した2プロセスで25ファイルのSHA-256が一致した。
-- 変更前のコミット `aa6bc8c` とMSJL標準2例を照合した。3変数は `one_sided`、4変数は `symmetric` で状態・制御・乗数・採択フラグ・予測変化・実変化が全て一致した。3変数の新しい既定では41回から42回に変わる。二つの旧テストは負の幅で棄却を強制していたため、現行の [制御則の保存試験](../../../test/integration/policy.jl#L49) と [回帰試験](../../../test/regression/regressions.jl#L195) では前進時の制御増分を制限し、実際の下限側棄却を起こすようにした。負の幅そのものは [入力エラーのテスト](../../../test/unit/acceptance.jl#L81-L99) で検査する。
+- 変更前のコミット `aa6bc8c` とMSJL標準2例を照合した。3変数は `one_sided`、4変数は `symmetric` で状態・制御・乗数・採択フラグ・予測変化・実変化が全て一致した。3変数の新しい既定では41回から42回に変わる。二つの旧テストは負の幅で棄却を強制していたため、現行の [制御則の保存試験](../../../test/integration/policy.jl#L45) と [回帰試験](../../../test/regression/regressions.jl#L195) では前進時の制御増分を制限し、実際の下限側棄却を起こすようにした。負の幅そのものは [入力エラーのテスト](../../../test/unit/acceptance.jl#L81-L99) で検査する。

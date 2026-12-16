@@ -4,7 +4,10 @@ using HybridDifferentialDynamicProgramming, LinearAlgebra, Statistics, Test
 isdefined(@__MODULE__, :Comparison) || include(joinpath(@__DIR__, "..", "Comparison.jl"))
 using .Comparison
 const H = HybridDifferentialDynamicProgramming
-const data = normpath(joinpath(@__DIR__, "..", "..", "data"))
+isdefined(@__MODULE__, :AnalyticalExamples) || include(joinpath(@__DIR__, "../../examples/analytical/cases.jl"))
+using .AnalyticalExamples
+const analytical_keys = ("lqr" => "lqr", "bounded" => "bounded_lqr", "integrator" => "double_integrator")
+comparison_id(name) = get(Dict(analytical_keys), name, example_id(name))
 
 isdefined(@__MODULE__, :MSJLExamples) || include(joinpath(@__DIR__, "../../scripts/msjl-examples.jl"))
 using .MSJLExamples
@@ -13,17 +16,17 @@ using .MSJLExamples
 # three files as the CLI, with numerical settings overridden for comparison.
 # 既存CSVの識別子は維持。軌道の入力はCLIと共通で、比較用の数値設定だけ上書き。
 function cases()
-    ini(name) = load_trjdata_from_toml(joinpath(data, name * "_traj_iniguess001.toml"))
-    lqr = ini("lqr")
+    linear = map(analytical_keys) do (name, id)
+        c = load_analytical_case(id)
+        radius = get(get(c.options, :trust_region, (;)), :Δ_ini, .1)
+        (name, c.problem, radius, c.options.max_minor_iter, get(c.options, :tol_feasible, 1e-10))
+    end
     orbits = map(filter(e -> !isnothing(e.legacy), example_catalog)) do e
         c = load_msjl_case(e.paths...)
         radius = get(get(c.options, :trust_region, (;)), :Δ_ini, .1)
         (e.legacy, c.problem, radius, c.options.max_minor_iter, c.options.tol_feasible)
     end
-    return [("lqr", HDDP(LQR(), lqr), 1e5, 1000, 1e-10),
-            ("bounded", HDDP(LQR(cxf = [.1, .1], max_thrust = .8), lqr), 1e5, 1000, 1e-10),
-            ("integrator", HDDP(DoubleIntegrator(), ini("doubleinteg")), .1, 1000, 1e-10),
-            orbits...]
+    return [linear..., orbits...]
 end
 
 function measure(run)
@@ -130,7 +133,7 @@ function verify(directory)
         function record(label, runs)
             measured = map(enumerate(runs)) do (i, run)
                 m = metrics(p, run)
-                push!(attempts, (; case = name, example = example_id(name), settings = label, sample = i, m...))
+                push!(attempts, (; case = name, example = comparison_id(name), settings = label, sample = i, m...))
                 m
             end
             # Point and gains from sample 1, resource measurements as medians.
@@ -138,11 +141,11 @@ function verify(directory)
             m = merge(first(measured), (; (k => median(getproperty(r, k) for r in measured)
                 for k in (:time_ms, :allocated_bytes, :history_solution_bytes))...))
             run = first(runs)
-            push!(rows, (; case = name, example = example_id(name), settings = label, Δ_ini, max_minor_iter, tol_feasible, m...))
+            push!(rows, (; case = name, example = comparison_id(name), settings = label, Δ_ini, max_minor_iter, tol_feasible, m...))
             x = run.z.x_all[:, end]
             push!(endpoints, (; case = name, settings = label, m.method,
                 (Symbol("x", i) => (i <= length(x) ? x[i] : NaN) for i in 1:7)...))
-            println(example_id(name), " ", label, " ", m.method, " ", m.status, " ", m.iterations,
+            println(comparison_id(name), " ", label, " ", m.method, " ", m.status, " ", m.iterations,
                     " J=", m.objective, " eq=", m.equality_inf, " KKT=", m.kkt)
             flush(stdout)
             return m

@@ -1,6 +1,6 @@
 @testset "Signed MSJL two-phase transfer and restart" begin
     H=HybridDifferentialDynamicProgramming
-    data=joinpath(@__DIR__,"../..","data","msjl","phases")
+    data=joinpath(@__DIR__,"../..","examples", "missions", "phases")
     cfg,ini,sup=[joinpath(data,f) for f in ("config.toml","iniguess.toml","hddp.toml")]
     c=load_msjl_phases(cfg,ini,sup)
     p=c.problem
@@ -33,7 +33,7 @@
     @test all(iszero,hist.mass_used_kg[iszero.(hist.magnitude_N)])
     # Same orbital transfer as the original single-arc code.
     orig=HDDP(TwoBodyProblem(control_formulation=:magnitude_relaxed_direction),
-        load_trjdata_from_toml(joinpath(data,"..","..","twobody_traj_iniguess001.toml")))
+        load_trjdata_from_toml(joinpath(@__DIR__, "../../data/twobody_traj_iniguess001.toml")))
     old,_,reference=solve_projected(orig;is_silent=true,record_policy=false)
     @test old==:solved
     @test abs(reference.x_all[7,end]-z.parameters.mass_final)<1e-6

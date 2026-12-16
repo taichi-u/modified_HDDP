@@ -1,14 +1,15 @@
 module RecursiveChecks
-using ..Comparison
+using ..AnalyticalExamples
+using ..TestProblems
 using HybridDifferentialDynamicProgramming, LinearAlgebra, Test, TOML, ForwardDiff
 const H = HybridDifferentialDynamicProgramming
-const data = joinpath(@__DIR__, "../..", "data")
 
 @testset "Part 1, single phase and original examples" begin
-    for (model, file, objective) in ((LQR(), "lqr", 14.394961763382803),
-            (LQR(max_thrust = .8, cxf = [.1, .1]), "lqr", 14.845076855511643),
-            (DoubleIntegrator(), "doubleinteg", 17.71408084861531))
-        problem = HDDP(model, load_trjdata_from_toml(joinpath(data, file * "_traj_iniguess001.toml")))
+    targets = (lqr = 14.394961763382803, bounded_lqr = 14.845076855511643,
+               double_integrator = 17.71408084861531)
+    for id in analytical_ids
+        problem = load_analytical_case(id).problem
+        model, objective = problem.model, targets[Symbol(id)]
         status, trace, z = solve(RecursiveHDDP(problem))
         @test status == :optimal
         @test z.cost ≈ objective atol = 1e-10
@@ -22,32 +23,6 @@ const data = joinpath(@__DIR__, "../..", "data")
             @test z.σ > 1
         end
     end
-end
-
-function chain()
-    return RecursiveHDDP([HDDPPhase(zeros(1, 1);
-        w = i == 1 ? Float64[] : [0.], λ = [0.], initial = w -> i == 1 ? [0.] : w,
-        dynamics = (x, u, w, k) -> x + u, stage_cost = (x, u, w, k) -> 2.0^(i - 1) * u[1]^2,
-        equalities = (x, w, xn, wn) -> i == 3 ? x .- 1 : x - xn) for i in 1:3])
-end
-
-@testset "Matching three phases against analytic and shooting solutions" begin
-    arcs = [ShootingPhase(LQR(cu = weight, a_mat = Matrix{Float64}(I, 2, 2), b_mat = [0., 1.]),
-                          zeros(1, 1); direction)
-            for (weight, direction) in zip((1., 2., 4.), (:forward, :backward, :forward))]
-    nodes = [[0., 0.], [0., StaticParameter(:v1, 0.)], [0., StaticParameter(:v2, 0.)], [0., 1.]]
-    ms, _, ref = solve_shooting(MultiPhaseProblem(arcs, nodes); is_silent = true)
-    st, t, z = solve(chain(); Δ_ini = 20.)
-    @test ms == :solved && st == :optimal
-    @test first(t).ρ ≈ 1
-    @test first(t).f ≈ 1 / 3
-    @test z.f < 1e-12
-    @test z.cost ≈ 4 / 7 atol = 1e-12
-    @test z.cost ≈ ref.cost atol = 1e-10
-    @test [only(p.u) for p in z.phases] ≈ [4, 2, 1] / 7 atol = 1e-12
-    @test [only(p.u) for p in z.phases] ≈ [only(p.u_all) for p in ref.phases] atol = 1e-7
-    @test [only(p.w) for p in z.phases[2:3]] ≈ ref.p atol = 1e-7
-    @test [only(p.λ) for p in z.phases] ≈ fill(-8 / 7, 3)
 end
 
 include(joinpath(@__DIR__, "../..", "examples", "paper", "cycle.jl"))

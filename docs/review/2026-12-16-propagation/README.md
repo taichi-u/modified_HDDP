@@ -6,7 +6,7 @@
 
 ## モデルを選ぶ
 
-[MSJL 補足](../../../data/msjl/hddp-native001.toml) または [多周回の入力](../../../examples/paper/propagation/continuous_thrust.toml) に指定する。
+[MSJL 補足](../../../examples/missions/two_arc_rendezvous/hddp-native001.toml) または [多周回の入力](../../../examples/paper/propagation/continuous_thrust.toml) に指定する。
 
 ```toml
 [dynamics]
@@ -21,7 +21,7 @@ propagation = "continuous_thrust"
 
 $H=T_{\max}\tau$、$\mathbf F=H\mathbf d$、$A=H\Delta t/(g_0 I_{\rm sp})$。$\tau$ は推力率、$\|\mathbf d\|\le 1$。ここでは4変数、マスリークなし。推力を区間始端の $\Delta\mathbf v=\mathbf F\Delta t/m_k$ に換算する規約は、このリポジトリの再現上の仮定である。論文の全条件と一致することを意味しない。元の [離散解](../2026-12-15-four-control/results/) は更新していない。
 
-- [Julia 本体](../../../src/model/model_twobody.jl#L24) では `TwoBodyProblem(; dynamics_settings(path)...)` や `TwoBodyProblem(; propagation = :sundman)` を使う。方式を選んでから `HDDP` または `TwoBodyMap` を作る。[MSJL](../../../data/msjl/README.md) は `hddp-result.toml` に方式と消費則を記録する。3成分モデルでは従来どおり消費に平滑化項が入る。
+- [Julia 本体](../../../src/model/model_twobody.jl#L24) では `TwoBodyProblem(; dynamics_settings(path)...)` や `TwoBodyProblem(; propagation = :sundman)` を使う。方式を選んでから `HDDP` または `TwoBodyMap` を作る。[MSJL](../../../examples/missions/README.md) は `hddp-result.toml` に方式と消費則を記録する。3成分モデルでは従来どおり消費に平滑化項が入る。
 - [離散写像](../../../src/dynamics/impulse_kepler.jl#L50) は逆時間で先に Kepler 伝播を戻し、出口質量から入口質量を解いて力積を取り消す。[Sundman](../../../src/dynamics/sundman.jl#L2) では $dt/d\nu=r^2/\|\mathbf r\times\mathbf v\|$。各区間の指定時間に一致する角度幅を反復で求め、時計の補正も含めて[二階まで微分](../../../src/dynamics/two_body.jl#L50)する。角運動量ゼロでは角度変換できない。固定角度刻みで経過時間が未知の場合は既存の `TwoBodySundman` を使う。
 - 本体・MSJL では慣性系 XYZ 成分、多周回の [4変数例](../../../examples/paper/four_control/model.jl#L22) では動径・横・軌道面法線（RTN）成分を区間内で固定する。RTN は運動に伴い回転する。離散モデルの N 値は力積を区間時間で割った等価推力を示す。
 

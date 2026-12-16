@@ -42,13 +42,13 @@ function measure(tag, model, input; options...)
 end
 
 @testset "Compare with d4c3f39 and the bounded analytic solution" begin
-    init = load_trjdata_from_toml(joinpath(data, "lqr_traj_iniguess001.toml"))
-    cfg = load_config_from_toml(joinpath(data, "lqr_config001.toml"))
+    init = load_trjdata_from_toml(joinpath(@__DIR__, "../../../examples/analytical/lqr/iniguess001.toml"))
+    cfg = load_config_from_toml(joinpath(@__DIR__, "../../../examples/analytical/lqr/hddp001.toml"))
     z = measure("lqr", LQR(), init; cfg...)
     println("State change norm = ", norm(z.x_all .- z.x_all[:, 1]))
     measure("bound", LQR(cxf=[.1,.1],max_thrust=.8), init; max_minor_iter=1000,
             trust_region=(; Δ_ini=1.e5), forward=(; is_saturated=false))
-    other = load_trjdata_from_toml(joinpath(data, "doubleinteg_traj_iniguess001.toml"))
+    other = load_trjdata_from_toml(joinpath(@__DIR__, "../../../examples/analytical/double_integrator/iniguess001.toml"))
     d = measure("double", DoubleIntegrator(), other; max_minor_iter=1000)
     measure("reopt", DoubleIntegrator(), generate_trjdata(d; title="Reoptimization"))
     for x in ([-1e-8, 0.], [1e-8, 0.], [6.85e-8, -1e-8])

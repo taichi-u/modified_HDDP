@@ -3,7 +3,7 @@
 module MSJLReaderCheck
 using HybridDifferentialDynamicProgramming, Test, LinearAlgebra, TOML
 const H = HybridDifferentialDynamicProgramming
-const data = normpath(joinpath(@__DIR__,"..","..","..","data","msjl"))
+const data = normpath(joinpath(@__DIR__,"..","..","..","examples", "missions", "two_arc_rendezvous"))
 
 # Isolate the reference control functions and TOML reader. The full module
 # also loads a debugger, SPICE, plotting and nonlinear solver dependencies.

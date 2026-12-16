@@ -28,7 +28,7 @@ end
 
 function check_methods(root, output)
     ispath(output) && throw(ArgumentError("choose a new report path"))
-    data = joinpath(@__DIR__,"..","..","..","data","msjl")
+    data = joinpath(@__DIR__,"..","..","..","examples", "missions", "two_arc_rendezvous")
     config = joinpath(data,"config-native001.toml")
     report = Dict{String,Any}()
     @testset "Quadratic HDDP on four-control problems" begin

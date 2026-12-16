@@ -1,9 +1,9 @@
 module UnifiedSolverChecks
+using ..AnalyticalExamples
 using HybridDifferentialDynamicProgramming, Test, LinearAlgebra, TOML
 include(joinpath(@__DIR__, "../../scripts/msjl-examples.jl"))
 using .MSJLExamples
 const H = HybridDifferentialDynamicProgramming
-const data = joinpath(@__DIR__, "..", "..", "data")
 
 function check_model(prob; Δ_ini = .01)
     # Explicit unit scales isolate the input adapter / 単位スケールで入口の差だけを検査
@@ -53,8 +53,8 @@ end
         @test !isdefined(H, sym)
     end
     @test_throws ArgumentError HDDP(HDDPPhase[])
-    for (model, file) in ((LQR(), "lqr"), (DoubleIntegrator(), "doubleinteg"))
-        check_model(HDDP(model, load_trjdata_from_toml(joinpath(data, file * "_traj_iniguess001.toml"))))
+    for id in analytical_ids
+        check_model(load_analytical_case(id).problem)
     end
     for e in example_catalog
         rendezvous = startswith(e.id, "two_arc_rendezvous_")
@@ -73,7 +73,7 @@ end
 end
 
 @testset "Shared options, callbacks and two linked phases" begin
-    p = HDDP(LQR(), load_trjdata_from_toml(joinpath(data, "lqr_traj_iniguess001.toml")))
+    p = load_analytical_case("lqr").problem
     @test_throws ArgumentError solve(HDDP(HDDPPhase(p)); tol_optimal = -1.)
     for settings in ((; recursive = (; sigma = 2.), σ = 3.),
                      (; recursive = (; lambda_scale = ones(2)), trust_region = (; scaling_for_λ = 1.)),

@@ -1,6 +1,6 @@
 # 軌道の数値例をMSJL共通ファイルで再現する
 
-[Marp PDF](msjl-cases.pdf) ・ [スライド原稿](msjl-cases.md) ・ [13例の結果CSV](examples.csv) ・ [入力ファイルの定義](../../../data/msjl/README.md)
+[Marp PDF](msjl-cases.pdf) ・ [スライド原稿](msjl-cases.md) ・ [13例の結果CSV](examples.csv) ・ [入力ファイルの定義](../../../examples/missions/README.md)
 
 ## まず1例を試す
 
@@ -44,7 +44,7 @@ Windows、Julia 1.12.6、BLAS 1スレッドで実行しました。回数は収�
 | 円軌道の惰行 | 108回で信頼領域の下限 | 20回で一次収束 | 3.11e−15 | 3.11e−15 |
 | 傾斜楕円軌道の惰行 | 121回で信頼領域の下限 | 2回で一次収束 | 1.55e−15 | 1.55e−15 |
 
-ランデブーには[既存のスケーリングと初期罰則](../../../data/msjl/hddp-native001.toml)を使いました。惰行では推力方向が不定になるため、[円軌道](../../../data/msjl/circular_orbit_coast/hddp001.toml)と[傾斜楕円軌道](../../../data/msjl/inclined_ellipse_coast/hddp001.toml)で `primal_feasibility = 1e-10` と `kkt_residual = 1e-7` を明示しています。初期推力率は各区間1%で、解の最大推力率は円軌道で4.09e−14、傾斜楕円軌道でゼロでした。いずれも一次条件までの確認です。ソルバー本体の既定値は変えていません。
+ランデブーには[既存のスケーリングと初期罰則](../../../examples/missions/two_arc_rendezvous/hddp-native001.toml)を使いました。惰行では推力方向が不定になるため、[円軌道](../../../examples/missions/circular_orbit_coast/hddp001.toml)と[傾斜楕円軌道](../../../examples/missions/inclined_ellipse_coast/hddp001.toml)で `primal_feasibility = 1e-10` と `kkt_residual = 1e-7` を明示しています。初期推力率は各区間1%で、解の最大推力率は円軌道で4.09e−14、傾斜楕円軌道でゼロでした。いずれも一次条件までの確認です。ソルバー本体の既定値は変えていません。
 
 全13例のうち、3例が `optimal`、5例が `first_order_converged` でした。4例の `_step_` は1反復で停止する試験です。`signed_fuel` は100回で `max_iterations`、返却点の残差は0.17046で実行可能性を満たしませんでした。これら5例の保存データは経過の検査用です。
 
@@ -60,4 +60,4 @@ julia --project=. comparison/legacy_hddp/verify.jl matched-cases
 2. 2行目はMSJL参照版 `f978752` のソースがある場合に行います。[参照版リーダーの検査](../2026-12-12-thrust/check-msjl-reader.jl) は対象コードのハッシュを確認し、共通設定と計26件の初期推定を読みました。飛行時間・分割点・推力・保存済み4成分指令を照合しました。MSJL側での再最適化は行っていません。
 3. [等角度の試験](../../../test/integration/msjl_examples.jl) では、出力された秒単位の区間幅で時間領域の二体連続推力方程式も積分し、各節点の無次元状態が絶対誤差 $10^{-10}$ 以内で一致することを確認しました。傾斜楕円軌道の4変数解は各0.1 radですが、区間幅は約35,676、35,819、36,105秒です。
 
-対象はこの一覧の慣性系推力を使う軌道例です。ローカル版Studioは単一前進区間の11例を扱います。順逆2相はCLIで実行します。LQR・二重積分器などの解析試験、論文のRTN指令、過去の比較記録はそれぞれ既存形式を維持しています。
+対象はこの一覧の慣性系推力を使う軌道例です。ローカル版Studioは単一前進区間の11例を扱います。順逆2相はCLIで実行します。[解析例](../../../examples/analytical/README.md) は線形モデル用の3ファイルを使います。[論文のRTN指令](../../../examples/paper/README.md) と過去の比較記録は既存形式を維持しています。

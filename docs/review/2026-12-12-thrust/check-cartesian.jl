@@ -22,7 +22,7 @@ function compare_cartesian()
                 @test errors[3] < 1e-12
             end
         end
-        root = joinpath(@__DIR__,"..","..","..","data","msjl")
+        root = joinpath(@__DIR__,"..","..","..","examples", "missions", "two_arc_rendezvous")
         c = load_msjl_case(joinpath(root,"config001.toml"),joinpath(root,"iniguess001.toml"),
                            joinpath(root,"hddp001.toml"))
         st,t,z = solve(c.problem;c.options...)

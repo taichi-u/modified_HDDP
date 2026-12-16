@@ -199,7 +199,7 @@ end
 
 Build a forward arc with phase_index (fixed time or fixed_angle), or use
 solver.algorithm = "recursive_hddp" and ordered phase/link tables to build
-a RecursiveHDDP with signed arcs. See data/msjl/README.md for units and scope.
+a RecursiveHDDP with signed arcs. See examples/missions/README.md for units and scope.
 """
 function load_msjl_case(config_file, guess_file, supplement_file)
     # x (7) [km, km/s, kg], et, tof [s] — MSJL inputs before scaling / 無次元化前の初期状態・時刻・飛行時間

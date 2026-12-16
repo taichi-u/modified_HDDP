@@ -20,7 +20,7 @@
 ```julia
 using HybridDifferentialDynamicProgramming
 
-guess = load_trjdata_from_toml("data/lqr_traj_iniguess001.toml")
+guess = load_trjdata_from_toml("examples/analytical/lqr/iniguess001.toml")
 p = HDDP(LQR(), guess)
 opts = (; Δ_ini = 1e5, max_minor_iter = 1000, tol_feasible = 1e-10)
 st, history, solution = solve(p; opts..., is_silent = true)
@@ -41,7 +41,7 @@ st2, rows, result = solve(HDDP([phase]); opts...)
 | モデルと初期推定 | 0.1 | 0.1 | 1 | $10^{-5}$ | $10^{-10}$ | 300 |
 | 上記のうち4入力の TwoBodyProblem | 0.2 | 0.5 | $10^5$ | $10^{-10}$ | $10^{-10}$ | 300 |
 
-通常の停留性許容値は `sqrt(tol_optimal)`。4入力の TwoBodyProblem だけは $S_u = \operatorname{diag}(0.1,1,1,1)$、$S_\lambda = \operatorname{diag}(10^4 I_3,10 I_3)$ も使用する。付属の [3入力](../../../data/msjl/hddp001.toml)・[4入力](../../../data/msjl/hddp-native001.toml) は等式・不等式許容値と反復上限をさらに上書きする。明示的な相では `HDDPPhase(p; u_scale, λ_scale)`、モデル入力では `recursive = (; u_scale, lambda_scale, sigma)` で設定する。旧 `trust_region.scaling_for_λ` は全乗数共通のスケールに変換し、ベクトルとの重複指定は拒否する。再帰計算ではスケールが固有値の判定にも影響する。旧版の半径倍率だけを変える操作とは効果が異なる。
+通常の停留性許容値は `sqrt(tol_optimal)`。4入力の TwoBodyProblem だけは $S_u = \operatorname{diag}(0.1,1,1,1)$、$S_\lambda = \operatorname{diag}(10^4 I_3,10 I_3)$ も使用する。付属の [3入力](../../../examples/missions/two_arc_rendezvous/hddp001.toml)・[4入力](../../../examples/missions/two_arc_rendezvous/hddp-native001.toml) は等式・不等式許容値と反復上限をさらに上書きする。明示的な相では `HDDPPhase(p; u_scale, λ_scale)`、モデル入力では `recursive = (; u_scale, lambda_scale, sigma)` で設定する。旧 `trust_region.scaling_for_λ` は全乗数共通のスケールに変換し、ベクトルとの重複指定は拒否する。再帰計算ではスケールが固有値の判定にも影響する。旧版の半径倍率だけを変える操作とは効果が異なる。
 
 `forward.is_saturated=false` を含む既存入力も読み込める。物理上限は常に守る。入力超過の直交推力と線形モデルの初期制御は元データを変更せず上限内に収める。`forward.safe_guard_param` と `backward.safe_guard_param` はそれぞれ Part 2 の制御増分制限と状態フィードバック制限を有効化する。OSQP固有の設定は比較版で使用する。
 
@@ -53,7 +53,7 @@ st2, rows, result = solve(HDDP([phase]); opts...)
 
 ## 2. 従来版と同じ入力で比較
 
-[比較スクリプト](../../../comparison/legacy_hddp/verify.jl#L115)は、同じ状態・初期制御・乗数・終端条件・物理上限・信頼領域で両版を実行する。`matched` は単位スケール、再帰版の初期罰則1、停留性許容値 $10^{-5}$。半径の下限は $10^{-12}$、上限は $10^6$。固有値の閾値は $10^{-13}$。旧版には再帰版の二乗罰則の自動更新がなく、ゲイン制限、制約の表現、後退時の行列処理も異なる。
+[比較スクリプト](../../../comparison/legacy_hddp/verify.jl#L118)は、同じ状態・初期制御・乗数・終端条件・物理上限・信頼領域で両版を実行する。`matched` は単位スケール、再帰版の初期罰則1、停留性許容値 $10^{-5}$。半径の下限は $10^{-12}$、上限は $10^6$。固有値の閾値は $10^{-13}$。旧版には再帰版の二乗罰則の自動更新がなく、ゲイン制限、制約の表現、後退時の行列処理も異なる。
 
 | 入力 | 判定回数（旧 → 新） | 再帰版の目的関数 | 目的関数の絶対差 | 終端状態の最大成分差 | 再帰版の等式残差 | 再帰版のKKT残差 |
 |---|---:|---:|---:|---:|---:|---:|
@@ -66,7 +66,7 @@ st2, rows, result = solve(HDDP([phase]); opts...)
 
 ### 解析解とゲインを別々に確認
 
-[旧LQR設定](../../../comparison/legacy_hddp/lqr_config001.toml)は終端許容値 $10^{-3}$ と乗数倍率 $10^{-10}$ を使い、費用14.3930717625、等式残差 $4.10\times10^{-4}$ で停止する。[新設定](../../../data/lqr_config001.toml)と同じ厳しい終端条件では、両版が[39区間の解析解](../../../test/regression/original.jl#L8)を再現した。
+[旧LQR設定](../../../comparison/legacy_hddp/lqr_config001.toml)は終端許容値 $10^{-3}$ と乗数倍率 $10^{-10}$ を使い、費用14.3930717625、等式残差 $4.10\times10^{-4}$ で停止する。[新設定](../../../examples/analytical/lqr/hddp001.toml)と同じ厳しい終端条件では、両版が[39区間の解析解](../../../test/regression/original.jl#L8)を再現した。
 
 $$
 u_k^*=\frac{10(20-k)}{0.15\cdot0.25\sum_{j=1}^{39}(20-j)^2},
@@ -125,8 +125,8 @@ Windows x64、Julia 1.12.6、CPU znver4、Julia 4スレッド、BLAS 1スレッ�
 julia --project=. scripts/test-windows.jl
 julia --project=. comparison/legacy_hddp/verify.jl check-comparison
 julia --project=. docs/review/2026-12-15-theory/verify.jl check-theory
-julia --project=. scripts/run-msjl.jl data/msjl/config001.toml data/msjl/iniguess001.toml data/msjl/hddp001.toml check-msjl3
-julia --project=. scripts/run-msjl.jl data/msjl/config-native001.toml data/msjl/iniguess001.toml data/msjl/hddp-native001.toml check-msjl4
+julia --project=. scripts/run-msjl.jl examples/missions/two_arc_rendezvous/config001.toml examples/missions/two_arc_rendezvous/iniguess001.toml examples/missions/two_arc_rendezvous/hddp001.toml check-msjl3
+julia --project=. scripts/run-msjl.jl examples/missions/two_arc_rendezvous/config-native001.toml examples/missions/two_arc_rendezvous/iniguess001.toml examples/missions/two_arc_rendezvous/hddp-native001.toml check-msjl4
 mkdir check-signed
 julia --project=. scripts/run-msjl.jl examples/missions/case001/config001.toml examples/missions/case001/iniguess001.toml examples/missions/case001/hddp001.toml check-signed/result
 julia --project=. examples/missions/verify.jl check-signed

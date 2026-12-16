@@ -1,7 +1,7 @@
 module TerminationChecks
+using ..AnalyticalExamples
 using HybridDifferentialDynamicProgramming, LinearAlgebra, Test, TOML
 const H = HybridDifferentialDynamicProgramming
-const data = joinpath(@__DIR__, "../..", "data")
 
 function scalar(; initial = w -> [0.], cost = u -> (u - 1)^2, other...)
     return RecursiveHDDP(HDDPPhase([0.;;]; initial, dynamics = (x,u,w,k) -> x + u,
@@ -87,7 +87,7 @@ end
 end
 
 @testset "Model adapter, policy and result TOML" begin
-    p = HDDP(LQR(), load_trjdata_from_toml(joinpath(data, "lqr_traj_iniguess001.toml")))
+    p = load_analytical_case("lqr").problem
     @test H.box_violation([1e-6], [0.], [0.]) == 1e-6
     st, t, z = solve(p; optimality = (; dual_feasibility = 0.), is_silent = true)
     @test st == z.termination_reason == z.policy.outcome == :criteria_met
@@ -96,7 +96,7 @@ end
     st, t, z = solve(p; is_silent = true, max_minor_iter = 1, trust_region = (; λ_max = 0.))
     @test st == :numerical_failure && z.failure_reason == :max_lambda
     @test isnothing(z.optimality) && z.quality == :infeasible
-    dir = joinpath(data, "msjl")
+    dir = joinpath(@__DIR__, "../../examples/missions/two_arc_rendezvous")
     mktempdir() do tmp
         for suffix in ("", "-native")
             cfg = joinpath(dir, "config$(suffix)001.toml")

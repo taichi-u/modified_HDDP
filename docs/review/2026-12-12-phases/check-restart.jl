@@ -5,7 +5,7 @@ using HybridDifferentialDynamicProgramming, Test, LinearAlgebra, TOML
 include(joinpath(@__DIR__, "..", "..", "..", "comparison", "Comparison.jl"))
 using .Comparison
 const H=HybridDifferentialDynamicProgramming
-const data=normpath(joinpath(@__DIR__,"..","..","..","data","msjl"))
+const data=normpath(joinpath(@__DIR__,"..","..","..","examples", "missions", "two_arc_rendezvous"))
 
 function read_csv(path)
     lines=readlines(path)
@@ -71,7 +71,7 @@ function transfer(root,folder,updates,coasts)
     dir=joinpath(root,folder)
     sup=joinpath(dir,"hddp-result.toml")
     d=TOML.parsefile(sup)
-    c=load_msjl_phases(joinpath(data,"phases","config.toml"),joinpath(dir,"iniguess.toml"),sup)
+    c=load_msjl_phases(joinpath(data, "..", "phases", "config.toml"),joinpath(dir,"iniguess.toml"),sup)
     _,_,z=solve_reference(c.problem;c.options...,max_minor_iter=0)
     info=d["diagnostics"]
     @test info["status"]=="solved"

@@ -5,7 +5,7 @@ using HybridDifferentialDynamicProgramming, LinearAlgebra, TOML, Test
 
 const H = HybridDifferentialDynamicProgramming
 const reference = normpath(joinpath(@__DIR__, "..", "2026-12-12-phases", "results", "transfer"))
-const config = normpath(joinpath(@__DIR__, "..", "..", "..", "data", "msjl", "phases", "config.toml"))
+const config = normpath(joinpath(@__DIR__, "..", "..", "..", "examples", "missions", "phases", "config.toml"))
 
 # This reader is specific to the two stored MSJL arcs. Only data crosses over.
 # 保存済みの二弧の入力から境界と指令を取り出す。参照ソルバーの読み込みは不要。

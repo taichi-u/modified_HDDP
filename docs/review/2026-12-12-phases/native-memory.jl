@@ -20,7 +20,7 @@ function private_bytes()
 end
 
 function passes(n)
-    data = load_trjdata_from_toml(joinpath(pwd(),"data","lqr_traj_iniguess001.toml"))
+    data = load_trjdata_from_toml(joinpath(@__DIR__, "../../../examples/analytical/lqr/iniguess001.toml"))
     prob = HDDP(LQR(),data)
     _,_,z = solve(prob;max_minor_iter=0,is_silent=true)
     m = prob.n_stage
