@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="628" height="390" viewBox="0 0 628 390">
+<title>Maximum absolute terminal residual by HDDP sweep</title>
+<rect width="628" height="390" fill="white"/>
+<g font-family="Segoe UI, sans-serif" font-size="19" fill="#17334b">
+<text x="84" y="30" font-size="22" font-weight="600">Scaled terminal residual ‖ψ‖∞</text>
+<path d="M84,58.0 H602" stroke="#c5d4d8"/>
+<text text-anchor="end" x="72" y="64.0">10⁻⁵</text>
+<path d="M84,122.0 H602" stroke="#c5d4d8"/>
+<text text-anchor="end" x="72" y="128.0">10⁻⁷</text>
+<path d="M84,186.0 H602" stroke="#c5d4d8"/>
+<text text-anchor="end" x="72" y="192.0">10⁻⁹</text>
+<path d="M84,250.0 H602" stroke="#c5d4d8"/>
+<text text-anchor="end" x="72" y="256.0">10⁻¹¹</text>
+<path d="M84,314.0 H602" stroke="#c5d4d8"/>
+<text text-anchor="end" x="72" y="320.0">10⁻¹³</text>
+<text text-anchor="middle" x="84.0" y="341">1</text>
+<text text-anchor="middle" x="192.42" y="341">10</text>
+<text text-anchor="middle" x="312.88" y="341">20</text>
+<text text-anchor="middle" x="433.35" y="341">30</text>
+<text text-anchor="middle" x="553.81" y="341">40</text>
+<text text-anchor="middle" x="602.0" y="341">44</text>
+<path d="M84,58 V314 H602" stroke="#16334d" fill="none"/>
+<path d="M84,282.0 H602" stroke="#ad5815" stroke-width="2.5" stroke-dasharray="8 5"/>
+<text x="100" y="273.0" fill="#924705">Tolerance</text>
+<polyline points="84.0,75.41 96.05,85.34 108.09,95.49 120.14,106.37 132.19,127.48 144.23,176.49 156.28,158.08 168.33,141.43 180.37,141.43 192.42,141.43 204.47,141.43 216.51,141.43 228.56,141.43 240.6,160.35 252.65,151.28 264.7,156.37 276.74,163.39 288.79,155.92 300.84,142.61 312.88,140.58 324.93,133.09 336.98,127.05 349.02,144.02 361.07,156.25 373.12,169.02 385.16,182.4 397.21,196.31 409.26,210.14 421.3,210.14 433.35,223.16 445.4,223.16 457.44,223.16 469.49,234.91 481.53,247.04 493.58,247.04 505.63,258.99 517.67,258.99 529.72,258.99 541.77,258.99 553.81,258.99 565.86,269.6 577.91,280.46 589.95,291.61 602.0,291.61" stroke="#006f70" fill="none" stroke-width="3.5" stroke-linejoin="round"/>
+<circle cx="602.0" cy="291.61" r="5" fill="#006f70"/>
+<text x="340" y="378" text-anchor="middle" font-size="22">HDDP sweep</text>
+</g></svg>

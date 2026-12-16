@@ -1,8 +1,12 @@
 # 数式と実装の対応表 / Numerical notation
 
+論文 Part 1 の再帰は [式 (1)〜(58) と実装の対応](review/2026-12-15-theory/README.md) にまとめました。
+`RecursiveHDDP` は下記の制御則に静的変数の項 $C_k\delta w$ を加えます。
+旧形式の `γ` は引き続き乗数感度です。論文の $D_k$ に対応します。
+
 [解説スライド PDF](review/2026-12-15-notation/notation.pdf) ・ [ブラウザー版](review/2026-12-15-notation/notation.html) ・ [Marp 原稿](review/2026-12-15-notation/notation.md)
 
-[HDDP 本体](../src/HybridDifferentialDynamicProgramming.jl) から読む場合は、`solve_hddp` の `backward_sweep` 呼び出しから始めます。複数弧の例は [`run_phases`](../scripts/run-phases.jl) → [`solve(::MultiPhaseProblem)`](../src/shooting/optimizer.jl) の順に追えます。
+[HDDP 本体](../src/HybridDifferentialDynamicProgramming.jl) の単相版は `solve_hddp`、4入力の実時間二体問題は `solve_native` を経由します。多相版は [solve](../src/recursive/solve.jl) → [recursive_sweep](../src/recursive/minimize.jl) → [boundary_jet](../src/recursive/expansion.jl) の順に追えます。
 
 ## 1. 制御則 / Feedback law
 
@@ -38,9 +42,9 @@ $$
 
 論文が `fux` 順で書かれている場合、`fxu[i, j, l]` が `fux[i, l, j]` に対応します。既存配列の軸順を保持しています。[微分の型](../src/util/util_diff.jl) と [低推力モデルへの格納](../src/model/low_thrust.jl) で確認できます。
 
-## 3. 多点シューティング / Multiple shooting
+## 3. 比較専用の多点シューティング / Multiple shooting
 
-[変数の配置](../src/shooting/problem.jl) → [伝播と微分](../src/shooting/rollout.jl) → [探索方向と採択](../src/shooting/optimizer.jl)
+[変数の配置](../comparison/shooting/problem.jl) → [伝播と微分](../comparison/shooting/rollout.jl) → [探索方向と採択](../comparison/shooting/optimizer.jl)
 
 ```julia
 δy, μ = shoot_step(
@@ -66,8 +70,8 @@ $$
 ## 4. 単位と順序 / Units and order
 
 - [MSJL 入出力](../data/msjl/README.md) の位置・速度・質量・時刻・推力は km、km/s、kg、s、N です。二体モデル内の状態は位置を `lsf`、速度を `lsf / tsf`、質量を `msf` で割ります。
-- [4変数の射影](../src/throttle_sweep.jl) では `(τ, τd)` で探索し、伝播と保存では `(τ, d)` を使います。スロットル `τ` と方向 `d` は無次元です。[推力履歴](../src/util/thrust_history.jl) の `F` は実推力、`h` は流量換算推力で、どちらも N です。
-- [複数弧の入出力](../src/shooting/msjl_phases.jl) では `traj.nodes` が物理単位の境界、`traj.phases[i].x_all` が各弧でスケール済みの状態です。後退弧はMSJLとの受け渡し時だけ指令列を反転します。
+- [比較用の射影法](../comparison/throttle_sweep.jl) では `(τ, τd)` で探索し、伝播と保存では `(τ, d)` を使います。スロットル `τ` と方向 `d` は無次元です。[推力履歴](../src/util/thrust_history.jl) の `F` は実推力、`h` は流量換算推力で、どちらも N です。
+- [複数弧の入出力](../comparison/shooting/msjl_phases.jl) では `traj.nodes` が物理単位の境界、`traj.phases[i].x_all` が各弧でスケール済みの状態です。後退弧はMSJLとの受け渡し時だけ指令列を反転します。
 - `traj` は基準軌道、`traj_new` は試行軌道、`options` は設定、`workspace` は再利用する作業領域です。`is_converged` の条件は手法ごとに異なります。
 
 新しい関数でも、式の記号には短い名前、管理用の値には役割が分かる名前を使います。関数の先頭に、読者が推測しにくい次元・単位・添字順を英語と日本語で併記します。

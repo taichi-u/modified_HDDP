@@ -3,6 +3,8 @@
 include(joinpath(@__DIR__,"..","2026-12-12-thrust","check-msjl-reader.jl"))
 module PhaseReaderCheck
 using Test, TOML, LinearAlgebra, HybridDifferentialDynamicProgramming
+include(joinpath(@__DIR__, "..", "..", "..", "comparison", "Comparison.jl"))
+using .Comparison
 import ..MSJLReaderCheck
 const MS=MSJLReaderCheck.MultipleShooting
 const dir=normpath(joinpath(@__DIR__,"..","..","..","data","msjl","phases"))
@@ -10,7 +12,7 @@ const dir=normpath(joinpath(@__DIR__,"..","..","..","data","msjl","phases"))
 @testset "MSJL f978752 reads the signed two-phase restart, $name" for name in ("hddp.toml","hddp-free.toml")
     cfg,ini,sup=[joinpath(dir,f) for f in ("config.toml","iniguess.toml",name)]
     c=load_msjl_phases(cfg,ini,sup)
-    status,trace,z=solve(c.problem;c.options...)
+    status,trace,z=solve_shooting(c.problem;c.options...)
     @test status==:solved
     mktempdir() do out
         f=save_msjl_phases(c,status,trace,z,joinpath(out,"run"))

@@ -1,5 +1,7 @@
 # From the repository root, supply a NEW output directory.
 using HybridDifferentialDynamicProgramming, LinearAlgebra, Test, TOML
+include(joinpath(@__DIR__, "..", "..", "..", "comparison", "Comparison.jl"))
+using .Comparison
 const H = HybridDifferentialDynamicProgramming
 const data = normpath(joinpath(@__DIR__, "..", "..", "..", "data"))
 const native = "magnitude_relaxed_direction"
@@ -115,7 +117,7 @@ function save_run(dir, prob, st, t, z)
     @test saved.u_all_guess == z.u_all
     @test saved.λ == z.λ
     @test saved.p == z.p
-    _,_,replay = solve(saved;is_silent=true,max_minor_iter=0)
+    _,_,replay = solve_reference(saved;is_silent=true,max_minor_iter=0)
     @test replay.x_all ≈ z.x_all atol=1e-9
 end
 
@@ -123,11 +125,12 @@ function check_msjl(directory, result)
     for (suffix, tag) in (("", "msjl-cartesian"), ("-native", "msjl-native"))
         cfg = joinpath(data,"msjl","config"*suffix*"001.toml")
         ini = joinpath(data,"msjl","iniguess001.toml")
-        sup = joinpath(data,"msjl","hddp"*suffix*"001.toml")
+        sup = isempty(suffix) ? joinpath(data,"msjl","hddp001.toml") :
+            joinpath(data, "..", "comparison", "hddp-native001.toml")
         c = load_msjl_case(cfg,ini,sup)
-        st,t,z = solve(c.problem;c.options...)
+        st,t,z = solve_reference(c.problem;c.options...)
         result[tag] = audit(c.problem,st,t,z;tol=c.options.tol_feasible)
-        files = save_msjl_result(c,st,t,z,joinpath(directory,tag))
+        files = save_reference(c,st,t,z,joinpath(directory,tag))
         saved = load_msjl_case(cfg,files.guess,files.supplement)
         @test saved.problem.u_all_guess ≈ z.u_all
         @test saved.problem.λ == z.λ
@@ -142,7 +145,7 @@ function check_transfer(directory, result)
         ini = load_trjdata_from_toml(joinpath(data,"twobody_traj_"*source*"001.toml"))
         prob = HDDP(TwoBodyProblem(control_formulation=form),ini)
         opts = load_config_from_toml(joinpath(data,"twobody_config001.toml"))
-        st,t,z = solve(prob;opts...,is_silent=true)
+        st,t,z = solve_reference(prob;opts...,is_silent=true)
         report = audit(prob,st,t,z;tol=opts.tol_feasible)
         if form == native && reference !== nothing
             a = cartesian_thrust(prob.model,reference.u_all)

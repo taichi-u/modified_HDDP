@@ -1,0 +1,54 @@
+julia = "1.12.6"
+tol_feasible = 1.0e-12
+transfer_f = 6.562121024138075e-11
+transfer_mass_kg = 603.264130582458
+
+[initial_derivatives_bytes]
+native = 48408
+transfer = 1315152
+
+[native_hddp]
+accepted = 30
+iterations = 44
+residual_inf = 5.008903990362523e-13
+status = "solved"
+
+[original_hddp]
+accepted = 248
+iterations = 250
+residual_inf = 3.1328943467245907e-7
+status = "max_minor_iter"
+
+[restart]
+accepted = 0
+iterations = 1
+residual_inf = 5.008903990362523e-13
+status = "solved"
+
+[[zero_direction]]
+accepted = 150
+curvature = 0.0
+iterations = 150
+residual_inf = 3.1328943467245907e-7
+residual_l2 = 3.9184353682228435e-7
+stationarity = 3.759473429180288e-6
+status = "max_minor_iter"
+throttle = 0.0
+[[zero_direction]]
+accepted = 31
+curvature = 2.7081891724995113e-9
+iterations = 54
+residual_inf = 5.786482404346316e-13
+residual_l2 = 5.787265747718287e-13
+stationarity = 3.23205481483198e-11
+status = "solved"
+throttle = 0.005
+[[zero_direction]]
+accepted = 29
+curvature = 7.726944877088069e-17
+iterations = 128
+residual_inf = 2.204902926905561e-13
+residual_l2 = 2.442546082903373e-13
+stationarity = 1.2598858118100275e-9
+status = "trust_region_failed"
+throttle = 0.1

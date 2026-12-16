@@ -2,7 +2,8 @@
 using HybridDifferentialDynamicProgramming, LinearAlgebra, Test, TOML
 
 function quadratic_test(p, tolerance, iterations; restart)
-    st,t,z = solve(p;throttle_step="hddp",max_minor_iter=iterations,
+    # Reproduce the pre-recursion HDDP sweep used in this historical table.
+    st,t,z = HybridDifferentialDynamicProgramming.solve_hddp(p, true; max_minor_iter=iterations,
                    tol_feasible=tolerance,is_silent=true)
     m = p.model
     r = norm(phase_constraint_func(m,z.x_all[:,end],z.p),Inf)

@@ -2,6 +2,8 @@
 # An absent output directory is required to avoid mixing verification runs.
 module PhaseReview
 using HybridDifferentialDynamicProgramming, LinearAlgebra, Printf, Test, TOML
+include(joinpath(@__DIR__, "..", "..", "..", "comparison", "Comparison.jl"))
+using .Comparison
 const H=HybridDifferentialDynamicProgramming
 const root=normpath(joinpath(@__DIR__,"..","..",".."))
 const data=joinpath(root,"data")
@@ -17,28 +19,29 @@ function basic_cases(out)
         for suffix in ("","-native")
             dir=joinpath(data,"msjl")
             cfg=joinpath(dir,"config"*suffix*"001.toml")
-            c=load_msjl_case(cfg,joinpath(dir,"iniguess001.toml"),joinpath(dir,"hddp"*suffix*"001.toml"))
-            status,trace,z=solve(c.problem;c.options...)
+            c=load_msjl_case(cfg,joinpath(dir,"iniguess001.toml"),isempty(suffix) ? joinpath(dir,"hddp001.toml") :
+                joinpath(@__DIR__,"..","..","..","comparison","hddp-native001.toml"))
+            status,trace,z=solve_reference(c.problem;c.options...)
             label=isempty(suffix) ? "result" : "result-native"
             path=joinpath(out,label)
-            files=save_msjl_result(c,status,trace,z,path)
+            files=save_reference(c,status,trace,z,path)
             @test status==:solved
             @test basename(files.guess)=="iniguess001.toml"
             check=load_msjl_case(cfg,files.guess,files.supplement)
-            again,tt,zz=solve(check.problem;check.options...)
+            again,tt,zz=solve_reference(check.problem;check.options...)
             @test again==:solved
             @test check.problem.λ==z.λ
             # A new trust region may lead to additional accepted steps. Verify
             # serialization without updates before comparing the new solve.
-            _,_,replay=solve(check.problem;max_minor_iter=0,is_silent=true)
+            _,_,replay=solve_reference(check.problem;max_minor_iter=0,is_silent=true)
             replay_delta=maximum(abs,replay.x_all-z.x_all)
             @test replay_delta<1e-13
             @test maximum(abs,replay.u_all-z.u_all)<1e-13
             @test last(tt,:phase_constraint)[2] <= last(trace,:phase_constraint)[2]+1e-14
-            units=H.state_units(c.problem.model)
+            units=Comparison.state_units(c.problem.model)
             target=c.problem.model.params.xf_target
             position_error(x)=1e3*maximum(abs,(x.x_all[1:3,end]-target[1:3]).*units[1:3])
-            status3,t3,z3=solve(HDDP(check.problem.model,generate_trjdata(zz));check.options...)
+            status3,t3,z3=solve_reference(HDDP(check.problem.model,generate_trjdata(zz));check.options...)
             @test status3==:solved && !any(Base.values(t3,:update))
             @test maximum(abs,z3.x_all-zz.x_all)<1e-12
             s=load_policy_from_toml(joinpath(path,"hddp-policy.toml"))
@@ -54,7 +57,7 @@ function basic_cases(out)
                 "third_iterations"=>length(t3[:cost]),
                 "restart_max_delta"=>maximum(abs,z.x_all-zz.x_all),"gamma_shape"=>collect(size(s.γ_all)))
             if isempty(suffix)
-                st4,t4,z4=solve(c.problem;c.options...,tol_feasible=1e-11)
+                st4,t4,z4=solve_reference(c.problem;c.options...,tol_feasible=1e-11)
                 @test st4==:solved
                 @test position_error(z4)<1e-4
                 @test abs(z4.x_all[7,end]-zz.x_all[7,end])*units[7]<1e-7
@@ -76,7 +79,7 @@ function analytic_tests(out)
             vf=StaticParameter(:vf,0.;lower=-2.,upper=2.)
             f=MultiPhaseProblem([ShootingPhase(model,zeros(1,2))],[[0.,v0],[0.,vf]];
                 objective=b->b.p.v0^2+(b.p.vf-2)^2)
-            st,t,z=solve(f;is_silent=true,tol_optimal=1e-10)
+            st,t,z=solve_reference(f;is_silent=true,tol_optimal=1e-10)
             @test st==:solved
             u=vec(only(z.phases).u_all)
             s=min(.5,hi)
@@ -92,7 +95,7 @@ function analytic_tests(out)
             zeros(1,1);direction=d) for (w,d) in zip((1.,2.,4.),(:forward,:backward,:forward))]
         f=MultiPhaseProblem(phases,[[0.,0.],[0.,StaticParameter(:v1,0.)],
             [0.,StaticParameter(:v2,0.)],[0.,1.]])
-        status,t,z=solve(f;is_silent=true)
+        status,t,z=solve_reference(f;is_silent=true)
         u=[only(q.u_all) for q in z.phases]
         @test status==:solved
         @test u ≈ [4/7,2/7,1/7] atol=1e-7
@@ -111,7 +114,7 @@ function analytic_tests(out)
             a=ShootingPhase(Q,repeat([.5,1.,0.,0.],1,3);direction,duration_s=T,optimize_controls=false)
             f=MultiPhaseProblem([a],[[1.,0.,0.,0.,0.,0.,mi],[xf,0.,0.,log(4/3),0.,0.,mf]];
                 objective=b->(b.p.T-4.)^2+((b.p.mi-10.)/2.)^2)
-            st,t,z=solve(f;is_silent=true)
+            st,t,z=solve_reference(f;is_silent=true)
             time=min(35/8,bound)
             @test st==:solved
             @test z.parameters.T ≈ time atol=1e-8
@@ -128,18 +131,18 @@ function analytic_tests(out)
     @testset "Original LQR, 39 intervals, and gain replay" begin
         p=HDDP(LQR(),load_trjdata_from_toml(joinpath(data,"lqr_traj_iniguess001.toml")))
         opts=load_config_from_toml(joinpath(data,"lqr_config001.toml"))
-        st,t,z=solve(p;opts...,is_silent=true)
+        st,t,z=solve_reference(p;opts...,is_silent=true)
         @test st==:solved
         @test last(t,:cost)[2] ≈ 14.393071762466771 atol=1e-12
         checks["lqr-legacy"]=Dict("cost"=>last(t,:cost)[2],"residual_inf"=>norm(z.x_all[:,end],Inf))
-        s1,t1,step=solve(p;opts...,is_silent=true,max_minor_iter=1)
+        s1,t1,step=solve_reference(p;opts...,is_silent=true,max_minor_iter=1)
         snap=load_policy_from_toml(save_policy_to_toml(step,joinpath(out,"lqr-policy.toml")))
         @test s1==:max_minor_iter && snap.outcome==:accepted
         X=similar(step.x_all)
         U=similar(step.u_all)
         X[:,1]=p.x0
         for k in axes(U,2)
-            U[:,k]=policy_control(p.model,snap,k,X[:,k])
+            U[:,k]=reference_control(p.model,snap,k,X[:,k])
             X[:,k+1]=dynamics_func(p.model,X[:,k],U[:,k],NaN,snap.p)
         end
         @test maximum(abs,X-step.x_all)<1e-11
@@ -148,7 +151,7 @@ function analytic_tests(out)
               "control_delta"=>maximum(abs,U-step.u_all),"dlambda"=>snap.Δλ,
               "alpha_norm"=>norm(snap.α_all),"beta_norm"=>norm(snap.β_all),
               "gamma_norm"=>norm(snap.γ_all))
-        st2,t2,ref=solve(p;is_silent=true,tol_feasible=1e-12,trust_region=(;Δ_ini=1e5))
+        st2,t2,ref=solve_reference(p;is_silent=true,tol_feasible=1e-12,trust_region=(;Δ_ini=1e5))
         @test st2==:solved
         @test sum(abs2,ref.u_all) ≈ 14.394961763382803 atol=1e-11
         checks["lqr-tight"]=Dict("cost"=>last(t2,:cost)[2],"residual_inf"=>norm(ref.x_all[:,end],Inf))
@@ -158,7 +161,7 @@ function analytic_tests(out)
                  [ShootingPhase(p;direction=dir)]
             nodes=dir==:split ? [p.x0,[StaticParameter(:x,-4.),StaticParameter(:v,1.)],zeros(2)] : [p.x0,zeros(2)]
             f=MultiPhaseProblem(a,nodes)
-            st,t,z=solve(f;is_silent=true,tol_optimal=1e-10)
+            st,t,z=solve_reference(f;is_silent=true,tol_optimal=1e-10)
             u=hcat((q.u_all for q in z.phases)...)
             @test st==:solved
             @test maximum(abs,u-ref.u_all)<1e-9
@@ -171,7 +174,7 @@ function analytic_tests(out)
     end
     @testset "Smoothed double integrator, 39 intervals" begin
         p=HDDP(DoubleIntegrator(),load_trjdata_from_toml(joinpath(data,"doubleinteg_traj_iniguess001.toml")))
-        st,t,ref=solve(p;max_minor_iter=1000,is_silent=true)
+        st,t,ref=solve_reference(p;max_minor_iter=1000,is_silent=true)
         @test st==:solved
         @test last(t,:cost)[2] ≈ 17.714080848623343 atol=1e-10
         checks["integrator-legacy"]=Dict("cost"=>last(t,:cost)[2],"iterations"=>length(t[:cost]),
@@ -181,7 +184,7 @@ function analytic_tests(out)
                     ShootingPhase(p.model,zeros(1,19);direction=:backward)] : [ShootingPhase(p;direction=dir)]
             nodes=dir==:split ? [p.x0,[StaticParameter(:x,-4.),StaticParameter(:v,1.)],zeros(2)] :
                     [p.x0,zeros(2)]
-            st,t,z=solve(MultiPhaseProblem(arcs,nodes);is_silent=true)
+            st,t,z=solve_reference(MultiPhaseProblem(arcs,nodes);is_silent=true)
             diff=maximum(abs,hcat((a.u_all for a in z.phases)...)-ref.u_all)
             @test st==:solved
             @test diff<1e-5
@@ -199,20 +202,20 @@ function signed_sweep()
     native=:magnitude_relaxed_direction
     m=TwoBodyProblem(control_formulation=native)
     p=HDDP(m,load_trjdata_from_toml(joinpath(data,"twobody_traj_iniguess001.toml")))
-    st,t,ref=solve(p;is_silent=true,record_policy=false)
+    st,t,ref=solve_reference(p;is_silent=true,record_policy=false)
     @test st==:solved
-    units=H.state_units(m)
+    units=Comparison.state_units(m)
     force=thrust_history(m,ref).components_N
     x=p.x0.*units
     target=m.params.xf_target.*units[1:6]
     ref_mass=ref.x_all[7,end]*m.params.msf
     guess=load_trjdata_from_toml(joinpath(data,"twobody_traj_optimal001.toml"))
-    _,_,seed=solve(HDDP(m,guess);max_minor_iter=0,is_silent=true)
+    _,_,seed=solve_reference(HDDP(m,guess);max_minor_iter=0,is_silent=true)
     scale=[units[1:6];100.]
     mid=seed.x_all[:,21].*units + .05scale
     function trial(arcs,nodes,key)
         f=MultiPhaseProblem(arcs,nodes)
-        status,tr,z=solve(f;is_silent=true,max_minor_iter=200)
+        status,tr,z=solve_reference(f;is_silent=true,max_minor_iter=200)
         h=thrust_history(f,z)
         deltaF=maximum(abs,h.components_N-force)
         dmass=abs(z.parameters.mf-ref_mass)
@@ -256,18 +259,18 @@ function phase_case(out)
     cfg,ini,sup=[joinpath(d,f) for f in ("config.toml","iniguess.toml","hddp.toml")]
     c=load_msjl_phases(cfg,ini,sup)
     p=c.problem
-    _,_,start=solve(p;max_minor_iter=0,is_silent=true)
-    st,t,z=solve(p;c.options...)
+    _,_,start=solve_reference(p;max_minor_iter=0,is_silent=true)
+    st,t,z=solve_reference(p;c.options...)
     dir=joinpath(out,"transfer")
     files=save_msjl_phases(c,st,t,z,dir)
     reload=load_msjl_phases(cfg,files.guess,files.supplement)
-    st2,t2,z2=solve(reload.problem;reload.options...)
+    st2,t2,z2=solve_reference(reload.problem;reload.options...)
     delta=maximum(maximum(abs,a.x_all-b.x_all) for (a,b) in zip(z.phases,z2.phases))
     h=thrust_history(p,z)
-    X1,X2=[phase.x_all .* H.state_units(arc.model) for (phase,arc) in zip(z.phases,p.phases)]
+    X1,X2=[phase.x_all .* Comparison.state_units(arc.model) for (phase,arc) in zip(z.phases,p.phases)]
     X=hcat(X1,X2[:,2:end])
     error=X1[:,end]-X2[:,1]
-    error0=(start.phases[1].x_all[:,end]-start.phases[2].x_all[:,1]) .* H.state_units(first(p.phases).model)
+    error0=(start.phases[1].x_all[:,end]-start.phases[2].x_all[:,1]) .* Comparison.state_units(first(p.phases).model)
     open(joinpath(dir,"states.csv"),"w") do io
         println(io,"elapsed_s,x_km,y_km,z_km,vx_km_s,vy_km_s,vz_km_s,mass_kg")
         for k in axes(X,2)

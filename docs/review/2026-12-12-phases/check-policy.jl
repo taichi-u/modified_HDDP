@@ -1,5 +1,7 @@
 module SnapshotReview
 using HybridDifferentialDynamicProgramming, LinearAlgebra, Test, TOML
+include(joinpath(@__DIR__, "..", "..", "..", "comparison", "Comparison.jl"))
+using .Comparison
 
 function run(directory)
     BLAS.set_num_threads(1)
@@ -12,8 +14,8 @@ function run(directory)
             p=HDDP(C(control_formulation=:magnitude_relaxed_direction,max_thrust=tmax),
                    load_trjdata_from_toml(joinpath(pwd(),"data",name*".toml")))
             # Compare identical short runs. No convergence claim is made here.
-            a=solve(p;max_minor_iter=2,is_silent=true,record_policy=false)
-            b=solve(p;max_minor_iter=2,is_silent=true,record_policy=true)
+            a=solve_reference(p;max_minor_iter=2,is_silent=true,record_policy=false)
+            b=solve_reference(p;max_minor_iter=2,is_silent=true,record_policy=true)
             @test a[1]==b[1]
             @test all(k -> getfield(a[3],k)==getfield(b[3],k),(:x_all,:u_all,:p,:λ))
             s=b[3].policy

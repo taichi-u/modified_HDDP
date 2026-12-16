@@ -11,7 +11,7 @@
     # the best remaining u is (2-0.2)/3.
     for (hi,s,v,u) in ((1.,.5,1.5,.5),(.2,.2,1.4,.6))
         f=free_velocity(hi)
-        st,t,z=solve(f;is_silent=true,tol_optimal=1e-10)
+        st,t,z=solve_shooting(f;is_silent=true,tol_optimal=1e-10)
         @test st==:solved
         @test z.parameters.v0 ≈ s atol=1e-9
         @test z.parameters.vf ≈ v atol=1e-9
@@ -29,7 +29,7 @@
     q=StaticParameter(:q,1.5;lower=1.,upper=3.)
     separate=MultiPhaseProblem([fixed],zeros(2,2);parameters=[q],
         equalities=b->[b.p.q^2-4])
-    st,t,z=solve(separate;is_silent=true)
+    st,t,z=solve_shooting(separate;is_silent=true)
     @test st == :solved
     @test z.parameters.q ≈ 2. atol=1e-9
     @test z.phases[1].policy.outcome == :fixed
@@ -41,7 +41,7 @@
         for offset in (0.,3e-15,-3e-15)
             f=MultiPhaseProblem([fixed],zeros(2,2);parameters=[q0],
                 equalities=b->[b.p.q,b.p.q^2+offset])
-            st,t,z=solve(f;is_silent=true,tol_feasible=1e-10,tol_optimal=1e-9)
+            st,t,z=solve_shooting(f;is_silent=true,tol_feasible=1e-10,tol_optimal=1e-9)
             @test st==:solved
             @test abs(z.parameters.q) <= 1e-10
             @test norm(z.residual,Inf) <= 1e-10
@@ -49,7 +49,7 @@
         end
         f=MultiPhaseProblem([fixed],zeros(2,2);parameters=[q0],
             equalities=b->[b.p.q,b.p.q^2+3e-7])
-        st,t,z=solve(f;is_silent=true,tol_feasible=1e-10,max_minor_iter=18)
+        st,t,z=solve_shooting(f;is_silent=true,tol_feasible=1e-10,max_minor_iter=18)
         @test st != :solved
         @test norm(z.residual,Inf) >= 3e-7
     end
@@ -62,17 +62,17 @@
                 () -> MultiPhaseProblem([fixed],zeros(2,2);parameters=[0.]),
                 () -> MultiPhaseProblem([fixed],zeros(2,2);epoch_s=NaN),
                 () -> ShootingPhase(model,ones(1,2);duration_s=2.),
-                () -> solve(separate;tol_feasible=0.),
-                () -> solve(separate;max_minor_iter=-1))
+                () -> solve_shooting(separate;tol_feasible=0.),
+                () -> solve_shooting(separate;max_minor_iter=-1))
         @test_throws ArgumentError bad()
     end
     @test_throws DimensionMismatch MultiPhaseProblem([fixed],zeros(2,1))
     @test_throws DimensionMismatch ShootingPhase(model,zeros(2,1))
     bad=MultiPhaseProblem([fixed],zeros(2,2);objective=b->NaN)
-    @test first(solve(bad;is_silent=true)) == :nonfinite_model
+    @test first(solve_shooting(bad;is_silent=true)) == :nonfinite_model
     for target in (0.,3.)
         f=MultiPhaseProblem([fixed],[[0.,0.],[0.,target]])
-        s,t,z=solve(f;is_silent=true)
+        s,t,z=solve_shooting(f;is_silent=true)
         @test s == (target==0 ? :solved : :no_progress)
         @test norm(z.residual,Inf)==target
         @test iszero(z.cost)

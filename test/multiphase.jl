@@ -13,7 +13,7 @@
         for limit in (100.,.8)
             a=ShootingPhase(LQR(max_thrust=limit),zeros(1,39);direction=dir)
             f=MultiPhaseProblem([a],[p.x0,zeros(2)])
-            s,t,z=solve(f;is_silent=true)
+            s,t,z=solve_shooting(f;is_silent=true)
             @test s==:solved && norm(z.residual,Inf)<1e-9
             @test maximum(abs,z.phases[1].u_all) <= limit
             @test z.phases[1].policy.direction == dir
@@ -26,7 +26,7 @@
         end
         infeasible=MultiPhaseProblem([ShootingPhase(LQR(max_thrust=.5),zeros(1,39);
                     direction=dir)],[p.x0,zeros(2)])
-        s,t,z=solve(infeasible;is_silent=true,max_minor_iter=8)
+        s,t,z=solve_shooting(infeasible;is_silent=true,max_minor_iter=8)
         @test s!=:solved && norm(z.residual,Inf)>1e-3
         @test maximum(abs,z.phases[1].u_all) <= .5
     end
@@ -34,7 +34,7 @@
         phases=[ShootingPhase(LQR(),zeros(1,n);direction=d) for (d,n) in zip(pair,(20,19))]
         mid=[StaticParameter(:x,-4.),StaticParameter(:v,1.)]
         f=MultiPhaseProblem(phases,[p.x0,mid,zeros(2)])
-        st,t,z=solve(f;is_silent=true,tol_optimal=1e-10)
+        st,t,z=solve_shooting(f;is_silent=true,tol_optimal=1e-10)
         @test st == :solved
         @test z.cost ≈ sum(abs2,u) atol=1e-10
         @test z.nodes[:,2] ≈ ref.x_all[:,21] atol=1e-9
@@ -52,7 +52,7 @@
             @test policy_delta(snap,1,snap.x_ref[:,col])==snap.α_all[:,1]
             @test norm(snap.α_all,Inf) < 1e-8
         end
-        st0,_,plain=solve(f;is_silent=true,tol_optimal=1e-10,record_policy=false)
+        st0,_,plain=solve_shooting(f;is_silent=true,tol_optimal=1e-10,record_policy=false)
         @test st0==st && plain.p==z.p && all(a->isnothing(a.policy),plain.phases)
     end
     # Three stages with independent control costs, equal total velocity change.
@@ -61,7 +61,7 @@
             zeros(1,1);direction=d) for (w,d) in zip((1.,2.,4.),(:forward,:backward,:forward))]
     f=MultiPhaseProblem(arcs,[[0.,0.],[0.,StaticParameter(:a,0.)],
         [0.,StaticParameter(:b,0.)],[0.,1.]])
-    st,t,z=solve(f;is_silent=true)
+    st,t,z=solve_shooting(f;is_silent=true)
     @test st==:solved
     @test z.p ≈ [4/7,6/7] atol=1e-7
     @test [only(x.u_all) for x in z.phases] ≈ [4/7,2/7,1/7] atol=1e-7

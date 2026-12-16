@@ -1,6 +1,8 @@
 # Run the same synthetic tangent and six multipliers at 6f3403b and HEAD.
 module PolicyMemory
 using LinearAlgebra, TOML, Test, HybridDifferentialDynamicProgramming
+include(joinpath(@__DIR__, "..", "..", "..", "comparison", "Comparison.jl"))
+using .Comparison
 const H=HybridDifferentialDynamicProgramming
 function bench_law(log)
     ispath(log) && throw(ArgumentError("choose a new report path"))
@@ -11,7 +13,7 @@ function bench_law(log)
     z=Trajectory(zeros(7,n+1),zeros(4,n),zeros(6),Float64[])
     W=Matrix{Float64}(I,7,6)
     P=Matrix{Float64}(I,7,7)
-    f()=H.linearized_policy((a,b,c,d,k)->nothing,z,J,ones(7),P,W,1,:forward,true)
+    f()=Comparison.linearized_policy((a,b,c,d,k)->nothing,z,J,ones(7),P,W,1,:forward,true)
     probe=f()
     println("law sum ",sum(probe.α_all)," ",sum(probe.β_all)," ",sum(probe.γ_all))
     records=Dict("snapshot"=>Base.summarysize(probe),"n"=>n,"checksum"=>[sum(probe.α_all),sum(probe.β_all),sum(probe.γ_all)],"allocated"=>Int[],"time"=>Float64[])

@@ -22,7 +22,7 @@
         @test_throws ArgumentError ShootingPhase(C(),fill(true,1,2))
         a=ShootingPhase(C(),ones(1,2))
         f=MultiPhaseProblem([a],zeros(2,2);equalities=b->[true])
-        @test_throws ArgumentError solve(f;is_silent=true)
+        @test_throws ArgumentError solve_shooting(f;is_silent=true)
         for B in ([-.1,.2],reshape([-.1,.2],2,1))
             model=C(b_mat=B)
             x=[1. 2. 3.;.5 -.6 .7]

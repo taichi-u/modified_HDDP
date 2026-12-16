@@ -1,6 +1,8 @@
 # Additional stress cases. This script records diagnostic exits separately
 # from the optimized trajectories, and never replaces any input file.
 using HybridDifferentialDynamicProgramming, LinearAlgebra, Test, TOML
+include(joinpath(@__DIR__, "..", "..", "..", "comparison", "Comparison.jl"))
+using .Comparison
 const data = normpath(joinpath(@__DIR__,"..","..","..","data"))
 
 function coast_example()
@@ -10,7 +12,7 @@ function coast_example()
         c = load_msjl_case(joinpath(base,"config"*suffix*"001.toml"),
             joinpath(base,"iniguess001.toml"),joinpath(base,"hddp"*suffix*"001.toml"))
         c.problem.u_all_guess .= 0.0
-        st,t,z = solve(c.problem; max_minor_iter=0,is_silent=true)
+        st,t,z = solve_reference(c.problem; max_minor_iter=0,is_silent=true)
         h = thrust_history(c.problem.model,z)
         @test all(iszero,h.magnitude_N)
         @test all(iszero,h.mass_used_kg) == !isempty(suffix)
@@ -30,14 +32,14 @@ function stress_case(C, name; full=false, archived=false)
         only(raw["phase"])["control_fwd"] = [zeros(12000) for _ in 1:3]
     end
     p = HDDP(m,raw)
-    _,_,start = solve(p;is_silent=true,max_minor_iter=0)
+    _,_,start = solve_reference(p;is_silent=true,max_minor_iter=0)
     start_cost = sum(stage_cost_func(m,start.x_all[:,1:end-1],start.u_all,NaN,p.p)) +
         phase_cost_func(m,start.x_all[:,end],p.p)
     initial = norm(phase_constraint_func(m,start.x_all[:,end],p.p),Inf)
     # Seven iterations suffice to catch the first runaway barrier step.
     settings = archived ? load_config_from_toml(joinpath(data,"destiny_spiral_config001.toml")) :
         (; max_minor_iter=full ? 7 : 300, tol_feasible=1e-10)
-    st,t,z = solve(p;settings...,is_silent=true)
+    st,t,z = solve_reference(p;settings...,is_silent=true)
     r = norm(phase_constraint_func(m,z.x_all[:,end],p.p),Inf)
     @test last(t,:phase_constraint)[2] == r
     @test st != :solved || r < settings.tol_feasible

@@ -37,7 +37,7 @@ end
             nodes=split ? [start,[StaticParameter(:x,-4.),StaticParameter(:v,1.)],zeros(2)] :
                           [start,zeros(2)]
             f=MultiPhaseProblem(phases,nodes)
-            st,t,z=solve(f;is_silent=true)
+            st,t,z=solve_shooting(f;is_silent=true)
             @test st==:solved
             @test last(t,:stationarity_gap)[2]<1e-8
             @test norm(z.residual,Inf)<1e-9
@@ -51,7 +51,7 @@ end
     for dir in (:forward,:backward)
         arc=ShootingPhase(DoubleIntegrator(max_thrust=.5),zeros(1,39);direction=dir)
         f=MultiPhaseProblem([arc],[[-10.,0.],zeros(2)])
-        st,t,z=solve(f;is_silent=true,max_minor_iter=8)
+        st,t,z=solve_shooting(f;is_silent=true,max_minor_iter=8)
         @test st!=:solved && norm(z.residual,Inf)>1e-3
         @test maximum(abs,only(z.phases).u_all)<=.5
     end
@@ -61,7 +61,7 @@ end
             a=ShootingPhase(LQR(;params...),zeros(1,1);direction=dir)
             b=ShootingPhase(DoubleIntegrator(;params...),zeros(1,1);direction=dir)
             f=MultiPhaseProblem([a,b],[[0.,0.],[0.,StaticParameter(:v,.65;scale=1.)],[0.,1.]])
-            st,t,z=solve(f;is_silent=true)
+            st,t,z=solve_shooting(f;is_silent=true)
             u,v=map(q->only(q.u_all),z.phases)
             @test st==:solved
             @test u+v ≈ 1. atol=1e-9
@@ -73,20 +73,20 @@ end
     @testset "Implicit control derivative and signed dual" begin
         m=DoubleIntegrator(eps=1e-6,cu=1.4)
         for r in (0.,-.5,1.,-1.2,3.),scale in (.5,1.,2.)
-            u,d=H.smooth_control(r,m.params,scale)
-            @test u ≈ -first(H.smooth_control(-r,m.params,scale)) atol=1e-14
+            u,d=Comparison.smooth_control(r,m.params,scale)
+            @test u ≈ -first(Comparison.smooth_control(-r,m.params,scale)) atol=1e-14
             @test clamp(r-scale*1.4u/hypot(u,.001),-1.,1.) ≈ u atol=2e-12
-            hi,lo=(first(H.smooth_control(r+step,m.params,scale)) for step in (1e-7,-1e-7))
+            hi,lo=(first(Comparison.smooth_control(r+step,m.params,scale)) for step in (1e-7,-1e-7))
             @test (hi-lo)/2e-7 ≈ d atol=1e-8
         end
         arc=ShootingPhase(m,zeros(1,4);direction=:backward)
         f=MultiPhaseProblem([arc],[zeros(2),zeros(2)])
-        layout=H.ShootingLayout(f)
+        layout=Comparison.ShootingLayout(f)
         v=[.2,-.3,.4,1.]
         K=[.3 -.4 .1 .7; .3 -.1 .7 -.2]
         y=[.6,-.2]
         b=[.1,.5]
-        fun=w->H.shooting_dual(f,layout,w,v,K,b,.5)
+        fun=w->Comparison.shooting_dual(f,layout,w,v,K,b,.5)
         _,u,e,M=fun(y)
         for j in 1:2
             step=zeros(2)

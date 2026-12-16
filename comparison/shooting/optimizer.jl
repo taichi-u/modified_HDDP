@@ -205,7 +205,7 @@ function shoot_trial(prob, layout, y)
 end
 
 """
-    solve(prob::MultiPhaseProblem; max_minor_iter=200, tol_feasible=1e-9,
+    solve_shooting(prob::MultiPhaseProblem; max_minor_iter=200, tol_feasible=1e-9,
           tol_optimal=1e-8, record_policy=true, is_silent=false,
           initial_multipliers=nothing, initial_weight=1.0)
 
@@ -216,7 +216,7 @@ the scaled decision variables. The objective and residual are evaluated
 on the returned trajectories, including on failure. An optional multiplier
 vector follows the order of the matching residuals, then the callback rows.
 """
-function solve(prob::MultiPhaseProblem; max_minor_iter::Integer = 200, tol_feasible = 1e-9,
+function solve_shooting(prob::MultiPhaseProblem; max_minor_iter::Integer = 200, tol_feasible = 1e-9,
                tol_optimal = 1e-8, record_policy::Bool = true, is_silent = false,
                initial_weight = 1.0, initial_multipliers = nothing)
     # y (ny) — scaled parameters followed by free controls / スケール済み静的変数、続いて自由な制御

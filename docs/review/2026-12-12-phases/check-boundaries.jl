@@ -1,13 +1,15 @@
 # Reuse the two MSJL input files. Only the HDDP boundary conditions change.
 module FreeBoundaries
 using HybridDifferentialDynamicProgramming, TOML, Test, LinearAlgebra
+include(joinpath(@__DIR__, "..", "..", "..", "comparison", "Comparison.jl"))
+using .Comparison
 const root=normpath(joinpath(@__DIR__,"..","..","..","data","msjl","phases"))
 const config=joinpath(root,"config.toml")
 const guess=joinpath(root,"iniguess.toml")
 
 function evaluate(supplement,target)
     c=load_msjl_phases(config,guess,supplement)
-    st,t,z=solve(c.problem;c.options...)
+    st,t,z=solve_reference(c.problem;c.options...)
     @test st==:solved
     @test norm(z.residual,Inf)<=c.options.tol_feasible
     @test last(t,:stationarity_gap)[2]<=c.options.tol_optimal
@@ -27,7 +29,7 @@ function evaluate(supplement,target)
     files=save_msjl_phases(c,st,t,z,target)
     restart=load_msjl_phases(config,files.guess,files.supplement)
     @test restart.options.initial_multipliers==z.λ
-    st2,t2,z2=solve(restart.problem;restart.options...)
+    st2,t2,z2=solve_reference(restart.problem;restart.options...)
     @test st2==:solved
     @test length(t2[:cost])==1 && !last(t2,:update)[2]
     @test z.nodes==z2.nodes && z.epoch_s==z2.epoch_s

@@ -348,6 +348,8 @@ end
 
 include("regressions.jl")
 include("msjl.jl")
+include(joinpath(@__DIR__, "..", "comparison", "Comparison.jl"))
+using .Comparison
 include("thrust.jl")
 include("msjl_thrust.jl")
 include("physics.jl")
@@ -360,3 +362,4 @@ include("msjl_phases.jl")
 include("restart.jl")
 include("smooth_controls.jl")
 include("guards.jl")
+include("recursive.jl")
