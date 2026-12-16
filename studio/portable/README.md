@@ -28,4 +28,4 @@
 - 動作テストは `julia --startup-file=no --project=. --threads=2,1 --gcthreads=1 launch.jl --test` です。テストデータは一時フォルダに作られます。
 - 配布版のグラフはブラウザに表示されます。コマンドラインで `scripts/run-msjl.jl` のオプション `--plot` を使う場合は、CairoMakie を含む開発用プロジェクトを利用してください。
 
-[ソースと操作ガイド](https://github.com/taichi-u/modified_HDDP/tree/studio-v1.0.0/studio) · [公開版](https://hddp-studio.taichi-uchida-offici.chatgpt.site/) · [ライセンス](LICENSE)
+[ソースと操作ガイド](https://github.com/taichi-u/modified_HDDP/tree/studio-v1.0.0/studio) · [公開版](https://hddp-studio.taichi-uchida-offici.chatgpt.site/) · [ライセンス](../../LICENSE)

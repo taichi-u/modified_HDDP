@@ -33,6 +33,9 @@ def build(destination):
             if path.is_symlink() or not path.resolve().is_relative_to(ROOT):
                 raise ValueError(path)
             data = path.read_bytes().replace(b"\r\n", b"\n")
+            if name == "README.md":
+                # The portable guide moves to the same directory as LICENSE in the ZIP.
+                data = data.replace(b"](../../LICENSE)", b"](LICENSE)")
             if name.endswith(".cmd"):
                 data = data.replace(b"\n", b"\r\n")
             item = zipfile.ZipInfo("HDDP-Studio/" + name)
