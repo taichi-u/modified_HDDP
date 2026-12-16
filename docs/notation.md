@@ -3,17 +3,17 @@
 [新しいディレクトリ構成と順逆2相の例](review/2026-12-16-framework/README.md) ・ [MSJL 補足設定](../data/msjl/README.md) ・ [検証スライド](review/2026-12-16-framework/framework.pdf)
 
 論文 Part 1・2 の[枝番ごとの式・実装・試験](review/2026-12-15-papers/equations.md)と[係数の次元・保存方法](review/2026-12-15-papers/README.md#policy)を参照してください。
-`RecursiveHDDP` は下記の制御則に静的変数の項 $C_k\delta w$ を加えます。
+自由な静的変数がある相では $C_k\delta w$ が寄与し、固定パラメータの単相では $C_k$ が空列になります。
 旧形式の `γ` は引き続き乗数感度です。論文の $D_k$ に対応します。
 
 [解説スライド PDF](review/2026-12-15-notation/notation.pdf) ・ [ブラウザー版](review/2026-12-15-notation/notation.html) ・ [Marp 原稿](review/2026-12-15-notation/notation.md)
 
-[HDDP 本体](../src/HybridDifferentialDynamicProgramming.jl) の単相版は `solve_hddp`、4入力の実時間二体問題は `solve_native` を経由します。多相版は [solve](../src/hddp/solve.jl) → [recursive_sweep](../src/hddp/backward_sweep.jl) → [boundary_jet](../src/hddp/interphase.jl) の順に追えます。
+[モデル入力](../src/hddp/dispatch.jl#L15) は [HDDPPhase](../src/core/problem.jl#L105) に変換され、相配列と同じ [solve](../src/hddp/solve.jl#L27) を呼び出します。[二次近似](../src/hddp/expansion.jl)・[相境界](../src/hddp/interphase.jl) → [後退](../src/hddp/backward_sweep.jl) → [前進](../src/hddp/forward_sweep.jl) の順に追えます。[従来版との数値比較](review/2026-12-16-unified/README.md)
 
 ## 1. 制御則 / Feedback law
 
 $$
-\delta u_k = \alpha_k + \beta_k\delta x_i + \gamma_k\delta\lambda,
+\delta u_k = \alpha_k + \beta_k\delta x_i + C_k\delta w + \gamma_k\delta\lambda,
 \qquad i=\begin{cases} k & \text{forward} \\ k+1 & \text{backward}.\end{cases}
 $$
 
@@ -23,15 +23,16 @@ $$
 | `traj.u_all` | nu × N | control per interval | 各区間の制御 |
 | `α` | nu | feedforward increment | 基準点での制御増分 |
 | `β` | nu × nx | state feedback | 状態偏差に対するゲイン |
+| `C` | nu × nw | static parameter feedback | 静的変数への感度。`δw` は自由な静的変数の増分 |
 | `γ` | nu × nc | multiplier feedback | 乗数偏差に対するゲイン |
 | `δλ` | nc | multiplier increment | 等式乗数の増分。公開キーワードと保存フィールドは `Δλ` |
 | `δx`, `δu` | nx, nu | state and control increments | 状態・制御の増分。各変数と同じ単位 |
 
-`N` は区間数。`nc` は単一弧では終端等式数、複数弧では全弧の接続条件と追加等式の総数。各ゲインの最後の軸は物理時刻順の区間番号で、後退弧でも順番を変えません。
+`N` は区間数。再帰計算では `nc` は各相の出口の等式数。`nw` はその相で後退計算に使う静的変数の数で、`:coupled` では持ち越した初相の成分も含みます。各ゲインの最後の軸は物理時刻順の区間番号で、後退弧でも順番を変えません。
 
-- [後退計算 / Backward sweep](../src/hddp/legacy/backward_sweep.jl) で各区間の `α_k`、`β_k`、`γ_k` を求めます。`Quu` は制御で2回微分した局所費用です。
-- [前進計算 / Forward sweep](../src/hddp/legacy/forward_sweep.jl) では、呼び出し元が用意した `u + α + γ * δλ` に、新しい状態が得られた時点で `β * δx` を加えます。
-- [保存した制御則 / Saved policy](../src/io/single_policy.jl) の `policy_delta` は制限前の増分、`policy_control` は制限を反映した指令を返します。`method = "linearized"` は静的変数を固定し、返却軌道で別途求めた局所制御則です。
+- [後退計算 / Backward sweep](../src/hddp/backward_sweep.jl) で各区間の `α_k`、`β_k`、`C_k`、`γ_k` を求めます。`Quu` は制御で2回微分した局所費用です。
+- [前進計算 / Forward sweep](../src/hddp/forward_sweep.jl) では、境界で `δw` と `δλ` を決め、各節点の `δx` を使って制御増分を求めます。
+- [保存した制御則 / Saved policy](../src/io/single_policy.jl) の `policy_delta` は制限前の増分、`policy_control` は制限を反映した指令を返します。比較出力の `method = "linearized"` は静的変数を固定し、返却軌道で別途求めた局所制御則です。
 
 ## 2. 微分の添字 / Derivative indices
 

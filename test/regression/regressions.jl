@@ -11,15 +11,16 @@ using LinearAlgebra
         candidate = [1. 3. 5.; 0. 4. -2.]
         delta = similar(old)
         expected = candidate - old
-        H.accept_states!(old, candidate, delta)
+        Comparison.accept_states!(old, candidate, delta)
         @test delta == expected
         @test old == candidate
         @test old !== candidate
         status, t, z = solve(prob; config..., is_silent=true)
         @test status == :optimal
-        @test norm(z.x_all .- prob.x0) ≈ 39.82767612467692
-        @test last(t, :state_step)[2] ≈ norm(z.x_all .- prob.x0)
-        @test last(t, :cost)[2] ≈ 14.393071762466771 atol=1e-12
+        _, _, first_step = solve(prob; config..., is_silent=true, max_minor_iter=1)
+        @test first(t, :state_step)[2] ≈ norm(first_step.x_all .- prob.x0)
+        @test last(t, :state_step)[2] ≈ norm(z.x_all - first_step.x_all)
+        @test last(t, :cost)[2] ≈ 14.394961763382803 atol=1e-12
     end
 
     @testset "F02 signed and cancelling residuals" begin
@@ -126,13 +127,13 @@ using LinearAlgebra
         @test qp(ones(1,1), [1.], -1.)[2] == :invalid_radius
         @test abs(only(qp(fill(-1.,1,1), [0.])[3])) == 1
         @test qp(ones(1,1), [3.])[3] ≈ [-1.]
-        @test H.feasible_boundary([1.], ones(1,1), [.5], ones(1,1), [0.]) == [-1.]
-        @test H.feasible_boundary([1.], ones(1,1), [1.], ones(1,1), [0.]) == [1.]
+        @test Comparison.feasible_boundary([1.], ones(1,1), [.5], ones(1,1), [0.]) == [-1.]
+        @test Comparison.feasible_boundary([1.], ones(1,1), [1.], ones(1,1), [0.]) == [1.]
         A = [-1. 0.; 0. -1.]
-        constrained = H.constrained_boundary(A, zeros(2), [1. 0.], [.6], 1., opt)
+        constrained = Comparison.constrained_boundary(A, zeros(2), [1. 0.], [.6], 1., opt)
         @test constrained[1][1] ≈ .6
         @test norm(constrained[1]) ≈ 1
-        @test isnothing(H.constrained_boundary(A, zeros(2), [1. 0.], [1.1], 1., opt))
+        @test isnothing(Comparison.constrained_boundary(A, zeros(2), [1. 0.], [1.1], 1., opt))
 
         # Exercise the policy actually used by backward_sweep, not just its QP.
         d = deepcopy(init)
@@ -144,8 +145,8 @@ using LinearAlgebra
         dif = Differentials(H.DiffFxup(2,1,1,1), H.DiffLxup(2,1,1,1), H.Diffϕx(2),
                             H.DiffGxup(2,1,1,1,1), H.Diffψx(2,2))
         options = (; trust_region=opt, backward=(; near_zero_s=1e-20, is_silent_quadprog=true, safe_guard_param=1e3))
-        H.forward_sweep_diff(p, z, dif, options)
-        st, _, _, policy, _ = H.backward_sweep(p, H.OSQP.Model(), z, zeros(2,2), dif, 1.,
+        Comparison.forward_sweep_diff(p, z, dif, options)
+        st, _, _, policy, _ = Comparison.backward_sweep(p, Comparison.OSQP.Model(), z, zeros(2,2), dif, 1.,
             zeros(2,2), H.DiffVxλ(2,2,1), policy, zeros(2), options)
         @test st == :backward_success
         @test abs(only(policy.α_all)) ≈ 1

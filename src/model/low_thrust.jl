@@ -17,6 +17,8 @@ function phase_cost_func_diff(model::AngularModel, xf, p, dϕ)
         phase_constraint_func_diff(model, xf, p, Diffψx(model.num_phase_constraints, 7)))
 end
 
+terminal_cost_diff(model, xf, p, dϕ, dψ) = phase_cost_func_diff(model, xf, p, dϕ)
+
 function terminal_cost_diff(model::AngularModel, xf, p, dϕ, dψ)
     ψ = phase_constraint_func(model, xf, p)
     weighted = 2 .* model.params.cxf .* ψ

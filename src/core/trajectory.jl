@@ -48,6 +48,7 @@ mutable struct Trajectory
     λ::Array{Float64, 1}
     p::Array{Float64, 1}
     policy::Union{Nothing, PolicySnapshot}
+    method::Symbol # Optimization engine / 実行したソルバー
     status::Symbol
     termination_reason::Symbol
     failure_reason::Symbol
@@ -60,7 +61,7 @@ mutable struct Trajectory
     Constructor of Trajectory.
     """
     function Trajectory(x_all, u_all, λ, p)
-        new(x_all, u_all, λ, p, nothing, :not_run, :not_run, :none, :unknown, :not_checked,
+        new(x_all, u_all, λ, p, nothing, :not_run, :not_run, :not_run, :none, :unknown, :not_checked,
             nothing, nothing, nothing)
     end
 end

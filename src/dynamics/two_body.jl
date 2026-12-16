@@ -81,16 +81,23 @@ function stage_transition(F::TwoBodyMap, q, ix, iw, k)
     return TransitionJet(D * inner.D, H)
 end
 
-function recursive_twobody(prob, u_scale, λ_scale)
+function two_body_phase(prob, u_scale, λ_scale)
     # TwoBodyProblem uses model force units or dimensionless (τ, d).
     # 直交推力はモデル単位、4 変数の大きさ・方向は無次元。
     m = prob.model
     F = m isa AngularModel ? FixedAngleMap(m) :
         TwoBodyMap(m, prob.n_stage; duration_s = prob.n_stage * m.params.Δt * m.params.tsf)
-    return RecursiveHDDP(HDDPPhase(prob.u_all_guess;
+    # Bound the initial force without modifying the caller's guess / 初期推力の上限処理はコピーに限定
+    u = copy(prob.u_all_guess)
+    if !uses_throttle(m)
+        for column in eachcol(u)
+            project_control!(m, column)
+        end
+    end
+    return HDDPPhase(u;
         initial = w -> prob.x0, λ = prob.λ, dynamics = F, native_bounds(m)...,
         stage_cost = (x, u, w, k) -> stage_value(m, x, reshape(u, :, 1), 1, prob.p),
         phase_cost = (x, w, xn, wn) -> phase_cost_func(m, x, prob.p),
         equalities = (x, w, xn, wn) -> phase_constraint_func(m, x, prob.p),
-        u_scale, λ_scale))
+        u_scale, λ_scale)
 end

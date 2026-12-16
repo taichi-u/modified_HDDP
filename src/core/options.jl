@@ -2,8 +2,9 @@ export trust_region_settings
 
 const ACCEPTANCE_RULES = (:symmetric, :symmetric_filter, :one_sided)
 const TRUST_ALIASES = (; epsilon_1 = :ϵ1, epsilon_2 = :ϵ2, kappa = :κ)
-const TRUST_KEYS = (:acceptance_rule, :ϵ1, :ϵ2, :κ, :Δ_ini, :Δ_min, :Δ_max, :ϵ_svd)
-const LEGACY_TRUST_KEYS = (:scaling_for_λ, :κ_easy, :nearly_zero, :λ_max, :max_iter, :λ₁⁺)
+const TRUST_KEYS = (:acceptance_rule, :ϵ1, :ϵ2, :κ, :Δ_ini, :Δ_min, :Δ_max, :ϵ_svd,
+                    :κ_easy, :λ_max, :max_iter)
+const LEGACY_TRUST_KEYS = (:scaling_for_λ, :nearly_zero, :λ₁⁺)
 
 function acceptance_symbol(rule)
     rule isa Union{Symbol, AbstractString} && Symbol(rule) in ACCEPTANCE_RULES ||

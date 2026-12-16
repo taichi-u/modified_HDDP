@@ -1,3 +1,28 @@
+"""Run the archived single-phase sweep explicitly for regression comparisons."""
+function solve_legacy(prob::ModelHDDP; record_policy = true, policy_file = nothing,
+                      trust_region = (;), acceptance_rule = nothing, kwargs...)
+    check_policy_destination(record_policy, policy_file)
+    t = trust_region_settings(trust_region)
+    t = merge(t, (; acceptance_rule = selected_rule(t, acceptance_rule)))
+    status, trace, traj = solve_hddp(prob, record_policy; trust_region = t, kwargs...)
+    traj.method = :legacy_hddp
+    if !isnothing(policy_file) && !isnothing(traj.policy)
+        save_policy_to_toml(traj, policy_file)
+    end
+    return status, trace, traj
+end
+
+# Reuse one snapshot across all accepted iterations. Rejections and failed
+# backward passes must not replace it with partially filled work arrays.
+function record_sweep!(traj, law, δλ, iter, outcome, cap, options)
+    s = traj.policy
+    keep(x, key) = isnothing(s) ? copy(x) : copyto!(getfield(s, key), x)
+    traj.policy = PolicySnapshot(keep(law.α_all, :α_all), keep(law.β_all, :β_all),
+        keep(law.γ_all, :γ_all), keep(traj.x_all, :x_ref), keep(traj.u_all, :u_ref),
+        keep(traj.λ, :λ_ref), keep(δλ, :Δλ), keep(traj.p, :p), iter, :hddp, outcome,
+        :forward, :native, cap, options.forward.is_saturated, 0.)
+end
+
 # Compute the increment before overwriting the reference used by the next sweep.
 function accept_states!(reference, candidate, delta)
     delta .= candidate .- reference

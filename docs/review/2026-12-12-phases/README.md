@@ -166,7 +166,7 @@ Juliaでウォームアップ後に3回測定した累積割り当て量の中�
 
 - 必要な区間末だけを保存し、角度刻みのモデルの感度や終端費用で重複していた計算を共通化した。出力時にTOML全文の文字列を複製しない。
 - 12,000区間の模擬感度を使う [制御則の計測](bench-policy.jl) では、隣接する段の計算領域と行列分解を再利用し、[100.13 MB](results/memory/law-before.toml) から [6.44 MB](results/memory/law-after.toml) になった。保持する基準点と係数は両方とも6,432,656 B。[長区間の保存試験](results/memory/long-policy.toml) は2反復で打ち切り、保存の有無による結果の差とファイルの再読込を検査した。
-- [OSQPを呼び出す箇所](../../../src/hddp/legacy/backward_sweep.jl) で、各回の判定結果を取り出した後に `finally` でネイティブ領域を解放する。Windows x64で24,960回実行した前後のプロセス全体のPrivate Bytes増分は [71,417,856 B](results/memory/native-before-long.toml) と [98,304 B](results/memory/native-after-long.toml)。同じ係数集計値を確認した。OSや割り当て器の状態に依存する実測値である。
+- [OSQPを呼び出す箇所](../../../comparison/legacy_hddp/backward_sweep.jl) で、各回の判定結果を取り出した後に `finally` でネイティブ領域を解放する。Windows x64で24,960回実行した前後のプロセス全体のPrivate Bytes増分は [71,417,856 B](results/memory/native-before-long.toml) と [98,304 B](results/memory/native-after-long.toml)。同じ係数集計値を確認した。OSや割り当て器の状態に依存する実測値である。
 
 ## 再現手順
 

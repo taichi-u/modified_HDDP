@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="358" viewBox="0 0 1120 358"><title>単相モデルと相配列を共通のHDDPで解き、入力に合わせて返す</title>
+<rect width="100%" height="100%" fill="white"/>
+<text x="250" y="36" text-anchor="middle" font-family="Yu Gothic, Meiryo, sans-serif" font-size="25" font-weight="700" fill="#123450">HDDP(model, iniguess)</text>
+<text x="250" y="73" text-anchor="middle" font-family="Yu Gothic, Meiryo, sans-serif" font-size="20" font-weight="500" fill="#49677b">組み込みモデルを1相に変換</text>
+<path d="M250,95 L250,125" stroke="#007573" stroke-width="3" stroke-dasharray="none" fill="none"/>
+<text x="250" y="133" text-anchor="middle" font-family="Yu Gothic, Meiryo, sans-serif" font-size="18" font-weight="500" fill="#007573">▼</text>
+<text x="870" y="36" text-anchor="middle" font-family="Yu Gothic, Meiryo, sans-serif" font-size="25" font-weight="700" fill="#123450">HDDP([phase₁, phase₂, …])</text>
+<text x="870" y="73" text-anchor="middle" font-family="Yu Gothic, Meiryo, sans-serif" font-size="20" font-weight="500" fill="#49677b">各相の静的変数・境界条件を保持</text>
+<path d="M870,95 L870,125" stroke="#007573" stroke-width="3" stroke-dasharray="none" fill="none"/>
+<text x="870" y="133" text-anchor="middle" font-family="Yu Gothic, Meiryo, sans-serif" font-size="18" font-weight="500" fill="#007573">▼</text>
+<rect x="16" y="144" width="1088" height="96" rx="4" fill="#103451"/>
+<text x="560" y="179" text-anchor="middle" font-family="Yu Gothic, Meiryo, sans-serif" font-size="24" font-weight="700" fill="white">同じ solve が全相の HDDPPhase を処理する</text>
+<text x="560" y="218" text-anchor="middle" font-family="Yu Gothic, Meiryo, sans-serif" font-size="22" font-weight="500" fill="#d9f2ef">二次近似    →    後退計算と相境界の最小化    →    前進計算    →    採否・停止判定</text>
+<path d="M250,248 L250,275" stroke="#007573" stroke-width="3" stroke-dasharray="none" fill="none"/>
+<text x="250" y="288" text-anchor="middle" font-family="Yu Gothic, Meiryo, sans-serif" font-size="18" font-weight="500" fill="#007573">▼</text>
+<text x="250" y="332" text-anchor="middle" font-family="Yu Gothic, Meiryo, sans-serif" font-size="24" font-weight="700" fill="#007573">MVHistory   ＋   Trajectory</text>
+<path d="M870,248 L870,275" stroke="#007573" stroke-width="3" stroke-dasharray="none" fill="none"/>
+<text x="870" y="288" text-anchor="middle" font-family="Yu Gothic, Meiryo, sans-serif" font-size="18" font-weight="500" fill="#007573">▼</text>
+<text x="870" y="332" text-anchor="middle" font-family="Yu Gothic, Meiryo, sans-serif" font-size="24" font-weight="700" fill="#007573">反復ごとの記録   ＋   相ごとの解</text>
+</svg>
