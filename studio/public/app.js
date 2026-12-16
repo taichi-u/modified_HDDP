@@ -50,10 +50,11 @@ const rules={symmetric:'両側判定',one_sided:'片側判定',symmetric_filter:
 let tab='design',source,initial,draft,result,selected,records=[],unit=1,chartMode='thrust'
 let revision=0,match,edited,opened,modalFiles=[],saved=[]
 const storageKey='hddp-studio-designs-v1'
+const version='1.1.0'
 const cache=new Map()
 async function get(id){
   if(cache.has(id))return cache.get(id)
-  const res=await fetch('./examples/'+id+'.json')
+  const res=await fetch('./examples/'+id+'.json?v='+version)
   if(!res.ok)throw new Error('サンプルを取得できません。ページを再読み込みしてください。')
   const data=await res.json()
   cache.set(id,data)
@@ -173,7 +174,7 @@ function readSaved(){
   try{return JSON.parse(localStorage.getItem(storageKey)??'[]')}catch{return []}
 }
 const repo='https://github.com/taichi-u/modified_HDDP'
-const download='<a class="zip" href="'+repo+'/releases/download/studio-v1.0.0/HDDP-Studio.zip">↓ HDDP Studio をダウンロード（ZIP）</a>'
+const download='<a class="zip" href="'+repo+'/releases/download/studio-v'+version+'/HDDP-Studio.zip">HDDP Studio '+version+' をダウンロード（ZIP）</a>'
 const localGuide='<p>3 ファイルを同じフォルダに保存し、ローカル版の「TOML を開く」から読み込めます。<button class="link" data-action="local">入手・起動方法</button></p><p>コマンドで実行する場合は HDDP のプロジェクト直下に置き、未使用の出力先を指定してください。</p>'+
   '<code>julia --project=. scripts/run-msjl.jl config.toml iniguess.toml hddp.toml result</code>'
 function submit(cmd){
@@ -317,10 +318,11 @@ async function action(cmd){
         '<p>2. Windows は <b>Start-HDDP.cmd</b> をダブルクリックします。macOS と Linux は展開した HDDP-Studio フォルダで <b>sh Start-HDDP.command</b> を実行します。</p>'+
         '<p>3. 初回は依存パッケージの取得にインターネットが必要です。端末を開いたまま数分お待ちください。ブラウザが開いたら「最適化を実行」で計算できます。</p>'+
         '<p>公開版から条件を移すには「保存」で書き出した 3 ファイルを、ローカル版の「TOML を開く」で選択します。</p>'+
-        '<a href="'+repo+'/tree/studio-v1.0.0/studio" target="_blank" rel="noopener noreferrer">操作ガイドとソースコード ↗</a>')
+        '<a href="'+repo+'/tree/studio-v'+version+'/studio" target="_blank" rel="noopener noreferrer">操作ガイドとソースコード</a>')
       break
     case 'help':
-      dialog('HDDP Studio 公開版','<p>サンプル、伝播方式、採択規則を選び「計算結果を見る」を押すと、Julia で計算した結果が開きます。「比較」では全 27 件の残差と消費量を確認できます。first_order_converged は一次条件を満たした解、trust_region_failed は信頼領域の更新に失敗した未収束の解です。</p>'+
+      dialog('HDDP Studio '+version+' 公開版','<p>サンプル、伝播方式、採択規則を選び「計算結果を見る」を押すと、Julia の再帰ソルバーで計算した結果が開きます。「比較」では全 27 件の残差と消費量を確認できます。</p>'+
+        '<p>optimal は一次条件と二次条件の検査を通過した解、first_order_converged は一次条件を満たした解です。trust_region_failed は信頼領域を更新できずに停止した未収束の結果です。</p>'+
         '<h2>図の操作</h2><p>ドラッグで平行移動、3D 表示では回転します。ホイールで拡大・縮小できます。節点やグラフにカーソルを合わせると、経過時間と質量が表示されます。凡例を押すと表示を切り替えられます。</p>'+
         '<p>矢印は慣性系の推力を投影したものです。基準円は初期の中心距離を半径とする XY 平面上の円です。短い軌道は出発点を原点にした相対座標で表示します。</p>'+
         '<h2>独自条件での設計</h2><p>編集した条件と読み込んだファイルは外部に送信しません。固定時間・二体問題の前進区間が対象です。初期軌道はブラウザで 4 次の Runge–Kutta 法により近似します。Sundman も実時間で積分します。新しい条件での HDDP 最適化はローカル版で行ってください。</p>'+localGuide+

@@ -5,11 +5,11 @@ HDDP の単一前進区間を設計し、初期軌道と最適化後の軌道を
 | 使い方 | 計算とデータ |
 | --- | --- |
 | [公開版](https://hddp-studio.taichi-uchida-offici.chatgpt.site/) | ログイン不要。Julia で計算した 27 ケースを比較できます。条件変更時の初期軌道はブラウザで近似し、入力は外部へ送信しません。 |
-| [PC 用 ZIP](https://github.com/taichi-u/modified_HDDP/releases/download/studio-v1.0.0/HDDP-Studio.zip) | [起動方法](portable/README.md) に従い、各自の PC で Julia を使って最適化します。入力と結果はその PC に保存します。 |
+| [PC 用 ZIP](https://github.com/taichi-u/modified_HDDP/releases/download/studio-v1.1.0/HDDP-Studio.zip) | [起動方法](portable/README.md) に従い、各自の PC で Julia を使って最適化します。入力と結果はその PC に保存します。 |
 
 公開版の「保存」でダウンロードした 3 つの TOML はローカル版の「TOML を開く」で使えます。
 
-公開版の 27 ケースと配布 ZIP は [studio-v1.0.0](https://github.com/taichi-u/modified_HDDP/releases/tag/studio-v1.0.0) に対応します。このリポジトリの最新版では 3 変数と 4 変数の両方を共通の再帰計算で解くため、反復回数や終了判定が変わることがあります。旧版の「太陽周回遷移」を読み込んで最初の反復で停止する場合は、信頼領域の初期半径 `Δ_ini` を最新版の例と同じ `0.001` に設定してください。
+公開版の 27 ケースと配布 ZIP は [Studio 1.1.0](https://github.com/taichi-u/modified_HDDP/releases/tag/studio-v1.1.0) に対応します。3 変数と 4 変数の両方を共通の再帰計算で解くため、1.0.0 から反復回数や終了判定が変わることがあります。旧版の「太陽周回遷移」を読み込んで最初の反復で停止する場合は、信頼領域の初期半径 `Δ_ini` を新版の例と同じ `0.001` に設定してください。
 
 ## リポジトリから起動
 

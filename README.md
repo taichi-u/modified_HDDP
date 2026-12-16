@@ -5,18 +5,18 @@ The Julia package name remains `HybridDifferentialDynamicProgramming`.
 
 ## HDDP Studio
 
-[公開版を開く](https://hddp-studio.taichi-uchida-offici.chatgpt.site/) · [ローカル版 ZIP](https://github.com/taichi-u/modified_HDDP/releases/download/studio-v1.0.0/HDDP-Studio.zip) · [起動方法](studio/portable/README.md) · [操作ガイド](studio/README.md)
+[公開版を開く](https://hddp-studio.taichi-uchida-offici.chatgpt.site/) · [ローカル版 ZIP](https://github.com/taichi-u/modified_HDDP/releases/download/studio-v1.1.0/HDDP-Studio.zip) · [起動方法](studio/portable/README.md) · [操作ガイド](studio/README.md)
 
 公開版は Julia で計算した 27 ケースの比較と、手元の入力のプレビューに対応します。独自条件での最適化には ZIP を展開し、Julia 1.12 以降を使ってローカル版を起動してください。
 
-公開版の計算結果と ZIP は [studio-v1.0.0](https://github.com/taichi-u/modified_HDDP/releases/tag/studio-v1.0.0) のものです。単相・多相の計算を統一した最新版を使うには、[リポジトリから起動](studio/README.md#リポジトリから起動)してください。
+公開版の計算結果と ZIP は [Studio 1.1.0](https://github.com/taichi-u/modified_HDDP/releases/tag/studio-v1.1.0) で、単相・多相で共通の再帰ソルバーを使っています。Studio の画面で扱うのは単一の前進区間です。
 
 The public viewer compares 27 precomputed cases. To optimize a new trajectory on your computer,
 install Julia 1.12 or later, extract the release ZIP and run `Start-HDDP.cmd` on Windows
 or `sh Start-HDDP.command` on macOS and Linux. The first run downloads the dependencies.
 
-The viewer data and release ZIP use `studio-v1.0.0`. To use the unified solver,
-set up the root project and run the following commands from this directory.
+The viewer data and release ZIP use the unified solver in `studio-v1.1.0`.
+To run Studio from source, set up the root project and run the following commands from this directory.
 The first command installs the separate UI dependencies once.
 
 ```sh
