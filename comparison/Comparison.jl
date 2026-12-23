@@ -13,7 +13,7 @@ using HybridDifferentialDynamicProgramming: ModelHDDP, Dynamics, LowThrustModel,
     validate_policy, msjl_diagnostics, write_msjl_result, write_msjl_outputs, write_thrust_history
 using HybridDifferentialDynamicProgramming: DiffFxup, DiffLxup, DiffGxup, DiffVxλ, stage_value,
     project_control!, saturate!, SweepFailure, numerical_reason, set_report!, termination_report,
-    kkt_metrics, quality_settings, finite_metrics, first_order, stop_test, shrink_radius, trial_decision!,
+    kkt_metrics, quality_settings, finite_metrics, first_order, stop_test, shrink_radius, reduction_ratio, trial_decision!,
     record_decision!, trustregion_quadprog, check_policy_destination, selected_rule
 import HybridDifferentialDynamicProgramming: thrust_history, save_thrust_history
 

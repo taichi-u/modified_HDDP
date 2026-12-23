@@ -67,12 +67,9 @@ function recursive_trial(phases, laws, current, σ, ER, cyclic_boundary)
         # Eq. (55) in differences to avoid subtracting large offsets / 大きい定数項の相殺を避ける
         actual = (trial.cost - current.cost) + (trial.dual - current.dual) +
                  σ * dot(trial.residual - current.residual, trial.residual + current.residual)
-        # In an exact quadratic saddle problem primal and dual changes can cancel.
-        # 主・双対の変化が相殺した場合だけ、丸め幅内の一致と残差の改善を要求する。
-        noise = 32eps(Float64) * max(1., abs(current.cost), abs(current.dual))
-        cancelled = abs(ER) <= noise && abs(actual - ER) <= noise &&
-                    max(trial.f, trial.violation) < max(current.f, current.violation) / 2
-        return (; points, trial, actual, cancelled, ρ = cancelled ? 1. : actual / ER)
+        ρ, cancelled = reduction_ratio(ER, actual, current.cost, current.dual,
+            max(current.f, current.violation), max(trial.f, trial.violation))
+        return (; points, trial, actual, cancelled, ρ)
     catch err
         err isa Union{DomainError, Dynamics.PropagationError} || rethrow()
         return (; points = nothing, trial = nothing, actual = NaN, cancelled = false, ρ = NaN)

@@ -1,3 +1,14 @@
+# Eq. (55). When the primal and dual changes cancel, require both agreement
+# within roundoff and a strict reduction in the worst constraint violation.
+# 主・双対の変化が相殺するときだけ、丸め幅内の一致と制約違反の半減を要求する。
+function reduction_ratio(ER, actual, cost, dual, violation, trial_violation)
+    noise = 32eps(Float64) * max(1., abs(cost), abs(dual))
+    cancelled = isfinite(noise) && isfinite(violation) &&
+                abs(ER) <= noise && abs(actual - ER) <= noise &&
+                trial_violation < violation / 2
+    return (cancelled ? 1. : actual / ER), cancelled
+end
+
 # ρ = actual / ER, signed changes in the same objective. Compare endpoints
 # directly so 1.1 is included for ϵ2 = 0.1 even in binary floating point.
 # ρ は無次元。差の丸めで境界点を落とさないよう、閉区間の両端と直接比較する。
