@@ -19,3 +19,24 @@
     @test max(last(t1, :phase_constraint)[2], last(t2, :phase_constraint)[2]) <= common.tol_feasible
     @test all(m -> m.module !== Comparison, methods(solve))
 end
+
+@testset "Bounded LQR / roundoff at the last feasibility correction" begin
+    c = load_analytical_case("bounded_lqr")
+    trust = (; c.options.trust_region..., Δ_max = 1e6, Δ_min = 1e-12,
+             scaling_for_λ = 1., ϵ_svd = 1e-13, κ_easy = 1e-10, max_iter = 150)
+    # A few ulps used to change the decision at ER ≈ −5e−14.
+    # 初期位置の数ulpの違いで最終補正が棄却されたケースを再検査する。
+    for offset in (-6, 0, 3, 5)
+        p = deepcopy(c.problem)
+        p.x0[1] += offset * eps(abs(p.x0[1]))
+        st, t, z = solve_legacy(p; c.options..., trust_region = trust, is_silent = true)
+        @test st == :optimal
+        @test norm(z.x_all[:, end] - p.model.params.xf_target, Inf) <= c.options.tol_feasible
+        @test maximum(abs, z.u_all) <= p.model.params.max_thrust + c.options.tol_feasible
+        @test last(t, :cost)[2] ≈ 14.845076855511643 atol = 1e-10
+        flags = values(t, :ratio_cancelled)
+        @test any(flags) && !first(flags) && !last(flags)
+        @test all(values(t, :update)[flags]) && all(==(1.), values(t, :ratio)[flags])
+        @test maximum(abs, values(t, :dj_exp)[flags]) < 1e-12
+    end
+end

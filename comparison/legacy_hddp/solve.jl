@@ -147,6 +147,7 @@ function solve_hddp(prob, record_policy; optimality = nothing, quality = (;), kw
         audit_only && !is_updated && break
 
         ΔJ_actual = ρ_rate = NaN
+        cancelled = false
         Δ_before = Δ_trust_region
         Δ_next = shrink_radius(Δ_before, trust)
         decision = :backward_failed
@@ -228,10 +229,14 @@ function solve_hddp(prob, record_policy; optimality = nothing, quality = (;), kw
                 finite_rollout(traj_new, costs_new) || throw(DomainError(Δ_before, "nonfinite trial"))
                 g_new = stage_residuals(prob.model, traj_new)
                 h = sum(costs_new.l_cost_all) + costs_new.ϕ_cost
-                ΔJ_actual = h + (traj.λ + δλ)' * costs_new.ψ_constr - sum(costs.l_cost_all) -
-                    costs.ϕ_cost - traj.λ' * costs.ψ_constr
-                ρ_rate = ΔJ_actual / ΔJ_expected
-                f = isnothing(entries) ? NaN : norm(costs_new.ψ_constr)
+                f = norm(costs_new.ψ_constr)
+                # Subtract primal and dual terms separately / 主・双対の差を別々に計算する。
+                cost = sum(costs.l_cost_all) + costs.ϕ_cost
+                dual = dot(traj.λ, costs.ψ_constr)
+                ΔJ_actual = (h - cost) + (dot(traj.λ + δλ, costs_new.ψ_constr) - dual)
+                ρ_rate, cancelled = reduction_ratio(ΔJ_expected, ΔJ_actual, cost, dual,
+                    max(norm(costs.ψ_constr), metrics.inequality_feasibility),
+                    max(f, legacy_violation(prob.model, traj_new.u_all, g_new)))
                 accept, Δ_next, decision = trial_decision!(ρ_rate, Δ_before, trust, entries, h, f)
                 hddp_status = accept ? :forward_success : :forward_failure
             catch err
@@ -284,7 +289,7 @@ function solve_hddp(prob, record_policy; optimality = nothing, quality = (;), kw
         push!(trace, :dj_exp, iter, ΔJ_expected)
         push!(trace, :dj_act, iter, ΔJ_actual)
         push!(trace, :trust_region_Δ, iter, Δ_trust_region)
-        record_decision!(trace, iter, trust.acceptance_rule, ρ_rate, decision, Δ_before, Δ_next)
+        record_decision!(trace, iter, trust.acceptance_rule, ρ_rate, decision, Δ_before, Δ_next, cancelled)
         if at_floor
             reason, detail = :trust_region_failed, decision
             break

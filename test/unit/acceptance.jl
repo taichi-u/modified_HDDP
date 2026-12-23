@@ -4,6 +4,21 @@ using HybridDifferentialDynamicProgramming, Test, TOML
 const H = HybridDifferentialDynamicProgramming
 const example = joinpath(@__DIR__, "../..", "examples", "paper", "acceptance", "trust-region.toml")
 
+@testset "Signed reduction at roundoff scale" begin
+    # Reproduce the last bounded-LQR correction / 入力上限付きLQRの最終補正
+    ER, actual = -5.03e-14, -3.86e-14
+    @test H.reduction_ratio(ER, actual, 14.845, 0., 6.7e-7, 1e-15) == (1., true)
+    @test H.reduction_ratio(0., 0., 1., 0., 1., 0.) == (1., true)
+    # Preserve the measured ratio for insufficient improvement, poor agreement
+    # or a resolvable prediction. / 改善不足・不一致・有意な予測変化では実測比を使う。
+    for (er, act, v, next_v) in ((ER, actual, 1., .5), (ER, actual, 0., 0.),
+                                (ER, 1e-10, 1., 0.), (1e-12, 1.01e-12, 1., 0.))
+        @test H.reduction_ratio(er, act, 14.845, 0., v, next_v) == (act / er, false)
+    end
+    ρ, cancelled = H.reduction_ratio(0., 0., 1., 0., 1., 1.)
+    @test isnan(ρ) && !cancelled
+end
+
 @testset "Signed ratio bands and exact endpoints" begin
     t = (; ϵ1 = .01, ϵ2 = .1, κ = .25, Δ_min = .1, Δ_max = 2.)
     for (ρ, symmetric, one_sided) in (
