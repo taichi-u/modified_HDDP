@@ -68,7 +68,7 @@ function fuel_trial(dest)
 end
 
 function transfer_replay()
-    c = load_msjl_case(joinpath(ROOT, "data/msjl/phases/config.toml"),
+    c = load_msjl_case(joinpath(ROOT, "examples/missions/phases/config.toml"),
         joinpath(ROOT, "docs/review/2026-12-12-phases/results/transfer/iniguess.toml"),
         joinpath(@__DIR__, "transfer.toml"))
     _, trace, z = solve(c.problem; c.options...)

@@ -1,7 +1,7 @@
 module AcceptanceChecks
+using ..AnalyticalExamples
 using HybridDifferentialDynamicProgramming, Test, TOML
 const H = HybridDifferentialDynamicProgramming
-const data = joinpath(@__DIR__, "../..", "data")
 const example = joinpath(@__DIR__, "../..", "examples", "paper", "acceptance", "trust-region.toml")
 
 @testset "Signed ratio bands and exact endpoints" begin
@@ -75,11 +75,11 @@ cubic(c) = RecursiveHDDP(HDDPPhase([0.;;]; initial = w -> [0.],
     @test_throws ArgumentError solve(p; acceptance_rule = :one_sided, trust_region = example)
     @test_throws ArgumentError solve(p; ϵ2 = .5, trust_region = example)
     @test_throws ArgumentError solve(p; trust_region = (; scaling_for_λ = 1.))
-    @test_throws ArgumentError trust_region_settings(joinpath(data, "msjl", "hddp001.toml"))
+    @test_throws ArgumentError trust_region_settings(joinpath(@__DIR__, "../../examples/missions/two_arc_rendezvous", "hddp001.toml"))
 end
 
 @testset "Unified LQR, native adapter and MSJL TOML" begin
-    p = HDDP(LQR(), load_trjdata_from_toml(joinpath(data, "lqr_traj_iniguess001.toml")))
+    p = load_analytical_case("lqr").problem
     for rule in H.ACCEPTANCE_RULES
         _, t, _ = solve(p; max_minor_iter = 1, is_silent = true, acceptance_rule = rule)
         @test last(t, :acceptance_rule)[2] == string(rule)
@@ -94,7 +94,7 @@ end
     @test last(t, :decision)[2] == "below_band"
     @test last(t, :trust_radius_after)[2] ≈ .075
     @test !last(t, :update)[2] && isnothing(z.policy)
-    root = joinpath(data, "msjl")
+    root = joinpath(@__DIR__, "../../examples/missions/two_arc_rendezvous")
     guess = joinpath(root, "iniguess001.toml")
     mktempdir() do dir
         for suffix in ("", "-native")

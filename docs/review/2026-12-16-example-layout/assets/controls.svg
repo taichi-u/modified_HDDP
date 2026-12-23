@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1140" height="356" viewBox="0 0 1140 356" role="img">
+<title>39区間の最適入力。中央と右では両端の各8区間で上限に達する。</title>
+<g font-family="Yu Gothic, Meiryo, sans-serif" fill="#17334b" font-size="19">
+<text x="2" y="22">入力 u（モデル単位）</text>
+<path d="M786 15h55" stroke="#b04b19" stroke-width="2.5" stroke-dasharray="8 5"/>
+<text x="852" y="22">入力の上下限（±0.8、±1）</text>
+<text x="204" y="61" text-anchor="middle" font-weight="bold" font-size="23">最小エネルギー</text>
+<path d="M48 278h312" stroke="#dce5ea" stroke-width="1.6"/>
+<text x="40" y="284" text-anchor="end" font-size="17">-1</text>
+<path d="M48 232h312" stroke="#dce5ea" stroke-width="1.6"/>
+<text x="40" y="238" text-anchor="end" font-size="17">-0.5</text>
+<path d="M48 186h312" stroke="#7294a1" stroke-width="1.6"/>
+<text x="40" y="192" text-anchor="end" font-size="17">0</text>
+<path d="M48 140h312" stroke="#dce5ea" stroke-width="1.6"/>
+<text x="40" y="146" text-anchor="end" font-size="17">0.5</text>
+<path d="M48 94h312" stroke="#dce5ea" stroke-width="1.6"/>
+<text x="40" y="100" text-anchor="end" font-size="17">1</text>
+<text x="52" y="316" text-anchor="middle">1</text>
+<text x="124" y="316" text-anchor="middle">10</text>
+<text x="204" y="316" text-anchor="middle">20</text>
+<text x="284" y="316" text-anchor="middle">30</text>
+<text x="356" y="316" text-anchor="middle">39</text>
+<path d="M48 91.641h8V96.607h8V101.574h8V106.54h8V111.506h8V116.472h8V121.439h8V126.405h8V131.371h8V136.337h8V141.304h8V146.27h8V151.236h8V156.202h8V161.169h8V166.135h8V171.101h8V176.067h8V181.034h8V186h8V190.966h8V195.933h8V200.899h8V205.865h8V210.831h8V215.798h8V220.764h8V225.73h8V230.696h8V235.663h8V240.629h8V245.595h8V250.561h8V255.528h8V260.494h8V265.46h8V270.426h8V275.393h8V280.359h8" fill="none" stroke="#006d6a" stroke-width="3.6" stroke-linejoin="round"/>
+<text x="583" y="61" text-anchor="middle" font-weight="bold" font-size="23">入力上限付き</text>
+<path d="M427 278h312" stroke="#dce5ea" stroke-width="1.6"/>
+<text x="419" y="284" text-anchor="end" font-size="17">-1</text>
+<path d="M427 232h312" stroke="#dce5ea" stroke-width="1.6"/>
+<text x="419" y="238" text-anchor="end" font-size="17">-0.5</text>
+<path d="M427 186h312" stroke="#7294a1" stroke-width="1.6"/>
+<text x="419" y="192" text-anchor="end" font-size="17">0</text>
+<path d="M427 140h312" stroke="#dce5ea" stroke-width="1.6"/>
+<text x="419" y="146" text-anchor="end" font-size="17">0.5</text>
+<path d="M427 94h312" stroke="#dce5ea" stroke-width="1.6"/>
+<text x="419" y="100" text-anchor="end" font-size="17">1</text>
+<path d="M427 112.4h312" stroke="#b04b19" stroke-width="2.5" stroke-dasharray="8 5"/>
+<path d="M427 259.6h312" stroke="#b04b19" stroke-width="2.5" stroke-dasharray="8 5"/>
+<text x="431" y="316" text-anchor="middle">1</text>
+<text x="503" y="316" text-anchor="middle">10</text>
+<text x="583" y="316" text-anchor="middle">20</text>
+<text x="663" y="316" text-anchor="middle">30</text>
+<text x="735" y="316" text-anchor="middle">39</text>
+<path d="M427 112.4h8V112.4h8V112.4h8V112.4h8V112.4h8V112.4h8V112.4h8V112.4h8V117.733h8V123.939h8V130.145h8V136.352h8V142.558h8V148.764h8V154.97h8V161.176h8V167.382h8V173.588h8V179.794h8V186h8V192.206h8V198.412h8V204.618h8V210.824h8V217.03h8V223.236h8V229.442h8V235.648h8V241.855h8V248.061h8V254.267h8V259.6h8V259.6h8V259.6h8V259.6h8V259.6h8V259.6h8V259.6h8V259.6h8" fill="none" stroke="#006d6a" stroke-width="3.6" stroke-linejoin="round"/>
+<text x="962" y="61" text-anchor="middle" font-weight="bold" font-size="23">平滑化最小燃料</text>
+<path d="M806 278h312" stroke="#dce5ea" stroke-width="1.6"/>
+<text x="798" y="284" text-anchor="end" font-size="17">-1</text>
+<path d="M806 232h312" stroke="#dce5ea" stroke-width="1.6"/>
+<text x="798" y="238" text-anchor="end" font-size="17">-0.5</text>
+<path d="M806 186h312" stroke="#7294a1" stroke-width="1.6"/>
+<text x="798" y="192" text-anchor="end" font-size="17">0</text>
+<path d="M806 140h312" stroke="#dce5ea" stroke-width="1.6"/>
+<text x="798" y="146" text-anchor="end" font-size="17">0.5</text>
+<path d="M806 94h312" stroke="#dce5ea" stroke-width="1.6"/>
+<text x="798" y="100" text-anchor="end" font-size="17">1</text>
+<path d="M806 94h312" stroke="#b04b19" stroke-width="2.5" stroke-dasharray="8 5"/>
+<path d="M806 278h312" stroke="#b04b19" stroke-width="2.5" stroke-dasharray="8 5"/>
+<text x="810" y="316" text-anchor="middle">1</text>
+<text x="882" y="316" text-anchor="middle">10</text>
+<text x="962" y="316" text-anchor="middle">20</text>
+<text x="1042" y="316" text-anchor="middle">30</text>
+<text x="1114" y="316" text-anchor="middle">39</text>
+<path d="M806 94h8V94h8V94h8V94h8V94h8V94h8V94h8V94h8V108.426h8V185.799h8V185.869h8V185.903h8V185.924h8V185.94h8V185.953h8V185.964h8V185.974h8V185.983h8V185.992h8V186h8V186.008h8V186.017h8V186.026h8V186.036h8V186.047h8V186.06h8V186.076h8V186.097h8V186.131h8V186.201h8V263.574h8V278h8V278h8V278h8V278h8V278h8V278h8V278h8V278h8" fill="none" stroke="#006d6a" stroke-width="3.6" stroke-linejoin="round"/>
+<text x="583" y="349" text-anchor="middle">区間番号 k</text></g></svg>

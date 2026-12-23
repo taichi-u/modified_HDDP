@@ -1,0 +1,14 @@
+title = "Inclined elliptic orbit coast (throttle and direction)"
+
+[[phase]]
+state_node = [398600.435, 0.0, 0.0, 0.0, 1.0, 0.5, 120.0]
+et_node = 0.0
+tof_back = 0.0
+tof_fwd = 107596.05042389635
+tau_back = []
+tau_fwd = [0.0, 0.3315666355650383, 0.6644536010979745, 1.0]
+control_back = []
+control_fwd = [0.0, 0.0, 0.0, 0.00010035111978741319, 0.00010035111978741319, 0.00010035111978741319, 0.0, 0.0, 0.0]
+control_formulation = "magnitude_relaxed_direction"
+native_control_back = []
+native_control_fwd = [0.01, 0.0, 1.0, 0.0, 0.01, 0.0, 1.0, 0.0, 0.01, 0.0, 1.0, 0.0]

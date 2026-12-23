@@ -21,7 +21,7 @@ const cfg, ini, sup = joinpath.(root, ("config001.toml", "iniguess001.toml", "hd
     end
 end
 
-@testset "Signed MSJL phases via recursive HDDP only" begin
+@testset "順逆2相・質量と時間の接続 / MSJL signed arcs with recursive HDDP" begin
     c = load_msjl_case(cfg, ini, sup)
     @test c.problem isa RecursiveHDDP
     @test c.arcs[1].names == ["duration", "mass"]

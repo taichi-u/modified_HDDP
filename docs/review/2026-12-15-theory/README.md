@@ -34,7 +34,7 @@ G. Lantoine & R. P. Russell, [A Hybrid Differential Dynamic Programming Algorith
 
 ## 4入力で旧版と同じ初期推定を使う
 
-[モデル](../../../data/msjl/config-native001.toml)・[初期推定](../../../data/msjl/iniguess001.toml)・[HDDP 補足](../../../data/msjl/hddp-native001.toml)を使います。1時間を2等分し、推力上限は 0.5 N、初期質量は 1,000 kg、終端等式は位置・速度の6成分です。表の最大絶対残差は無次元です。
+[モデル](../../../examples/missions/two_arc_rendezvous/config-native001.toml)・[初期推定](../../../examples/missions/two_arc_rendezvous/iniguess001.toml)・[HDDP 補足](../../../examples/missions/two_arc_rendezvous/hddp-native001.toml)を使います。1時間を2等分し、推力上限は 0.5 N、初期質量は 1,000 kg、終端等式は位置・速度の6成分です。表の最大絶対残差は無次元です。
 
 | 手法 | 判定を含む反復 | 採択数 | 最大絶対残差 | 結果 |
 |---|---:|---:|---:|---|
@@ -45,8 +45,8 @@ G. Lantoine & R. P. Russell, [A Hybrid Differential Dynamic Programming Algorith
 旧 HDDP の未収束も同一環境で再現しました。新しい初期値に過去の解を使っていません。許容値は 10⁻¹² で、再帰版は等式の2ノルム 5.059 × 10⁻¹³ でも判定を通ります。スケール、二次近似、信頼領域と判定を一緒に変更しました。各変更の寄与を単独で測った実験ではありません。
 
 - 推力は $F=F_{max}\tau d$、$0\leq\tau\leq1$、$\lVert d\rVert_2\leq1$ です。流量は $-\dot m=F_{max}\tau/(g_0 I_{sp})$。上限の内側では推力と流量の換算値に差が出ます。本例では差に相当する質量は 0 kg、質量収支誤差は 4.99 × 10⁻¹⁴ kg です。消費量は 2.780663 g、終端質量は 999.997219337 kg でした。[全44回の推移](assets/native.svg)は[作図スクリプト](convergence.jl)で再生成できます。
-- [補足ファイル](../../../data/msjl/hddp-native001.toml#L11)は $S_u=\mathrm{diag}(0.1,1,1,1)$、位置・速度の乗数のスケールをそれぞれ 10⁴、10、初期ペナルティを 10⁵ とします。信頼領域は $\lVert S^{-1}\delta z\rVert_2\leq\Delta$。初期半径は 0.2 です。この短時間例で検証した設定です。
-- [初期値感度](../../../test/integration/msjl_thrust.jl#L237)も確認しました。全区間で τ と d が同時にゼロだと推力の一次感度が消えます。方向ゼロ、τ = 0.005 なら収束しました。τ = 0.1 では残差だけが許容値に達し、停留性は基準に届きませんでした。実装は初期値を自動で置き換えません。
+- [補足ファイル](../../../examples/missions/two_arc_rendezvous/hddp-native001.toml#L11)は $S_u=\mathrm{diag}(0.1,1,1,1)$、位置・速度の乗数のスケールをそれぞれ 10⁴、10、初期ペナルティを 10⁵ とします。信頼領域は $\lVert S^{-1}\delta z\rVert_2\leq\Delta$。初期半径は 0.2 です。この短時間例で検証した設定です。
+- [初期値感度](../../../test/integration/msjl_thrust.jl#L234)も確認しました。全区間で τ と d が同時にゼロだと推力の一次感度が消えます。方向ゼロ、τ = 0.005 なら収束しました。τ = 0.1 では残差だけが許容値に達し、停留性は基準に届きませんでした。実装は初期値を自動で置き換えません。
 - [更新後の推定](native/iniguess001.toml)・[再開用補足](native/hddp-result.toml)・[係数](native/hddp-policy.toml)・[CSV](native/thrust.csv)・[推力の大きさ](native/figures/thrust-magnitude.pdf)・[3成分](native/figures/thrust-components.pdf)・[X](native/figures/thrust-x.pdf)・[Y](native/figures/thrust-y.pdf)・[Z](native/figures/thrust-z.pdf)
 
 ## 境界も含めて検算する
@@ -54,8 +54,8 @@ G. Lantoine & R. P. Russell, [A Hybrid Differential Dynamic Programming Algorith
 | 検算 | 比較する量 | 結果 |
 |---|---|---|
 | [単相・従来例](../../../test/integration/recursive.jl#L7) | LQR、上限制約あり、二重積分器の目的値 | 14.3949617634、14.8450768555、17.7140808486 |
-| [3相の解析解](../../../test/integration/recursive.jl#L27) | $u_1^2+2u_2^2+4u_3^2$、制御和 1 | ゼロ初期値から $u=(4,2,1)/7$、$J=4/7$。別計算の多点シューティングとも一致 |
-| [2相の循環境界](../../../test/integration/recursive.jl#L55) | 8未知量を一括で解いた KKT 系 | $w=(-1,1)/14$、$\lambda=(-4,-6)$、$J=8$。初相への交差項と係数の保存・再生も確認 |
+| [3相の解析解](../../../test/comparison/recursive.jl#L3) | $u_1^2+2u_2^2+4u_3^2$、制御和 1 | ゼロ初期値から $u=(4,2,1)/7$、$J=4/7$。別計算の多点シューティングとも一致 |
+| [2相の循環境界](../../../test/integration/recursive.jl#L46) | 8未知量を一括で解いた KKT 系 | $w=(-1,1)/14$、$\lambda=(-4,-6)$、$J=8$。初相への交差項と係数の保存・再生も確認 |
 | [飛行時間の混合微分](../../../test/integration/recursive_time.jl#L1) | 順・逆方向の中心差分と質量の解析式 | 無重力で自由時間 4.375 s、上限ありで 4.1 s。質量は $m_i=2T, m_f=1.5T$ として消去 |
 | [順逆2相・両端自由](../../../test/integration/recursive_pair.jl#L10) | 各相3区間、12個の静的変数を独立に持つ解析例 | 出発 100 s、到着 103 s、各相 1.5 s。初期・接続・終端質量 10、9.25、8.5 kg |
 
@@ -87,8 +87,8 @@ G. Lantoine & R. P. Russell, [A Hybrid Differential Dynamic Programming Algorith
 ```powershell
 julia --project=. --startup-file=no --compiled-modules=no --pkgimages=no --threads=4 docs/review/2026-12-15-theory/verify.jl out-check
 julia --project=. --startup-file=no --compiled-modules=no --pkgimages=no --threads=4 scripts/test-windows.jl
-julia --project=. --startup-file=no --compiled-modules=no --pkgimages=no --threads=4 scripts/run-msjl.jl data/msjl/config-native001.toml data/msjl/iniguess001.toml data/msjl/hddp-native001.toml out-native --plot
-julia --project=. --startup-file=no --compiled-modules=no --pkgimages=no --threads=4 scripts/run-msjl.jl data/msjl/config-native001.toml out-native/iniguess001.toml out-native/hddp-result.toml out-restart
+julia --project=. --startup-file=no --compiled-modules=no --pkgimages=no --threads=4 scripts/run-msjl.jl examples/missions/two_arc_rendezvous/config-native001.toml examples/missions/two_arc_rendezvous/iniguess001.toml examples/missions/two_arc_rendezvous/hddp-native001.toml out-native --plot
+julia --project=. --startup-file=no --compiled-modules=no --pkgimages=no --threads=4 scripts/run-msjl.jl examples/missions/two_arc_rendezvous/config-native001.toml out-native/iniguess001.toml out-native/hddp-result.toml out-restart
 julia --project=. --startup-file=no --compiled-modules=no --pkgimages=no --threads=4 docs/review/2026-12-15-theory/compare.jl out-two/results
 julia --project=. --startup-file=no --compiled-modules=no --pkgimages=no --threads=4 docs/review/2026-12-15-theory/figures.jl out-two/results
 ```

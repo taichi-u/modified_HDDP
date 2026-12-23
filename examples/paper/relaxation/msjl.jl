@@ -3,7 +3,7 @@
 using HybridDifferentialDynamicProgramming, LinearAlgebra, TOML, Test
 
 function msjl_inputs(dm_eps, native)
-    dir = normpath(joinpath(@__DIR__, "..", "..", "..", "data", "msjl"))
+    dir = normpath(joinpath(@__DIR__, "..", "..", "..", "examples", "missions", "two_arc_rendezvous"))
     tag = native ? "-native" : ""
     config = TOML.parsefile(joinpath(dir, "config$(tag)001.toml"))
     config["auxdata"]["dm_eps"] = dm_eps

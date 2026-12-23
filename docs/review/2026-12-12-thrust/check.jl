@@ -123,9 +123,9 @@ end
 
 function check_msjl(directory, result)
     for (suffix, tag) in (("", "msjl-cartesian"), ("-native", "msjl-native"))
-        cfg = joinpath(data,"msjl","config"*suffix*"001.toml")
-        ini = joinpath(data,"msjl","iniguess001.toml")
-        sup = isempty(suffix) ? joinpath(data,"msjl","hddp001.toml") :
+        cfg = joinpath(@__DIR__, "../../../examples/missions/two_arc_rendezvous","config"*suffix*"001.toml")
+        ini = joinpath(@__DIR__, "../../../examples/missions/two_arc_rendezvous","iniguess001.toml")
+        sup = isempty(suffix) ? joinpath(@__DIR__, "../../../examples/missions/two_arc_rendezvous","hddp001.toml") :
             joinpath(data, "..", "comparison", "hddp-native001.toml")
         c = load_msjl_case(cfg,ini,sup)
         st,t,z = solve_reference(c.problem;c.options...)

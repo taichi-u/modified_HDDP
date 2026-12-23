@@ -1,11 +1,35 @@
 using HybridDifferentialDynamicProgramming
 using TOML
+isdefined(@__MODULE__, :MSJLExamples) || include("msjl-examples.jl")
+using .MSJLExamples
+
+# Keep all three files for reproducible restarts / 入力3ファイルをまとめて再現・再開に使う。
+function prepare_example(id, directory)
+    content = read.(example_paths(id), String)
+    paths = joinpath.(directory, ("config001.toml", "iniguess001.toml", "hddp001.toml"))
+    mkdir(directory)
+    write.(paths, content)
+    return paths
+end
 
 function main(args)
-    plots = length(args) == 5 && args[5] == "--plot"
-    length(args) == 4 || plots || throw(ArgumentError(
-        "usage: julia --project=. scripts/run-msjl.jl CONFIG GUESS HDDP NEW_DIRECTORY [--plot]"))
-    cfg, ini, sup, directory = args[1:4]
+    if args == ["--list"]
+        for e in example_catalog
+            println(rpad(e.id, 30), e.title)
+        end
+        return :listed
+    end
+    plots = !isempty(args) && last(args) == "--plot"
+    positional = plots ? args[1:end-1] : args
+    if !isempty(positional) && first(positional) == "--example"
+        length(positional) == 3 || throw(ArgumentError("expected --example ID NEW_DIRECTORY [--plot]"))
+        cfg, ini, sup = prepare_example(positional[2], positional[3])
+        directory = joinpath(positional[3], "result")
+    else
+        length(positional) == 4 || throw(ArgumentError(
+            "usage: scripts/run-msjl.jl CONFIG GUESS HDDP NEW_DIRECTORY [--plot] or --list"))
+        cfg, ini, sup, directory = positional
+    end
     ispath(directory) && throw(ArgumentError("output directory already exists: $directory"))
     c = load_msjl_case(cfg, ini, sup)
     recursive = c.problem isa RecursiveHDDP
@@ -14,7 +38,9 @@ function main(args)
             println("Phase ", a.i, "   ", a.direction, "   ", a.model.params.propagation, "   w=", a.names)
         end
     else
-        println("Propagation   ", c.problem.model.params.propagation, "   grid=fixed_seconds")
+        model = c.problem.model
+        grid = model isa TwoBodyProblem ? "fixed_seconds" : "fixed_angle"
+        println("Propagation   ", HybridDifferentialDynamicProgramming.propagation_mode(model), "   grid=", grid)
     end
     status, trace, trajectory = solve(c.problem; c.options...)
     println("Stop=", trajectory.termination_reason, "   quality=", trajectory.quality,
@@ -48,5 +74,6 @@ function main(args)
 end
 
 if abspath(PROGRAM_FILE) == @__FILE__
-    is_converged(main(ARGS)) || exit(2)
+    status = main(ARGS)
+    status == :listed || is_converged(status) || exit(2)
 end

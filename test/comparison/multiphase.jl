@@ -1,7 +1,6 @@
 @testset "Multiple shooting and original HDDP" begin
     H=HybridDifferentialDynamicProgramming
-    data=load_trjdata_from_toml(joinpath(@__DIR__,"../..","data","lqr_traj_iniguess001.toml"))
-    p=HDDP(LQR(),data)
+    p = load_analytical_case("lqr").problem
     ref_status,_,ref=solve(p;is_silent=true,tol_feasible=1e-12,trust_region=(;Δ_ini=1e5))
     @test ref_status==:optimal
     # 39-step analytical solution. A, B imply Δx=0.0375 sum((39-k)u[k]).
@@ -10,9 +9,11 @@
     @test vec(ref.u_all) ≈ u atol=1e-9
     @test sum(abs2,u) ≈ 14.3949617633828 atol=1e-11
     for dir in (:forward,:backward)
-        for limit in (100.,.8)
-            a=ShootingPhase(LQR(max_thrust=limit),zeros(1,39);direction=dir)
-            f=MultiPhaseProblem([a],[p.x0,zeros(2)])
+        for id in ("lqr", "bounded_lqr")
+            shared = load_analytical_case(id).problem
+            limit = shared.model.params.max_thrust
+            a = ShootingPhase(shared; direction = dir)
+            f = MultiPhaseProblem([a], [shared.x0, shared.model.params.xf_target])
             s,t,z=solve_shooting(f;is_silent=true)
             @test s==:solved && norm(z.residual,Inf)<1e-9
             @test maximum(abs,z.phases[1].u_all) <= limit

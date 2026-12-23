@@ -26,7 +26,7 @@ end
 function compare(root, name)
     msjl = startswith(name, "msjl")
     if msjl
-        base = joinpath(data, "msjl")
+        base = joinpath(@__DIR__, "../../../examples/missions/two_arc_rendezvous")
         input = load_msjl_case(joinpath(base,"config001.toml"), joinpath(base,"iniguess001.toml"),
                                joinpath(base,"hddp001.toml")).problem
     else

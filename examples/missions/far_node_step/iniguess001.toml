@@ -1,0 +1,14 @@
+title = "One step toward a specified far node radius (throttle and direction)"
+
+[[phase]]
+state_node = [40000.0, 5000.0, -3000.0, 0.1, 3.1, 0.3, 120.0]
+et_node = 0.0
+tof_back = 0.0
+tof_fwd = 831.8605544967153
+tau_back = []
+tau_fwd = [0.0, 1.0]
+control_back = []
+control_fwd = [0.0, 0.006, 0.0]
+control_formulation = "magnitude_relaxed_direction"
+native_control_back = []
+native_control_fwd = [0.15, 0.0, 1.0, 0.0]

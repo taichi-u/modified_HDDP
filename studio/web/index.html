@@ -47,11 +47,23 @@
       <div class="scroll">
         <div class="panel-head"><h1>ケース設定</h1><button type="button" data-action="open" class="link"><i data-icon="folder"></i>TOML を開く</button></div>
         <div class="fields">
-          <label>ケース名<input required id="name" maxlength="80" value="太陽周回遷移 01" autocomplete="off"></label>
+          <label>ケース名<input required id="name" maxlength="80" value="太陽中心・40区間の軌道遷移" autocomplete="off"></label>
           <label>サンプル<select id="sample">
-            <option value="solar">太陽周回遷移</option>
-            <option value="native">ランデブー · 4 変数</option>
-            <option value="cartesian">ランデブー · 3 変数</option>
+            <option value="solar">太陽中心・40区間の軌道遷移</option>
+            <option value="native">太陽中心・2区間ランデブー（4 変数）</option>
+            <option value="cartesian">太陽中心・2区間ランデブー（3 変数）</option>
+            <optgroup label="等角度・惰行試験">
+              <option value="circular_orbit_coast_4">円軌道の惰行（4 変数）</option>
+              <option value="inclined_ellipse_coast_4">傾斜楕円軌道の惰行（4 変数）</option>
+              <option value="circular_orbit_coast_3">円軌道の惰行（3 変数）</option>
+              <option value="inclined_ellipse_coast_3">傾斜楕円軌道の惰行（3 変数）</option>
+            </optgroup>
+            <optgroup label="等角度・1反復検査">
+              <option value="equatorial_orbit_step_4">赤道面の軌道条件・1反復検査（4 変数）</option>
+              <option value="far_node_step_4">遠い側の交点半径・1反復検査（4 変数）</option>
+              <option value="equatorial_orbit_step_3">赤道面の軌道条件・1反復検査（3 変数）</option>
+              <option value="far_node_step_3">遠い側の交点半径・1反復検査（3 変数）</option>
+            </optgroup>
             <option value="custom" hidden>読み込みデータ</option>
           </select></label>
         </div>
@@ -60,6 +72,7 @@
             <div class="pair">中心天体<span id="center">—</span></div>
             <label>伝播方式<select name="propagation"><option value="continuous_thrust">連続推力</option><option value="impulse_kepler">離散力積 + Kepler</option><option value="sundman">Sundman</option></select></label>
             <label>飛行時間<span class="unit"><input name="tof_fwd" type="number" min="0" step="any" required><small id="timeunit">日</small></span></label>
+            <p class="note" id="angle-info" hidden></p>
             <label>初期質量<span class="unit"><input name="mass" type="number" min="0" step="any" required><small>kg</small></span></label>
             <label>最大推力<span class="unit"><input name="Tmax" type="number" min="0" step="any" required><small>N</small></span></label>
             <label>比推力<span class="unit"><input name="Isp" type="number" min="0" step="any" required><small>s</small></span></label>

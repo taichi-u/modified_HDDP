@@ -21,7 +21,7 @@
 
 ## 2. 順弧と逆弧をTOMLで指定する
 
-[共通設定](../../../examples/missions/case001/config001.toml)、[初期推定](../../../examples/missions/case001/iniguess001.toml)、[補足設定](../../../examples/missions/case001/hddp001.toml) を使う。[設定項目](../../../data/msjl/README.md) を参照。二体・慣性系・各相1本の等分割弧を対象とする。相は時間順、接続は隣り合う相に限る。両方向の指令を1相に詰めたファイル、非一様な分割、分岐するリンク、任意の多体重力には対応していない。
+[共通設定](../../../examples/missions/case001/config001.toml)、[初期推定](../../../examples/missions/case001/iniguess001.toml)、[補足設定](../../../examples/missions/case001/hddp001.toml) を使う。[設定項目](../../../examples/missions/README.md) を参照。二体・慣性系・各相1本の等分割弧を対象とする。相は時間順、接続は隣り合う相に限る。両方向の指令を1相に詰めたファイル、非一様な分割、分岐するリンク、任意の多体重力には対応していない。
 
 ![2相の接続と自由変数](assets/link.svg)
 

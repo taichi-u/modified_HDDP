@@ -1,6 +1,6 @@
 # 数式と実装の対応表 / Numerical notation
 
-[新しいディレクトリ構成と順逆2相の例](review/2026-12-16-framework/README.md) ・ [MSJL 補足設定](../data/msjl/README.md) ・ [検証スライド](review/2026-12-16-framework/framework.pdf)
+[新しいディレクトリ構成と順逆2相の例](review/2026-12-16-framework/README.md) ・ [MSJL 補足設定](../examples/missions/README.md) ・ [検証スライド](review/2026-12-16-framework/framework.pdf)
 
 論文 Part 1・2 の[枝番ごとの式・実装・試験](review/2026-12-15-papers/equations.md)と[係数の次元・保存方法](review/2026-12-15-papers/README.md#policy)を参照してください。
 自由な静的変数がある相では $C_k\delta w$ が寄与し、固定パラメータの単相では $C_k$ が空列になります。
@@ -72,7 +72,7 @@ $$
 
 ## 4. 単位と順序 / Units and order
 
-- [MSJL 入出力](../data/msjl/README.md) の位置・速度・質量・時刻・推力は km、km/s、kg、s、N です。二体モデル内の状態は位置を `lsf`、速度を `lsf / tsf`、質量を `msf` で割ります。
+- [MSJL 入出力](../examples/missions/README.md) の位置・速度・質量・時刻・推力は km、km/s、kg、s、N です。二体モデル内の状態は位置を `lsf`、速度を `lsf / tsf`、質量を `msf` で割ります。
 - [比較用の射影法](../comparison/projected/throttle_sweep.jl) では `(τ, τd)` で探索し、伝播と保存では `(τ, d)` を使います。スロットル `τ` と方向 `d` は無次元です。[推力履歴](../src/io/history.jl) の `F` は実推力、`h` は流量換算推力で、どちらも N です。
 - [複数弧の入出力](../comparison/multiple_shooting/msjl_phases.jl) では `traj.nodes` が物理単位の境界、`traj.phases[i].x_all` が各弧でスケール済みの状態です。後退弧はMSJLとの受け渡し時だけ指令列を反転します。
 - `traj` は基準軌道、`traj_new` は試行軌道、`options` は設定、`workspace` は再利用する作業領域です。`is_converged` の条件は手法ごとに異なります。

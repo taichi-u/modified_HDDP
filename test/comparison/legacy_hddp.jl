@@ -1,6 +1,6 @@
 @testset "Archived HDDP and model adapter under matched terminal conditions" begin
     root = joinpath(@__DIR__, "..", "..")
-    p = HDDP(LQR(), load_trjdata_from_toml(joinpath(root, "data", "lqr_traj_iniguess001.toml")))
+    p = load_analytical_case("lqr").problem
     @test Comparison.legacy_violation(LQR(max_thrust = 0.), [1e-6;;], [1e-12;;]) == 1e-6
     old = load_config_from_toml(joinpath(root, "comparison", "legacy_hddp", "lqr_config001.toml"))
     st, trace, z = solve_legacy(p; old..., is_silent = true)

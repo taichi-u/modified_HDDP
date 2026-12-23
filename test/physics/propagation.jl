@@ -66,7 +66,7 @@ end
 end
 
 @testset "MSJL carries propagation across restarts" begin
-    root = joinpath(@__DIR__, "../..", "data", "msjl")
+    root = joinpath(@__DIR__, "../..", "examples", "missions", "two_arc_rendezvous")
     cfg, ini, sup = joinpath.(root, ("config-native001.toml", "iniguess001.toml", "hddp-native001.toml"))
     mktempdir() do dir
         file = joinpath(dir, "supplement.toml")

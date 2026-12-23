@@ -170,7 +170,7 @@ end
 end
 
 @testset "MSJL [optimality] and single-phase v2 round trip" begin
-    dir = joinpath(root, "data", "msjl")
+    dir = joinpath(root, "examples", "missions", "two_arc_rendezvous")
     mktempdir() do tmp
         for suffix in ("", "-native")
             config = joinpath(dir, "config" * suffix * "001.toml")

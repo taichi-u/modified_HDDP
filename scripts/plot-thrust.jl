@@ -48,7 +48,9 @@ function history_figure(t, series, unit, panels; slides=false)
     for (row,i) in enumerate(panels)
         values = series[i,:]
         ax = Axis(fig[row,1]; ylabel=labels[i], xlabel="Elapsed time, $unit",
-            xminorticks=IntervalsBetween(5), yminorticks=IntervalsBetween(5),
+            # Never extrapolate tiny coast ticks across Makie's initial 0–1 range.
+            # 惰行時の微小な目盛を初期表示範囲まで外挿するとメモリを使い切る。
+            xminorticks=IntervalsBetween(5, false), yminorticks=IntervalsBetween(5, false),
             xminorgridvisible=true, yminorgridvisible=true,
             xminorgridstyle=:dot, yminorgridstyle=:dot,
             xminorgridcolor=(:black,0.14), yminorgridcolor=(:black,0.14),

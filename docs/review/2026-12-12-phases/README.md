@@ -2,7 +2,7 @@
 
 > このページは過去の比較実験です。4入力の射影法と多点シューティングは [比較専用](../../../comparison/README.md) に移しました。現行の [HDDP の計算結果](../2026-12-15-theory/README.md) を参照してください。
 
-[MarpのPDF](hddp-phases.pdf) ・ [ブラウザー用スライド](hddp-phases.html) ・ [編集用Markdown](hddp-phases.md) ・ [単一弧の入出力](../../../data/msjl/README.md) ・ [複数弧の設定例](../../../data/msjl/phases/README.md)
+[MarpのPDF](hddp-phases.pdf) ・ [ブラウザー用スライド](hddp-phases.html) ・ [編集用Markdown](hddp-phases.md) ・ [単一弧の入出力](../../../examples/missions/README.md) ・ [複数弧の設定例](../../../examples/missions/phases/README.md)
 
 太陽中心の二体問題を、出発から20区間、到着から20区間に分けた。全区間の推力をゼロから最適化すると、飛行時間は348.79日、終端質量は603.264131 kgとなった。接続位置の最大成分差は **6.72 mm**。出力を読み直して再開すると、最初の判定で収束し、更新は0回、全節点の状態差は0だった。
 
@@ -10,7 +10,7 @@
 
 ## 再計算に使うファイル
 
-[MSJLの共通設定](../../../data/msjl/config001.toml) を維持し、[初期推定](../../../data/msjl/iniguess001.toml) と [HDDP専用設定](../../../data/msjl/hddp001.toml) を前回の出力に差し替える。入力を残すため、出力には新しいフォルダーを指定する。
+[MSJLの共通設定](../../../examples/missions/two_arc_rendezvous/config001.toml) を維持し、[初期推定](../../../examples/missions/two_arc_rendezvous/iniguess001.toml) と [HDDP専用設定](../../../examples/missions/two_arc_rendezvous/hddp001.toml) を前回の出力に差し替える。入力を残すため、出力には新しいフォルダーを指定する。
 
 | 例 | MSJLに渡すファイル | HDDPの再開・診断 | α・β・γ | 推力 |
 | --- | --- | --- | --- | --- |
@@ -18,7 +18,7 @@
 | 単一弧・4変数 | [iniguess001.toml](results/result-native/iniguess001.toml) | [hddp-result.toml](results/result-native/hddp-result.toml) | [線形化](results/result-native/hddp-policy.toml) | [CSV](results/result-native/thrust.csv) |
 | 順方向と逆方向・4変数 | [iniguess.toml](results/transfer/iniguess.toml) | [hddp-result.toml](results/transfer/hddp-result.toml) | [前半](results/transfer/hddp-policy-1.toml) ・ [後半](results/transfer/hddp-policy-2.toml) | [CSV](results/transfer/thrust.csv) |
 
-- 初期推定は入力と同名。4変数では [4変数設定](../../../data/msjl/config-native001.toml)、複数弧では [複数弧設定](../../../data/msjl/phases/config.toml) を使う。MSJL側には推力を N で渡す。後退弧はMSJLでは積分順、HDDPの軌道・CSVでは物理時刻順となる。
+- 初期推定は入力と同名。4変数では [4変数設定](../../../examples/missions/two_arc_rendezvous/config-native001.toml)、複数弧では [複数弧設定](../../../examples/missions/phases/config.toml) を使う。MSJL側には推力を N で渡す。後退弧はMSJLでは積分順、HDDPの軌道・CSVでは物理時刻順となる。
 - `hddp-result.toml` は対象弧の全節点、物理単位の状態、最終乗数、残差、反復履歴、補足設定を含む。単一弧では `diagnostics.policy_file`、複数弧では各 `trajectory` の `policy_file` から係数をたどれる。再開には係数やCSVを読み込む必要がない。
 - `--plot` でPDFとPNGが加わる。係数を使わない場合は `[solver]` に `record_policy = false` を指定する。`status` と物理単位の残差を確かめてから初期推定を使う。保存自体は収束を意味しない。
 
@@ -89,7 +89,7 @@ HDDPでは最後の採択前、または収束の判定時に計算した制御�
 
 ### 両方の飛行時間を動かしたときに効く境界
 
-[補足TOML](../../../data/msjl/phases/hddp-free.toml) ・ [7通りの数値結果](results/boundaries.toml) ・ [実行・再読込](check-boundaries.jl) ・ [174変数の独立検算](results/stationarity-free.toml)
+[補足TOML](../../../examples/missions/phases/hddp-free.toml) ・ [7通りの数値結果](results/boundaries.toml) ・ [実行・再読込](check-boundaries.jl) ・ [174変数の独立検算](results/stationarity-free.toml)
 
 同じ共通設定と初期推定を使い、境界の自由度だけを変えた。表は太陽中心の例。時刻条件を1本外すと、乗数は16個から15個になる。到着位置と時刻が天体暦で連動するモデルは使っていない。
 

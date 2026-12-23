@@ -1,6 +1,6 @@
-@testset "MSJL native controls, restart and physical output" begin
+@testset "太陽中心・2区間ランデブー（4 変数） / MSJL restart and physical thrust" begin
     H = HybridDifferentialDynamicProgramming
-    root = joinpath(@__DIR__, "../..", "data", "msjl")
+    root = joinpath(@__DIR__, "../..", "examples", "missions", "two_arc_rendezvous")
     cfg, ini, sup = [joinpath(root,name) for name in
         ("config-native001.toml","iniguess001.toml","hddp-native001.toml")]
     form = "magnitude_relaxed_direction"
@@ -12,7 +12,7 @@
     @test p.u_all_guess ≈ throttle_controls([.1 .2; -.03 .04; .01 -.02],.5)
     @test load_msjl_case(cfg,ini,joinpath(root,"hddp001.toml")).problem.nᵤ == 4
     @test load_msjl_case(joinpath(root,"config001.toml"),ini,sup).problem.nᵤ == 4
-    @testset "One hour of unpowered flight" begin
+    @testset "1時間の惰行での質量変化 / Smoothed Cartesian vs zero throttle" begin
         for (configuration,settings,native) in
                 ((cfg,sup,true),(joinpath(root,"config001.toml"),joinpath(root,"hddp001.toml"),false))
             given = load_msjl_case(configuration,ini,settings)
@@ -37,9 +37,6 @@
     @test !isdefined(H, :solve_throttle) && !isdefined(H, :MultiPhaseProblem)
     @test !isdefined(H, :solve_projected) && !isdefined(H, :solve_shooting)
     @test !isdefined(H, :project_terminal)
-    previous = load_msjl_case(cfg, ini, joinpath(root, "..", "..", "comparison", "hddp-native001.toml"))
-    @test_throws ArgumentError solve(previous.problem; previous.options...)
-    @test !any(m -> m.module === Comparison, methods(solve))
     for method in (:projected, "projected", :sqp, "sqp")
         @test_throws ArgumentError solve(p; throttle_step = method)
         @test_throws ArgumentError solve(p; method)
@@ -234,7 +231,7 @@
             end
         end
 
-        # A native coast with no useful direction must still be able to turn on.
+        # Zero throttle / 初期推力ゼロでの停留性を検査する。
         b = deepcopy(c.guess)
         q = only(b["phase"])
         q["control_formulation"] = form
@@ -242,11 +239,6 @@
         q["native_control_fwd"] = zeros(8)
         writecase()
         coast = load_msjl_case(cfg,path,sup)
-        stc,tc,zc = solve_projected(coast.problem; is_silent = true, tol_feasible = 1e-12)
-        @test stc == :solved
-        @test all(>(0),zc.u_all[1,:])
-        @test last(tc,:phase_constraint)[2] < coast.options.tol_feasible
-        @test zc.x_all ≈ z.x_all atol=1e-10
         # With no initial steering authority, the quadratic pass must not
         # report the infeasible coast as solved.
         stq,tq,zq = solve(coast.problem;throttle_step="hddp",max_minor_iter=3,

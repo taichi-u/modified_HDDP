@@ -1,11 +1,11 @@
 const H = HybridDifferentialDynamicProgramming
-const MSJL = joinpath(@__DIR__, "..", "data", "msjl")
-const EXAMPLES = joinpath(@__DIR__, "examples")
+include(joinpath(@__DIR__, "../scripts/msjl-examples.jl"))
+using .MSJLExamples
 const PRESETS = Dict(
-    "solar" => (joinpath(MSJL,"config001.toml"), joinpath(EXAMPLES,"transfer-guess.toml"),
-                joinpath(EXAMPLES,"transfer-hddp.toml")),
-    "cartesian" => joinpath.(MSJL, ("config001.toml","iniguess001.toml","hddp001.toml")),
-    "native" => joinpath.(MSJL, ("config-native001.toml","iniguess001.toml","hddp-native001.toml")))
+    "solar" => example_paths("solar_transfer_40"),
+    "cartesian" => example_paths("two_arc_rendezvous_3"),
+    "native" => example_paths("two_arc_rendezvous_4"),
+    (e.id => e.paths for e in example_catalog if occursin("_coast_", e.id) || occursin("_step_", e.id))...)
 const INPUTS = ("config.toml", "iniguess.toml", "hddp.toml")
 const OUTPUTS = ("iniguess.toml", "hddp-result.toml", "thrust.csv", "hddp-policy.toml",
                  "states.csv", "convergence.csv")
@@ -51,6 +51,8 @@ function configure!(paths, edits)
     trust = H.trust_table(extra)
     isnothing(trust) && (trust = get!(solver, "trust_region", Dict{String,Any}()))
     for (key,value) in edits
+        haskey(extra,"fixed_angle") && key in ("propagation","tof_fwd","target_rv") &&
+            throw(ArgumentError("角度刻みと終端条件は補足設定で指定してください"))
         if key == "propagation"
             for d in (get(cfg,"dynamics",Dict()), cfg["phase"][i]["dynamics"])
                 haskey(d,key) && (d[key] = value)
@@ -88,37 +90,57 @@ function prepare(dir, request)
     c.problem isa H.ModelHDDP || throw(ArgumentError("Studio は phase_index で選ぶ単一の前進区間に対応しています"))
     n = get(c.options, :max_minor_iter, 300)
     n <= 100000 || throw(ArgumentError("反復上限は 100000 以下で指定してください"))
+    if c.problem.model isa H.AngularModel
+        # Initial-state and engine edits change the physical times of the knots.
+        # 状態・推進系の編集後も、保存するMSJLの時刻は実際の初期推定と一致させる。
+        trajectory = initial_trajectory(c.problem)
+        h = thrust_history(c.problem.model, trajectory)
+        H.set_msjl_clock!(c.guess["phase"][c.i], h.elapsed_s)
+        write_toml(paths[2], c.guess)
+        return merge(c, (; tof = last(h.elapsed_s), initial = (; trajectory, h)))
+    end
     c
 end
 
 function settings(c)
     m = c.problem.model.params
     t = get(c.options, :trust_region, (;))
-    native = size(c.problem.u_all_guess,1) == 4
+    defaults = H.single_defaults(c.problem)
     filter = get(get(c.options,:recursive,(;)),:use_filter,false)
-    return (; state_node=c.guess["phase"][c.i]["state_node"], target_rv=c.extra["target_rv"],
-            Tmax=c.tmax, Isp=m.isp*m.tsf, tof_fwd=c.tof, propagation=string(m.propagation),
+    return (; state_node=c.guess["phase"][c.i]["state_node"], target_rv=get(c.extra,"target_rv",Float64[]),
+            Tmax=c.tmax, Isp=m.isp*m.tsf, tof_fwd=c.tof, propagation=string(H.propagation_mode(c.problem.model)),
             max_minor_iter=get(c.options,:max_minor_iter,300),
             tol_optimal=get(c.options,:tol_optimal,1e-10), tol_feasible=get(c.options,:tol_feasible,1e-10),
-            Δ_ini=get(t,:Δ_ini,native ? 0.2 : 0.1), record_policy=get(c.options,:record_policy,true),
+            Δ_ini=get(t,:Δ_ini,defaults.trust.Δ_ini), record_policy=get(c.options,:record_policy,true),
             acceptance_rule=string(get(t,:acceptance_rule,filter ? :symmetric_filter : :symmetric)))
 end
 
 function describe(c)
     return (; fields=settings(c), frame=c.extra["target_frame"], center=c.extra["center_id"],
+        fixed_angle=get(c.extra,"fixed_angle",nothing),
         phase=c.i, nodes=c.problem.n_stage + 1, controls=c.problem.nᵤ,
         custom_stop=haskey(c.options,:optimality) || haskey(c.options,:quality))
 end
 
-function preview(c)
-    p = c.problem
+function initial_trajectory(p)
     states = [p.x0]
     for u in eachcol(p.u_all_guess)
         push!(states, dynamics_func(p.model,last(states),u,nothing,p.p))
     end
-    trajectory = Trajectory(reduce(hcat,states),copy(p.u_all_guess),copy(p.λ),copy(p.p))
-    h = thrust_history(p.model,trajectory)
-    return (; describe(c)..., states=[x .* c.scale for x in states],
+    return Trajectory(reduce(hcat,states),copy(p.u_all_guess),copy(p.λ),copy(p.p))
+end
+
+function preview(c)
+    p = c.problem
+    if haskey(c, :initial)
+        (; trajectory, h) = c.initial
+    else
+        trajectory = initial_trajectory(p)
+        h = thrust_history(p.model,trajectory)
+    end
+    residual = phase_constraint_func(p.model, trajectory.x_all[:,end], p.p)
+    return (; describe(c)..., states=[x .* c.scale for x in eachcol(trajectory.x_all)],
+        elapsed_s=h.elapsed_s, residual_inf_scaled=maximum(abs, residual),
         thrust=collect.(eachcol(h.components_N)), magnitudes=h.magnitude_N)
 end
 
@@ -127,7 +149,7 @@ function result(id)
     out = joinpath(dir,"result")
     c = load_msjl_case(joinpath.(dir, INPUTS)...)
     doc = TOML.parsefile(joinpath(out,"hddp-result.toml"))
-    return (; describe(c)..., states=doc["trajectory"]["state_by_node"],
+    return (; describe(c)..., states=doc["trajectory"]["state_by_node"], elapsed_s=doc["thrust"]["elapsed_s"],
         thrust=doc["thrust"]["components_N"], magnitudes=doc["thrust"]["magnitude_N"],
         diagnostics=doc["diagnostics"], history=doc["history"],
         files=filter(name -> isfile(joinpath(out,name)),OUTPUTS))
